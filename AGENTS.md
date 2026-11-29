@@ -42,11 +42,9 @@
 
 ## Git commits
 
-- One commit per logical change. Each file belongs to exactly one commit
-- Never commit yourself unless I ask. Instead, propose commits under a `# Proposed commits` heading and ask me to verify the work, in one message:
-  - when a task that changed files is done
-  - before editing a file that already holds an uncommitted change from a different logical change. Then wait until I've committed
-- For each commit give: its files, a one-line summary for my overview, and a ready-to-run `git add … && git commit -m "…"` command
+- One commit per logical change, made as soon as that change is done and its checks are green
+- On a branch of your own: commit, then push when the work is ready for my review in its pull request
+- On `main`: propose instead, under a `# Proposed commits` heading, each with its files, a one-line summary and a ready-to-run `git add … && git commit -m "…"` command
 - Message format: `<type>(<scope>)!: <short description>` ([Conventional Commits](https://www.conventionalcommits.org/))
   - Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
   - Scope (optional): the area changed, one lowercase word (e.g. `council`, `billing`). Omit if cross-cutting
