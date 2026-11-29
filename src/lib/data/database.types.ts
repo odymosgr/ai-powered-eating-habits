@@ -67,7 +67,15 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      bodyweights: {
+        Row: {
+          day: string;
+          user_id: string;
+          weight_kg: number | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
     };
     Functions: {
       [_ in never]: never;
