@@ -1,0 +1,21 @@
+export const colors = {
+  text: "#111111",
+  muted: "#666666",
+  readOnly: "#9e9e9e",
+  placeholder: "#8a8a8a",
+  border: "#d4d4d4",
+  field: "#fafafa",
+  background: "#ffffff",
+  backdrop: "rgba(0, 0, 0, 0.3)",
+  primary: "#2f6fed",
+  fill: "#dce7fd",
+  onPrimary: "#ffffff",
+  error: "#c62828",
+};
+
+export const fontSizes = {
+  small: 12,
+  body: 15,
+  button: 17,
+  title: 20,
+};
