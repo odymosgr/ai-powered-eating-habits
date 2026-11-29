@@ -1,28 +1,22 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
-import type { BodyweightEntryAttempt } from "@/lib/data/bodyweight";
-import { startOfDay } from "@/lib/days";
+import type { Bodyweight } from "@/lib/data/bodyweight";
 
 import { recentTrend, weekTrend } from "./bodyweights";
-import { colors, common } from "./styles";
+import { styles } from "./styles";
 
 export function TrendHeader({
-  attempts,
+  bodyweights,
   week,
   today,
 }: {
-  attempts: BodyweightEntryAttempt[];
+  bodyweights: Bodyweight[];
   week: string[];
   today: string;
 }) {
   const [isHelpOpen, setHelpOpen] = useState(false);
-  const trend = trendText(attempts, week, today);
-  const shortDate = (day: string) =>
-    startOfDay(day).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    });
+  const trend = trendText(bodyweights, week, today);
 
   return (
     <View style={styles.header}>
@@ -34,19 +28,16 @@ export function TrendHeader({
           accessibilityRole="button"
           accessibilityLabel={`About the ${trend.name.toLowerCase()}`}
           onPress={() => setHelpOpen((open) => !open)}
-          style={({ pressed }) => [styles.help, pressed && common.dimmed]}
+          style={({ pressed }) => [styles.help, pressed && styles.dimmed]}
         >
           <Text style={styles.helpText}>?</Text>
         </Pressable>
       </View>
       {isHelpOpen ? (
-        <Text style={common.muted}>
+        <Text style={styles.muted}>
           {trend.explanation ?? "N/A due to missing data"}
         </Text>
       ) : null}
-      <Text style={common.muted}>
-        {`${shortDate(week[0])} – ${shortDate(week[6])}`}
-      </Text>
     </View>
   );
 }
@@ -60,15 +51,15 @@ type TrendText = {
 
 // The current week shows the recent trend; a past week its week trend (spec #1).
 function trendText(
-  attempts: BodyweightEntryAttempt[],
+  bodyweights: Bodyweight[],
   week: string[],
   today: string,
 ): TrendText {
   const isCurrentWeek = week.includes(today);
   const name = isCurrentWeek ? "Recent trend" : "Week trend";
   const trend = isCurrentWeek
-    ? recentTrend(attempts, today)
-    : weekTrend(attempts, week[0]);
+    ? recentTrend(bodyweights, today)
+    : weekTrend(bodyweights, week[0]);
   if (!trend) return { name, percent: null, explanation: null };
   const percent = formatPercent(trend.percent);
   const [average, before] = [formatKg(trend.average), formatKg(trend.before)];
@@ -91,19 +82,3 @@ function formatPercent(percent: number): string {
 function formatKg(kg: number): string {
   return String(Math.round(kg * 10) / 10);
 }
-
-const styles = StyleSheet.create({
-  header: { gap: 4 },
-  trendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  trend: { fontSize: 20, fontWeight: "600", color: colors.text },
-  help: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.fieldBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  helpText: { fontSize: 15, fontWeight: "600", color: colors.muted },
-});

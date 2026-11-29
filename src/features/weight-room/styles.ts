@@ -1,23 +1,173 @@
 import { StyleSheet } from "react-native";
 
-export const colors = {
-  text: "#111111",
-  muted: "#666666",
-  readOnly: "#9e9e9e",
-  placeholder: "#8a8a8a",
-  fieldBorder: "#d4d4d4",
-  field: "#fafafa",
-  sheet: "#ffffff",
-  backdrop: "rgba(0, 0, 0, 0.3)",
-  primary: "#2f6fed",
-  fill: "#dce7fd",
-  onPrimary: "#ffffff",
-  error: "#c62828",
-};
+import { colors, fontSizes } from "@/components/ui/theme";
 
-export const common = StyleSheet.create({
+export const CARD_WIDTH = 96;
+export const CARD_GAP = 8;
+/** The part of the plot under the weight window, in %, so the lowest bodyweight still draws a bar. */
+export const BAR_BASE = 10;
+// Room above a full-height bar for its label; the axis starts at the same height.
+const PLOT_TOP = 20;
+
+export const styles = StyleSheet.create({
+  // Shared
   dimmed: { opacity: 0.5 },
-  buttonText: { fontSize: 17, fontWeight: "600", color: colors.onPrimary },
-  muted: { fontSize: 15, color: colors.muted },
-  error: { fontSize: 15, color: colors.error },
+  buttonText: {
+    fontSize: fontSizes.button,
+    fontWeight: "600",
+    color: colors.onPrimary,
+  },
+  muted: { fontSize: fontSizes.body, color: colors.muted },
+  error: { fontSize: fontSizes.body, color: colors.error },
+
+  // Screen
+  screen: { flex: 1 },
+  content: { flex: 1, padding: 24, gap: 12 },
+  bottomRow: {
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 40,
+  },
+  logButton: {
+    height: 56,
+    paddingHorizontal: 24,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primary,
+  },
+
+  // Trend header
+  header: { gap: 4 },
+  trendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  trend: { fontSize: fontSizes.title, fontWeight: "600", color: colors.text },
+  help: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  helpText: {
+    fontSize: fontSizes.body,
+    fontWeight: "600",
+    color: colors.muted,
+  },
+
+  // Week chart
+  chart: { flexDirection: "row", height: 240, gap: 4 },
+  axis: { paddingTop: PLOT_TOP, paddingBottom: 28 },
+  // A fixed width: its labels are absolute, so they don't size it.
+  axisRange: { flex: 1, width: 44 },
+  axisLabel: { fontSize: fontSizes.small, color: colors.muted },
+  axisTop: { position: "absolute", top: 0, right: 0 },
+  axisBottom: { position: "absolute", bottom: `${BAR_BASE}%`, right: 0 },
+  column: { flex: 1, alignItems: "center", gap: 6 },
+  plot: {
+    flex: 1,
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    paddingTop: PLOT_TOP,
+  },
+  bar: {
+    alignSelf: "stretch",
+    borderRadius: 4,
+    backgroundColor: colors.primary,
+  },
+  barLabel: {
+    position: "absolute",
+    top: -18,
+    left: 0,
+    right: 0,
+    textAlign: "center",
+    fontSize: fontSizes.small,
+    color: colors.text,
+  },
+  missing: {
+    fontSize: fontSizes.button,
+    fontWeight: "600",
+    color: colors.muted,
+  },
+  letter: { fontSize: fontSizes.body, fontWeight: "700", color: colors.text },
+  readOnlyLetter: {
+    fontSize: fontSizes.body,
+    fontWeight: "400",
+    color: colors.readOnly,
+  },
+
+  // Week picker
+  picker: { gap: CARD_GAP },
+  card: {
+    width: CARD_WIDTH,
+    height: 56,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  selectedCard: { borderWidth: 2, borderColor: colors.primary },
+  fill: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.fill,
+  },
+  cardLabel: {
+    fontSize: fontSizes.small,
+    textAlign: "center",
+    color: colors.text,
+  },
+
+  // Bodyweight sheet
+  backdrop: { flex: 1, backgroundColor: colors.backdrop },
+  backdropTap: { flex: 1 },
+  sheet: {
+    padding: 24,
+    paddingBottom: 40,
+    gap: 12,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    backgroundColor: colors.background,
+  },
+  sheetTitle: {
+    fontSize: fontSizes.title,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  input: {
+    height: 52,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    fontSize: fontSizes.button,
+    color: colors.text,
+    backgroundColor: colors.field,
+  },
+  button: {
+    height: 52,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primary,
+  },
+  answers: { flexDirection: "row", gap: 12 },
+  answer: { flex: 1 },
+  secondary: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  secondaryText: {
+    fontSize: fontSizes.button,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  reason: { fontSize: fontSizes.button, color: colors.text },
 });

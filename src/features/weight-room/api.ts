@@ -1,22 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
-  listBodyweightEntryAttempts,
+  listBodyweights,
   saveBodyweightEntryAttempt,
 } from "@/lib/data/bodyweight";
 import { newId } from "@/lib/ids";
 
-// Every key starts with "bodyweight-entry-attempts", so a save can refresh
-// all of the feature's queries at once by that prefix.
-const attemptKeys = {
-  all: ["bodyweight-entry-attempts"] as const,
+// Every key starts with "bodyweights", so a save can refresh all of the
+// feature's queries at once by that prefix.
+const bodyweightKeys = {
+  all: ["bodyweights"] as const,
 };
 
-/** All of the user's attempts, oldest first: a few thousand rows at most over years (spec #1). */
-export function useBodyweightEntryAttempts() {
+/** All of the user's bodyweights, oldest first: a few thousand at most over years (spec #1). */
+export function useBodyweights() {
   return useQuery({
-    queryKey: attemptKeys.all,
-    queryFn: listBodyweightEntryAttempts,
+    queryKey: bodyweightKeys.all,
+    queryFn: listBodyweights,
   });
 }
 
@@ -32,7 +32,7 @@ export function useSaveBodyweightEntryAttempt() {
     mutationFn: saveBodyweightEntryAttempt,
     // Returning the refetch keeps the save pending until the new weight shows.
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: attemptKeys.all }),
+      queryClient.invalidateQueries({ queryKey: bodyweightKeys.all }),
   });
 
   function save(attempt: NewAttempt, options?: { onSuccess?: () => void }) {

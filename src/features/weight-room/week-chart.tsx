@@ -1,39 +1,46 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
-import type { BodyweightEntryAttempt } from "@/lib/data/bodyweight";
+import type { Bodyweight } from "@/lib/data/bodyweight";
 import { longDate, startOfDay } from "@/lib/days";
 
 import {
   bodyweightOn,
-  bodyweightsOf,
   isEditable,
   weightWindow,
+  weightsOn,
 } from "./bodyweights";
-import { colors, common } from "./styles";
+import { BAR_BASE, styles } from "./styles";
 
 export function WeekChart({
-  attempts,
+  bodyweights,
   week,
   today,
   onDayPress,
 }: {
-  attempts: BodyweightEntryAttempt[];
+  bodyweights: Bodyweight[];
   week: string[];
   today: string;
   onDayPress: (day: string) => void;
 }) {
-  const range = weightWindow(bodyweightsOf(attempts, week));
+  const range = weightWindow(weightsOn(bodyweights, week));
 
   return (
     <View style={styles.chart}>
       {range ? (
         <View style={styles.axis}>
-          <Text style={styles.axisLabel}>{`${range.top} kg`}</Text>
-          <Text style={styles.axisLabel}>{`${range.bottom} kg`}</Text>
+          <View style={styles.axisRange}>
+            <Text style={[styles.axisLabel, styles.axisTop]}>
+              {`${range.top} kg`}
+            </Text>
+            {/* At the top of the base, where the window starts. */}
+            <Text style={[styles.axisLabel, styles.axisBottom]}>
+              {`${range.bottom} kg`}
+            </Text>
+          </View>
         </View>
       ) : null}
       {week.map((day) => {
-        const bodyweight = bodyweightOn(attempts, day);
+        const bodyweight = bodyweightOn(bodyweights, day);
         const editable = isEditable(day, today);
         const letter = (
           <Text style={editable ? styles.letter : styles.readOnlyLetter}>
@@ -58,7 +65,7 @@ export function WeekChart({
                 style={[
                   styles.bar,
                   {
-                    height: `${((bodyweight - range.bottom) / (range.top - range.bottom)) * 100}%`,
+                    height: `${BAR_BASE + ((100 - BAR_BASE) * (bodyweight - range.bottom)) / (range.top - range.bottom)}%`,
                   },
                 ]}
               >
@@ -75,7 +82,7 @@ export function WeekChart({
             accessibilityRole="button"
             accessibilityLabel={label}
             onPress={() => onDayPress(day)}
-            style={({ pressed }) => [styles.column, pressed && common.dimmed]}
+            style={({ pressed }) => [styles.column, pressed && styles.dimmed]}
           >
             {plot}
             {letter}
@@ -90,34 +97,3 @@ export function WeekChart({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  chart: { flexDirection: "row", height: 240, gap: 4 },
-  axis: { justifyContent: "space-between", paddingTop: 20, paddingBottom: 28 },
-  axisLabel: { fontSize: 12, color: colors.muted },
-  column: { flex: 1, alignItems: "center", gap: 6 },
-  plot: {
-    flex: 1,
-    alignSelf: "stretch",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    paddingTop: 20,
-  },
-  bar: {
-    alignSelf: "stretch",
-    borderRadius: 4,
-    backgroundColor: colors.primary,
-  },
-  barLabel: {
-    position: "absolute",
-    top: -18,
-    left: 0,
-    right: 0,
-    textAlign: "center",
-    fontSize: 12,
-    color: colors.text,
-  },
-  missing: { fontSize: 17, fontWeight: "600", color: colors.muted },
-  letter: { fontSize: 15, fontWeight: "700", color: colors.text },
-  readOnlyLetter: { fontSize: 15, fontWeight: "400", color: colors.readOnly },
-});

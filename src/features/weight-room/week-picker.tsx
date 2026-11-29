@@ -3,16 +3,12 @@ import {
   Pressable,
   ScrollView,
   type ScrollViewInstance,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
 
 import type { WeekCard } from "./bodyweights";
-import { colors, common } from "./styles";
-
-const CARD_WIDTH = 96;
-const CARD_GAP = 8;
+import { CARD_GAP, CARD_WIDTH, styles } from "./styles";
 
 export function WeekPicker({
   cards,
@@ -56,7 +52,7 @@ export function WeekPicker({
           style={({ pressed }) => [
             styles.card,
             card.monday === selected && styles.selectedCard,
-            pressed && common.dimmed,
+            pressed && styles.dimmed,
           ]}
         >
           <View
@@ -72,25 +68,3 @@ export function WeekPicker({
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  picker: { gap: CARD_GAP },
-  card: {
-    width: CARD_WIDTH,
-    height: 56,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.fieldBorder,
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  selectedCard: { borderWidth: 2, borderColor: colors.primary },
-  fill: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.fill,
-  },
-  cardLabel: { fontSize: 12, textAlign: "center", color: colors.text },
-});

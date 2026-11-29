@@ -1,34 +1,34 @@
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, Text, View } from "react-native";
 
-import { useToday } from "@/lib/days";
+import { startOfDay, useToday } from "@/lib/days";
 
-import { useBodyweightEntryAttempts } from "./api";
+import { useBodyweights } from "./api";
 import { BodyweightSheet } from "./bodyweight-sheet";
 import { weekCards, weekOf } from "./bodyweights";
-import { colors, common } from "./styles";
+import { styles } from "./styles";
 import { TrendHeader } from "./trend-header";
 import { WeekChart } from "./week-chart";
 import { WeekPicker } from "./week-picker";
 
 export function WeightRoomScreen() {
   const today = useToday();
-  const { data, isError } = useBodyweightEntryAttempts();
+  const { data, isError } = useBodyweights();
   // The day the sheet is open on, or null while it's closed.
   const [sheetDay, setSheetDay] = useState<string | null>(null);
   // The Monday of the week picked, or null for the current week.
   const [pickedMonday, setPickedMonday] = useState<string | null>(null);
   const week = weekOf(pickedMonday ?? today);
 
-  // Rows already on screen stay when a refetch fails, so the error shows
-  // only when there is nothing to show instead.
+  // Bodyweights already on screen stay when a refetch fails, so the error
+  // shows only when there is nothing to show instead.
   if (!data) {
     return (
-      <View style={styles.screen}>
+      <View style={styles.content}>
         {isError ? (
-          <Text style={common.error}>{"Couldn't load your bodyweights."}</Text>
+          <Text style={styles.error}>{"Couldn't load your bodyweights."}</Text>
         ) : (
-          <Text style={common.muted}>Loading…</Text>
+          <Text style={styles.muted}>Loading…</Text>
         )}
       </View>
     );
@@ -36,25 +36,32 @@ export function WeightRoomScreen() {
 
   return (
     <View style={styles.screen}>
-      <WeekPicker
-        cards={weekCards(data, today)}
-        selected={week[0]}
-        onSelect={setPickedMonday}
-      />
-      <TrendHeader attempts={data} week={week} today={today} />
-      <WeekChart
-        attempts={data}
-        week={week}
-        today={today}
-        onDayPress={setSheetDay}
-      />
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setSheetDay(today)}
-        style={({ pressed }) => [styles.fab, pressed && common.dimmed]}
-      >
-        <Text style={common.buttonText}>{"Log today's BW"}</Text>
-      </Pressable>
+      <View style={styles.content}>
+        <TrendHeader bodyweights={data} week={week} today={today} />
+        <WeekChart
+          bodyweights={data}
+          week={week}
+          today={today}
+          onDayPress={setSheetDay}
+        />
+        <Text style={styles.muted}>
+          {`${shortDate(week[0])} – ${shortDate(week[6])}`}
+        </Text>
+        <WeekPicker
+          cards={weekCards(data, today)}
+          selected={week[0]}
+          onSelect={setPickedMonday}
+        />
+      </View>
+      <View style={styles.bottomRow}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setSheetDay(today)}
+          style={({ pressed }) => [styles.logButton, pressed && styles.dimmed]}
+        >
+          <Text style={styles.buttonText}>{"Log today's BW"}</Text>
+        </Pressable>
+      </View>
       <Modal
         visible={sheetDay !== null}
         transparent
@@ -65,7 +72,7 @@ export function WeightRoomScreen() {
         {sheetDay !== null ? (
           <BodyweightSheet
             day={sheetDay}
-            attempts={data}
+            bodyweights={data}
             onClose={() => setSheetDay(null)}
           />
         ) : null}
@@ -74,17 +81,9 @@ export function WeightRoomScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 24, gap: 12 },
-  fab: {
-    position: "absolute",
-    right: 24,
-    bottom: 40,
-    height: 56,
-    paddingHorizontal: 24,
-    borderRadius: 28,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primary,
-  },
-});
+function shortDate(day: string): string {
+  return startOfDay(day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}

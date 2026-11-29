@@ -6,17 +6,17 @@ export type BodyweightEntryAttempt = {
   day: string;
   weightKg: number | null;
   confirmed: boolean;
-  savedAt: Date;
   timezone: string;
 };
 
 /**
  * `id` comes from newId(), made once per attempt and reused on every retry.
  * A retry whose first try already landed (only the reply was lost) hits
- * the duplicate key error 23505, so that counts as saved.
+ * the duplicate key error 23505, so that counts as saved. The server sets
+ * the save time.
  */
 export async function saveBodyweightEntryAttempt(
-  attempt: Omit<BodyweightEntryAttempt, "savedAt">,
+  attempt: BodyweightEntryAttempt,
 ): Promise<void> {
   const { error } = await supabase.from("bodyweight_entry_attempts").insert({
     id: attempt.id,
@@ -29,23 +29,17 @@ export async function saveBodyweightEntryAttempt(
   if (error && error.code !== "23505") throw error;
 }
 
-/** All of the user's attempts, oldest first. */
-export async function listBodyweightEntryAttempts(): Promise<
-  BodyweightEntryAttempt[]
-> {
+/** Terms: GLOSSARY.md. `day` is "YYYY-MM-DD". */
+export type Bodyweight = { day: string; weightKg: number };
+
+/** The user's bodyweights, oldest first. */
+export async function listBodyweights(): Promise<Bodyweight[]> {
   const { data, error } = await supabase
-    .from("bodyweight_entry_attempts")
-    .select("id, day, weight_kg, confirmed, saved_at, timezone")
-    .order("saved_at")
-    .order("id");
+    .from("bodyweights")
+    .select("day, weight_kg")
+    .order("day");
 
   if (error) throw error;
-  return data.map((row) => ({
-    id: row.id,
-    day: row.day,
-    weightKg: row.weight_kg,
-    confirmed: row.confirmed,
-    savedAt: new Date(row.saved_at),
-    timezone: row.timezone,
-  }));
+  // The generated types can't see the view's `weight_kg is not null` filter.
+  return data.map((row) => ({ day: row.day, weightKg: row.weight_kg! }));
 }

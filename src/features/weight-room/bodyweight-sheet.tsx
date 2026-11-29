@@ -1,23 +1,24 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 
-import type { BodyweightEntryAttempt } from "@/lib/data/bodyweight";
+import { colors } from "@/components/ui/theme";
+import type { Bodyweight } from "@/lib/data/bodyweight";
 import { longDate } from "@/lib/days";
 
 import { useSaveBodyweightEntryAttempt } from "./api";
 import { bodyweightOn, confirmationReasons } from "./bodyweights";
-import { colors, common } from "./styles";
+import { styles } from "./styles";
 
 export function BodyweightSheet({
   day,
-  attempts,
+  bodyweights,
   onClose,
 }: {
   day: string;
-  attempts: BodyweightEntryAttempt[];
+  bodyweights: Bodyweight[];
   onClose: () => void;
 }) {
-  const bodyweight = bodyweightOn(attempts, day);
+  const bodyweight = bodyweightOn(bodyweights, day);
   const [text, setText] = useState(
     bodyweight === null ? "" : String(bodyweight),
   );
@@ -35,7 +36,7 @@ export function BodyweightSheet({
   }
 
   function ask(newWeightKg: number | null) {
-    const reasons = confirmationReasons(attempts, day, newWeightKg);
+    const reasons = confirmationReasons(bodyweights, day, newWeightKg);
     if (reasons.length > 0)
       setPendingConfirmation({ weightKg: newWeightKg, reasons });
     else
@@ -64,7 +65,7 @@ export function BodyweightSheet({
             </Text>
           ))}
           {isError ? (
-            <Text style={common.error}>{"Couldn't save your bodyweight."}</Text>
+            <Text style={styles.error}>{"Couldn't save your bodyweight."}</Text>
           ) : null}
           <View style={styles.answers}>
             <Pressable
@@ -75,7 +76,7 @@ export function BodyweightSheet({
                 styles.button,
                 styles.answer,
                 styles.secondary,
-                (pressed || isPending) && common.dimmed,
+                (pressed || isPending) && styles.dimmed,
               ]}
             >
               <Text style={styles.secondaryText}>No</Text>
@@ -87,10 +88,10 @@ export function BodyweightSheet({
               style={({ pressed }) => [
                 styles.button,
                 styles.answer,
-                (pressed || isPending) && common.dimmed,
+                (pressed || isPending) && styles.dimmed,
               ]}
             >
-              <Text style={common.buttonText}>Yes</Text>
+              <Text style={styles.buttonText}>Yes</Text>
             </Pressable>
           </View>
         </View>
@@ -115,7 +116,7 @@ export function BodyweightSheet({
           onChangeText={setText}
         />
         {isError ? (
-          <Text style={common.error}>{"Couldn't save your bodyweight."}</Text>
+          <Text style={styles.error}>{"Couldn't save your bodyweight."}</Text>
         ) : null}
         {bodyweight !== null ? (
           <Pressable
@@ -125,7 +126,7 @@ export function BodyweightSheet({
             style={({ pressed }) => [
               styles.button,
               styles.secondary,
-              (pressed || isPending) && common.dimmed,
+              (pressed || isPending) && styles.dimmed,
             ]}
           >
             <Text style={styles.secondaryText}>Clear</Text>
@@ -137,10 +138,10 @@ export function BodyweightSheet({
           onPress={handleSave}
           style={({ pressed }) => [
             styles.button,
-            (pressed || !canSave) && common.dimmed,
+            (pressed || !canSave) && styles.dimmed,
           ]}
         >
-          <Text style={common.buttonText}>
+          <Text style={styles.buttonText}>
             {isPending ? "Saving…" : "Save"}
           </Text>
         </Pressable>
@@ -158,43 +159,3 @@ function parseWeight(text: string): number | null {
   const weightKg = Number(text.replace(",", "."));
   return text.trim() !== "" && Number.isFinite(weightKg) ? weightKg : null;
 }
-
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: colors.backdrop },
-  backdropTap: { flex: 1 },
-  sheet: {
-    padding: 24,
-    paddingBottom: 40,
-    gap: 12,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    backgroundColor: colors.sheet,
-  },
-  sheetTitle: { fontSize: 20, fontWeight: "600", color: colors.text },
-  input: {
-    height: 52,
-    borderWidth: 1,
-    borderColor: colors.fieldBorder,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    fontSize: 17,
-    color: colors.text,
-    backgroundColor: colors.field,
-  },
-  button: {
-    height: 52,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primary,
-  },
-  answers: { flexDirection: "row", gap: 12 },
-  answer: { flex: 1 },
-  secondary: {
-    borderWidth: 1,
-    borderColor: colors.fieldBorder,
-    backgroundColor: colors.sheet,
-  },
-  secondaryText: { fontSize: 17, fontWeight: "600", color: colors.text },
-  reason: { fontSize: 17, color: colors.text },
-});

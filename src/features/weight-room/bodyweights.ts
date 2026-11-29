@@ -1,16 +1,12 @@
-import type { BodyweightEntryAttempt } from "@/lib/data/bodyweight";
+import type { Bodyweight } from "@/lib/data/bodyweight";
 import { addDays, startOfDay } from "@/lib/days";
 
-/**
- * The day's bodyweight: the weight of its latest confirmed attempt. Null when
- * the day has none, or that attempt cleared it. `attempts` come oldest first.
- */
+/** The day's bodyweight, or null when it has none. */
 export function bodyweightOn(
-  attempts: BodyweightEntryAttempt[],
+  bodyweights: Bodyweight[],
   day: string,
 ): number | null {
-  const latest = attempts.findLast((a) => a.day === day && a.confirmed);
-  return latest?.weightKg ?? null;
+  return bodyweights.find((b) => b.day === day)?.weightKg ?? null;
 }
 
 /**
@@ -18,11 +14,11 @@ export function bodyweightOn(
  * one line per reason; empty when it needs none. Rules: spec #1.
  */
 export function confirmationReasons(
-  attempts: BodyweightEntryAttempt[],
+  bodyweights: Bodyweight[],
   day: string,
   weightKg: number | null,
 ): string[] {
-  const bodyweight = bodyweightOn(attempts, day);
+  const bodyweight = bodyweightOn(bodyweights, day);
   if (weightKg === bodyweight) return [];
 
   if (weightKg === null) return [`Clear ${bodyweight} kg?`];
@@ -31,7 +27,7 @@ export function confirmationReasons(
   if (bodyweight !== null) {
     reasons.push(`Replace ${bodyweight} kg with ${weightKg} kg?`);
   }
-  const recent = latestBodyweightBefore(attempts, day);
+  const recent = latestBodyweightBefore(bodyweights, day);
   if (recent !== null && Math.abs(weightKg - recent) / recent > 0.05) {
     reasons.push(
       `Are you sure? ${weightKg} kg is more than 5% from ${recent} kg.`,
@@ -42,11 +38,11 @@ export function confirmationReasons(
 
 /** The bodyweight of the latest day, among the 7 before `day`, that has one. */
 function latestBodyweightBefore(
-  attempts: BodyweightEntryAttempt[],
+  bodyweights: Bodyweight[],
   day: string,
 ): number | null {
   for (let count = 1; count <= 7; count++) {
-    const bodyweight = bodyweightOn(attempts, addDays(day, -count));
+    const bodyweight = bodyweightOn(bodyweights, addDays(day, -count));
     if (bodyweight !== null) return bodyweight;
   }
   return null;
@@ -66,17 +62,17 @@ export function isEditable(day: string, today: string): boolean {
 
 /**
  * The chart's weight window: 5 kg with whole-kg ends, centred on the average
- * of `bodyweights`, moved or widened just enough to hold them all (spec #1).
+ * of `weights`, moved or widened just enough to hold them all (spec #1).
  * Null when there are none.
  */
 export function weightWindow(
-  bodyweights: number[],
+  weights: number[],
 ): { bottom: number; top: number } | null {
-  if (bodyweights.length === 0) return null;
-  const lowest = Math.floor(Math.min(...bodyweights));
-  const highest = Math.ceil(Math.max(...bodyweights));
+  if (weights.length === 0) return null;
+  const lowest = Math.floor(Math.min(...weights));
+  const highest = Math.ceil(Math.max(...weights));
   const size = Math.max(5, highest - lowest);
-  const centred = Math.round(average(bodyweights) - 2.5);
+  const centred = Math.round(average(weights) - 2.5);
   const bottom = Math.min(Math.max(centred, highest - size), lowest);
   return { bottom, top: bottom + size };
 }
@@ -89,15 +85,15 @@ export type Trend = { average: number; before: number; percent: number };
  * either group has fewer than 2 bodyweights (spec #1).
  */
 export function recentTrend(
-  attempts: BodyweightEntryAttempt[],
+  bodyweights: Bodyweight[],
   today: string,
 ): Trend | null {
-  const bodyweights = (from: number) =>
-    bodyweightsOf(
-      attempts,
+  const weightsFrom = (from: number) =>
+    weightsOn(
+      bodyweights,
       [from, from + 1, from + 2].map((count) => addDays(today, -count)),
     );
-  return trendBetween(bodyweights(0), bodyweights(3), 2);
+  return trendBetween(weightsFrom(0), weightsFrom(3), 2);
 }
 
 /**
@@ -105,12 +101,12 @@ export function recentTrend(
  * has fewer than 4 days with a bodyweight (spec #1).
  */
 export function weekTrend(
-  attempts: BodyweightEntryAttempt[],
+  bodyweights: Bodyweight[],
   monday: string,
 ): Trend | null {
   return trendBetween(
-    bodyweightsOf(attempts, weekOf(monday)),
-    bodyweightsOf(attempts, weekOf(addDays(monday, -7))),
+    weightsOn(bodyweights, weekOf(monday)),
+    weightsOn(bodyweights, weekOf(addDays(monday, -7))),
     4,
   );
 }
@@ -139,15 +135,13 @@ export type WeekCard = {
 /**
  * The week picker's cards, oldest first: from the week of the first
  * bodyweight to the current week, or the current week alone (spec #1).
+ * `bodyweights` come oldest first.
  */
 export function weekCards(
-  attempts: BodyweightEntryAttempt[],
+  bodyweights: Bodyweight[],
   today: string,
 ): WeekCard[] {
-  const days = new Set(attempts.map((a) => a.day));
-  const firstDay =
-    [...days].sort().find((day) => bodyweightOn(attempts, day) !== null) ??
-    today;
+  const firstDay = bodyweights[0]?.day ?? today;
   const cards: WeekCard[] = [];
   const currentMonday = weekOf(today)[0];
   for (
@@ -161,19 +155,16 @@ export function weekCards(
     cards.push({
       monday,
       label: `${month} '${year} week ${Math.ceil(date.getDate() / 7)}`,
-      daysWithBodyweight: bodyweightsOf(attempts, weekOf(monday)).length,
+      daysWithBodyweight: weightsOn(bodyweights, weekOf(monday)).length,
     });
   }
   return cards;
 }
 
-/** The bodyweights of `days`, skipping days without one. */
-export function bodyweightsOf(
-  attempts: BodyweightEntryAttempt[],
-  days: string[],
-): number[] {
+/** The weights of `days`, skipping days without a bodyweight. */
+export function weightsOn(bodyweights: Bodyweight[], days: string[]): number[] {
   return days.flatMap((day) => {
-    const bodyweight = bodyweightOn(attempts, day);
+    const bodyweight = bodyweightOn(bodyweights, day);
     return bodyweight === null ? [] : [bodyweight];
   });
 }
