@@ -492,11 +492,12 @@ describe("header", () => {
   const trendHelp = () =>
     screen.getByRole("button", { name: "About the recent trend" });
 
-  test("shows the week's dates", async () => {
+  test("names the week by year, the month of its Monday and its number in that month, and shows its dates once", async () => {
     jest.mocked(listBodyweights).mockResolvedValue([]);
     await renderScreen();
 
-    expect(await screen.findByText("Nov 23 – Nov 29")).toBeOnTheScreen();
+    expect(await screen.findByText("2026 Nov Week 4")).toBeOnTheScreen();
+    expect(screen.getAllByText("Nov 23 – Nov 29")).toHaveLength(1);
   });
 
   test("the recent trend compares the last 3 days with the 3 before them, reaching into last week", async () => {
@@ -516,9 +517,10 @@ describe("header", () => {
     await userEvent.press(trendHelp());
     expect(
       screen.getByText(
-        "The last 3 days average 78.8 kg, against 80 kg in the 3 days before them: -1.5%.",
+        "The change from the average of the 3 days before them to the average of the last 3 days.",
       ),
     ).toBeOnTheScreen();
+    expect(screen.getByText("80 kg → 78.8 kg: -1.5%")).toBeOnTheScreen();
   });
 
   test("a rise shows with a plus sign", async () => {
@@ -560,7 +562,11 @@ describe("header", () => {
 
       expect(await screen.findByText("Recent trend: N/A")).toBeOnTheScreen();
       await userEvent.press(trendHelp());
-      expect(screen.getByText("N/A due to missing data")).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          "N/A due to missing data: each 3 days need at least 2 bodyweights.",
+        ),
+      ).toBeOnTheScreen();
     },
   );
 });
@@ -767,9 +773,10 @@ describe("week picker", () => {
       );
       expect(
         screen.getByText(
-          "This week averages 78.5 kg, against 80 kg the week before: -1.9%.",
+          "The change from the week before's average bodyweight to this week's.",
         ),
       ).toBeOnTheScreen();
+      expect(screen.getByText("80 kg → 78.5 kg: -1.9%")).toBeOnTheScreen();
     });
 
     test.each([
@@ -791,7 +798,11 @@ describe("week picker", () => {
         await userEvent.press(
           screen.getByRole("button", { name: "About the week trend" }),
         );
-        expect(screen.getByText("N/A due to missing data")).toBeOnTheScreen();
+        expect(
+          screen.getByText(
+            "N/A due to missing data: each week needs at least 4 days with a bodyweight.",
+          ),
+        ).toBeOnTheScreen();
       },
     );
 

@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import type { Bodyweight } from "@/lib/data/bodyweight";
+import { startOfDay } from "@/lib/days";
 
-import { recentTrend, weekTrend } from "./bodyweights";
+import { recentTrend, weekLabel, weekTrend } from "./bodyweights";
 import { styles } from "./styles";
 
 export function TrendHeader({
@@ -20,33 +21,52 @@ export function TrendHeader({
 
   return (
     <View style={styles.header}>
-      <View style={styles.trendRow}>
-        <Text style={styles.trend}>
-          {`${trend.name}: ${trend.percent ?? "N/A"}`}
+      <Text style={styles.weekTitle}>
+        {`${startOfDay(week[0]).getFullYear()} ${weekLabel(week[0])}`}
+      </Text>
+      <View style={styles.subtitles}>
+        <Text style={styles.muted}>
+          {`${shortDate(week[0])} – ${shortDate(week[6])}`}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`About the ${trend.name.toLowerCase()}`}
-          onPress={() => setHelpOpen((open) => !open)}
-          style={({ pressed }) => [styles.help, pressed && styles.dimmed]}
-        >
-          <Text style={styles.helpText}>?</Text>
-        </Pressable>
+        <View style={styles.trendRow}>
+          <Text style={styles.trend}>
+            {`${trend.name}: ${trend.percent ?? "N/A"}`}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`About the ${trend.name.toLowerCase()}`}
+            onPress={() => setHelpOpen((open) => !open)}
+            style={({ pressed }) => [styles.help, pressed && styles.dimmed]}
+          >
+            <Text style={styles.helpText}>?</Text>
+          </Pressable>
+        </View>
       </View>
       {isHelpOpen ? (
-        <Text style={styles.muted}>
-          {trend.explanation ?? "N/A due to missing data"}
-        </Text>
+        <View style={styles.helpBox}>
+          <Text style={styles.helpLine}>{trend.meaning}</Text>
+          <Text style={styles.helpLine}>{trend.details}</Text>
+        </View>
       ) : null}
     </View>
   );
 }
 
-/** The trend the header shows; `percent` and `explanation` are null without one. */
+function shortDate(day: string): string {
+  return startOfDay(day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/** The trend the header shows; `percent` is null when it's N/A. */
 type TrendText = {
   name: string;
   percent: string | null;
-  explanation: string | null;
+  /** What the trend is. */
+  meaning: string;
+  /** Its two averages, or why it's N/A. */
+  details: string;
 };
 
 // The current week shows the recent trend; a past week its week trend (spec #1).
@@ -56,19 +76,21 @@ function trendText(
   today: string,
 ): TrendText {
   const isCurrentWeek = week.includes(today);
-  const name = isCurrentWeek ? "Recent trend" : "Week trend";
   const trend = isCurrentWeek
     ? recentTrend(bodyweights, today)
     : weekTrend(bodyweights, week[0]);
-  if (!trend) return { name, percent: null, explanation: null };
-  const percent = formatPercent(trend.percent);
-  const [average, before] = [formatKg(trend.average), formatKg(trend.before)];
+  const percent = trend ? formatPercent(trend.percent) : null;
   return {
-    name,
+    name: isCurrentWeek ? "Recent trend" : "Week trend",
     percent,
-    explanation: isCurrentWeek
-      ? `The last 3 days average ${average} kg, against ${before} kg in the 3 days before them: ${percent}.`
-      : `This week averages ${average} kg, against ${before} kg the week before: ${percent}.`,
+    meaning: isCurrentWeek
+      ? "The change from the average of the 3 days before them to the average of the last 3 days."
+      : "The change from the week before's average bodyweight to this week's.",
+    details: trend
+      ? `${formatKg(trend.before)} kg → ${formatKg(trend.average)} kg: ${percent}`
+      : isCurrentWeek
+        ? "N/A due to missing data: each 3 days need at least 2 bodyweights."
+        : "N/A due to missing data: each week needs at least 4 days with a bodyweight.",
   };
 }
 

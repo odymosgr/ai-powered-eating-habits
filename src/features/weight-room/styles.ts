@@ -40,20 +40,36 @@ export const styles = StyleSheet.create({
 
   // Trend header
   header: { gap: 4 },
-  trendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  trend: { fontSize: fontSizes.title, fontWeight: "600", color: colors.text },
+  weekTitle: {
+    fontSize: fontSizes.title,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  subtitles: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  trendRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  trend: { fontSize: fontSizes.small, color: colors.muted },
   help: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   helpText: {
-    fontSize: fontSizes.body,
+    fontSize: fontSizes.small,
     fontWeight: "600",
+    color: colors.muted,
+  },
+  helpBox: { alignItems: "center", gap: 2, paddingVertical: 4 },
+  helpLine: {
+    fontSize: fontSizes.small,
+    textAlign: "center",
     color: colors.muted,
   },
 

@@ -125,6 +125,13 @@ function trendBetween(
   };
 }
 
+/** Like "Nov Week 5": the month of the week's Monday, and the week numbered 1–5 within it. */
+export function weekLabel(monday: string): string {
+  const date = startOfDay(monday);
+  const month = date.toLocaleDateString("en-US", { month: "short" });
+  return `${month} Week ${Math.ceil(date.getDate() / 7)}`;
+}
+
 export type WeekCard = {
   monday: string;
   /** Like "Nov '26 week 4": the month of its Monday, numbered 1–5 within it. */

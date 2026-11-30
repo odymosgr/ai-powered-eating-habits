@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 
-import { startOfDay, useToday } from "@/lib/days";
+import { useToday } from "@/lib/days";
 
 import { useBodyweights } from "./api";
 import { BodyweightSheet } from "./bodyweight-sheet";
@@ -44,9 +44,6 @@ export function WeightRoomScreen() {
           today={today}
           onDayPress={setSheetDay}
         />
-        <Text style={styles.muted}>
-          {`${shortDate(week[0])} – ${shortDate(week[6])}`}
-        </Text>
         <WeekPicker
           cards={weekCards(data, today)}
           selected={week[0]}
@@ -79,11 +76,4 @@ export function WeightRoomScreen() {
       </Modal>
     </View>
   );
-}
-
-function shortDate(day: string): string {
-  return startOfDay(day).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
 }
