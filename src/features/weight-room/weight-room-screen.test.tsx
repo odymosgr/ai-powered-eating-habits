@@ -52,7 +52,8 @@ const logButton = () => screen.findByRole("button", { name: "Log today's BW" });
 const field = () => screen.getByPlaceholderText("Weight in kg");
 const saveButton = () => screen.getByRole("button", { name: "Save" });
 // Each editable day is a button named by its date and bodyweight.
-const dayButton = (name: string) => screen.findByRole("button", { name });
+const dayButton = (name: string | RegExp) =>
+  screen.findByRole("button", { name });
 const savedAttempts = () =>
   jest.mocked(saveBodyweightEntryAttempt).mock.calls.map(([a]) => a);
 
@@ -454,6 +455,20 @@ describe("week chart", () => {
     // 10% + 90% × (80 − 79) / 5.
     expect(within(monday).getByTestId("bar")).toHaveStyle({ height: "28%" });
   });
+
+  test.each([
+    [2, [bodyweight("2026-11-23", 80)]],
+    [0, []],
+  ])(
+    "%s dashed lines mark the window's top and bottom, when the week has a bodyweight",
+    async (count, bodyweights) => {
+      jest.mocked(listBodyweights).mockResolvedValue(bodyweights);
+      await renderScreen();
+
+      await dayButton(/Monday, November 23/);
+      expect(screen.queryAllByTestId("window-edge")).toHaveLength(count);
+    },
+  );
 
   test("the window widens when the week's bodyweights span more than 5 kg", async () => {
     jest

@@ -8,6 +8,12 @@ export const CARD_GAP = 8;
 export const BAR_BASE = 10;
 // Room above a full-height bar for its label; the axis starts at the same height.
 const PLOT_TOP = 20;
+// The day letter and its gap under each plot.
+const PLOT_BOTTOM = 28;
+const DASH_WIDTH = 4;
+const DASH_GAP = 4;
+/** Enough dashes for a wide phone; the line clips the rest. */
+export const DASH_COUNT = 60;
 
 export const styles = StyleSheet.create({
   // Shared
@@ -75,12 +81,38 @@ export const styles = StyleSheet.create({
 
   // Week chart
   chart: { flexDirection: "row", height: 240, gap: 4 },
-  axis: { paddingTop: PLOT_TOP, paddingBottom: 28 },
+  axis: { paddingTop: PLOT_TOP, paddingBottom: PLOT_BOTTOM },
   // A fixed width: its labels are absolute, so they don't size it.
   axisRange: { flex: 1, width: 44 },
   axisLabel: { fontSize: fontSizes.small, color: colors.muted },
   axisTop: { position: "absolute", top: 0, right: 0 },
   axisBottom: { position: "absolute", bottom: `${BAR_BASE}%`, right: 0 },
+  days: { flex: 1, flexDirection: "row", gap: 4 },
+  // Over the plots, from the top of a full bar down to the top of the base.
+  window: {
+    pointerEvents: "none",
+    position: "absolute",
+    top: PLOT_TOP,
+    bottom: PLOT_BOTTOM,
+    left: 0,
+    right: 0,
+  },
+  windowTop: { top: 0 },
+  windowBottom: { bottom: `${BAR_BASE}%` },
+  // Clips the dashes that don't fit the width.
+  dashedLine: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    gap: DASH_GAP,
+    overflow: "hidden",
+  },
+  dash: {
+    width: DASH_WIDTH,
+    height: 1,
+    backgroundColor: colors.border,
+  },
   column: { flex: 1, alignItems: "center", gap: 6 },
   plot: {
     flex: 1,
