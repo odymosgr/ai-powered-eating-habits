@@ -1,5 +1,12 @@
-import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { colors } from "@/components/ui/theme";
 import type { Bodyweight } from "@/lib/data/bodyweight";
@@ -28,6 +35,7 @@ export function BodyweightSheet({
     reasons: string[];
   } | null>(null);
   const { save, isPending, isError } = useSaveBodyweightEntryAttempt();
+  const keyboardHeight = useKeyboardHeight();
   const weightKg = parseWeight(text);
   const canSave = weightKg !== null && !isPending;
 
@@ -56,7 +64,7 @@ export function BodyweightSheet({
 
   if (pendingConfirmation) {
     return (
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { paddingBottom: keyboardHeight }]}>
         <View style={styles.backdropTap} />
         <View style={styles.sheet}>
           {pendingConfirmation.reasons.map((reason) => (
@@ -100,7 +108,7 @@ export function BodyweightSheet({
   }
 
   return (
-    <View style={styles.backdrop}>
+    <View style={[styles.backdrop, { paddingBottom: keyboardHeight }]}>
       <Pressable style={styles.backdropTap} onPress={onClose} />
       <View style={styles.sheet}>
         <Text style={styles.sheetTitle}>{longDate(day)}</Text>
@@ -148,6 +156,32 @@ export function BodyweightSheet({
       </View>
     </View>
   );
+}
+
+/**
+ * The open keyboard's height, or 0 while it's closed. With Android's
+ * edge-to-edge the window no longer shrinks for the keyboard, so the sheet
+ * lifts itself by this much.
+ */
+function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+
+  useEffect(() => {
+    // Android sends only the "Did" events.
+    const [show, hide] =
+      Platform.OS === "ios"
+        ? (["keyboardWillShow", "keyboardWillHide"] as const)
+        : (["keyboardDidShow", "keyboardDidHide"] as const);
+    const subscriptions = [
+      Keyboard.addListener(show, (event) =>
+        setHeight(event.endCoordinates.height),
+      ),
+      Keyboard.addListener(hide, () => setHeight(0)),
+    ];
+    return () => subscriptions.forEach((s) => s.remove());
+  }, []);
+
+  return height;
 }
 
 /**
