@@ -12,6 +12,9 @@ const DASH_WIDTH = 4;
 const DASH_GAP = 4;
 // A fixed line height, so each axis label can sit centred on its dashed line.
 const AXIS_LABEL_HEIGHT = 16;
+const HELP_SIZE = 22;
+// The title, the trend row and the averages line under it.
+const HEADER_HEIGHT = 76;
 /** Enough dashes for a wide phone; the line clips the rest. */
 export const DASH_COUNT = 60;
 
@@ -41,7 +44,8 @@ export const styles = StyleSheet.create({
   },
 
   // Trend header
-  header: { gap: 4 },
+  // A fixed height, so the chart sits still whatever the trend shows.
+  header: { height: HEADER_HEIGHT, gap: 4 },
   weekTitle: {
     fontSize: fontSizes.title,
     fontWeight: "600",
@@ -49,21 +53,23 @@ export const styles = StyleSheet.create({
   },
   subtitles: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
   },
+  // The "?" button's height, so the dates line up with the trend.
+  dates: {
+    fontSize: fontSizes.body,
+    lineHeight: HELP_SIZE,
+    color: colors.muted,
+  },
+  trendColumn: { gap: 2 },
   trendRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   trend: { fontSize: fontSizes.small, color: colors.muted },
-  averages: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-end",
-    gap: 4,
-  },
+  averages: { flexDirection: "row", alignItems: "center", gap: 4 },
   help: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: HELP_SIZE,
+    height: HELP_SIZE,
+    borderRadius: HELP_SIZE / 2,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: "center",

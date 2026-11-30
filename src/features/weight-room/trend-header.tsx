@@ -27,34 +27,36 @@ export function TrendHeader({
         {`${startOfDay(week[0]).getFullYear()} ${label.month} ${label.week}`}
       </Text>
       <View style={styles.subtitles}>
-        <Text style={styles.muted}>
+        <Text style={styles.dates}>
           {`${shortDate(week[0])} – ${shortDate(week[6])}`}
         </Text>
-        <View style={styles.trendRow}>
-          <Text style={styles.trend}>
-            {`${trend.name}: ${trend.percent ?? "N/A"}`}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`About the ${trend.name.toLowerCase()}`}
-            onPress={() => setHelpOpen((open) => !open)}
-            style={({ pressed }) => [styles.help, pressed && styles.dimmed]}
-          >
-            <Text style={styles.helpText}>?</Text>
-          </Pressable>
+        <View style={styles.trendColumn}>
+          <View style={styles.trendRow}>
+            <Text style={styles.trend}>
+              {`${trend.name}: ${trend.percent ?? "N/A"}`}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`About the ${trend.name.toLowerCase()}`}
+              onPress={() => setHelpOpen((open) => !open)}
+              style={({ pressed }) => [styles.help, pressed && styles.dimmed]}
+            >
+              <Text style={styles.helpText}>?</Text>
+            </Pressable>
+          </View>
+          {trend.averages ? (
+            <View
+              accessible
+              accessibilityLabel={`Averages: ${trend.averages.before}, then ${trend.averages.after}`}
+              style={styles.averages}
+            >
+              <Text style={styles.trend}>{trend.averages.before}</Text>
+              <Chevron direction="right" size={12} strokeWidth={1} />
+              <Text style={styles.trend}>{trend.averages.after}</Text>
+            </View>
+          ) : null}
         </View>
       </View>
-      {trend.averages ? (
-        <View
-          accessible
-          accessibilityLabel={`Averages: ${trend.averages.before}, then ${trend.averages.after}`}
-          style={styles.averages}
-        >
-          <Text style={styles.trend}>{trend.averages.before}</Text>
-          <Chevron direction="right" size={12} strokeWidth={1} />
-          <Text style={styles.trend}>{trend.averages.after}</Text>
-        </View>
-      ) : null}
       {isHelpOpen ? (
         <View style={styles.helpBox}>
           <Text style={styles.helpLine}>{trend.meaning}</Text>
