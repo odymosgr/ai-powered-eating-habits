@@ -10,6 +10,8 @@ const PLOT_TOP = 20;
 const PLOT_BOTTOM = 28;
 const DASH_WIDTH = 4;
 const DASH_GAP = 4;
+// A fixed line height, so each axis label can sit centred on its dashed line.
+const AXIS_LABEL_HEIGHT = 16;
 /** Enough dashes for a wide phone; the line clips the rest. */
 export const DASH_COUNT = 60;
 
@@ -84,9 +86,21 @@ export const styles = StyleSheet.create({
   axis: { paddingTop: PLOT_TOP, paddingBottom: PLOT_BOTTOM },
   // A fixed width: its labels are absolute, so they don't size it.
   axisRange: { flex: 1, width: 44 },
-  axisLabel: { fontSize: fontSizes.small, color: colors.muted },
-  axisTop: { position: "absolute", top: 0, right: 0 },
-  axisBottom: { position: "absolute", bottom: `${BAR_BASE}%`, right: 0 },
+  // Android adds font padding that would push the text off centre.
+  axisLabel: {
+    fontSize: fontSizes.small,
+    lineHeight: AXIS_LABEL_HEIGHT,
+    includeFontPadding: false,
+    color: colors.muted,
+  },
+  axisTop: { position: "absolute", top: -AXIS_LABEL_HEIGHT / 2, right: 0 },
+  // A % bottom can't take half a label off, so a translate does.
+  axisBottom: {
+    position: "absolute",
+    bottom: `${BAR_BASE}%`,
+    right: 0,
+    transform: [{ translateY: AXIS_LABEL_HEIGHT / 2 }],
+  },
   days: { flex: 1, flexDirection: "row", gap: 4 },
   // Over the plots, from the top of a full bar down to the top of the base.
   window: {
