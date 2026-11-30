@@ -808,7 +808,7 @@ describe("week picker", () => {
         await screen.findByRole("button", { name: /Nov Week 3/ }),
       );
 
-    test("shows its week trend: its average against the previous week's", async () => {
+    test("shows its weekly trend: its average against the previous week's", async () => {
       jest
         .mocked(listBodyweights)
         .mockResolvedValue([
@@ -820,10 +820,10 @@ describe("week picker", () => {
       await pickWeek3();
 
       // 78.5 kg against 80 kg.
-      expect(screen.getByText("Week trend: -1.9%")).toBeOnTheScreen();
+      expect(screen.getByText("Weekly trend: -1.9%")).toBeOnTheScreen();
       expect(screen.queryByText(/Recent trend/)).toBeNull();
       await userEvent.press(
-        screen.getByRole("button", { name: "About the week trend" }),
+        screen.getByRole("button", { name: "About the weekly trend" }),
       );
       expect(
         screen.getByText(
@@ -837,7 +837,7 @@ describe("week picker", () => {
       ["the week", previousWeek, pastWeek.slice(1)],
       ["the previous week", previousWeek.slice(1), pastWeek],
     ])(
-      "the week trend is N/A when %s has fewer than 4 days with a bodyweight",
+      "the weekly trend is N/A when %s has fewer than 4 days with a bodyweight",
       async (_week, previousDays, pastDays) => {
         jest
           .mocked(listBodyweights)
@@ -848,9 +848,9 @@ describe("week picker", () => {
 
         await pickWeek3();
 
-        expect(screen.getByText("Week trend: N/A")).toBeOnTheScreen();
+        expect(screen.getByText("Weekly trend: N/A")).toBeOnTheScreen();
         await userEvent.press(
-          screen.getByRole("button", { name: "About the week trend" }),
+          screen.getByRole("button", { name: "About the weekly trend" }),
         );
         expect(
           screen.getByText(

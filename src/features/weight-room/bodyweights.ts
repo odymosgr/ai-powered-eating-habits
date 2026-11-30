@@ -100,7 +100,7 @@ export function recentTrend(
  * The week starting `monday` against the previous week. Null when either week
  * has fewer than 4 days with a bodyweight (spec #1).
  */
-export function weekTrend(
+export function weeklyTrend(
   bodyweights: Bodyweight[],
   monday: string,
 ): Trend | null {

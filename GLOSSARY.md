@@ -24,9 +24,9 @@ _Avoid_: Weight (alone), BW
 The screen where users log their bodyweight and see it week by week.
 _Avoid_: Weight Viewer
 
-**Week trend**:
+**Weekly trend**:
 The change, in %, of a week's average bodyweight from the previous week's average. N/A when either week has fewer than 4 logged days.
-_Avoid_: Trend (alone), weekly change
+_Avoid_: Trend (alone), week trend, weekly change
 
 **Recent trend**:
 The change, in %, of the average bodyweight of the last 3 days, ending today, from the 3 days before them. N/A when either group has fewer than 2 bodyweights.

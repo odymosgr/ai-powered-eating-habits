@@ -4,7 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import type { Bodyweight } from "@/lib/data/bodyweight";
 import { startOfDay } from "@/lib/days";
 
-import { recentTrend, weekLabel, weekTrend } from "./bodyweights";
+import { recentTrend, weekLabel, weeklyTrend } from "./bodyweights";
 import { styles } from "./styles";
 
 export function TrendHeader({
@@ -69,7 +69,7 @@ type TrendText = {
   details: string;
 };
 
-// The current week shows the recent trend; a past week its week trend (spec #1).
+// The current week shows the recent trend; a past week its weekly trend (spec #1).
 function trendText(
   bodyweights: Bodyweight[],
   week: string[],
@@ -78,10 +78,10 @@ function trendText(
   const isCurrentWeek = week.includes(today);
   const trend = isCurrentWeek
     ? recentTrend(bodyweights, today)
-    : weekTrend(bodyweights, week[0]);
+    : weeklyTrend(bodyweights, week[0]);
   const percent = trend ? formatPercent(trend.percent) : null;
   return {
-    name: isCurrentWeek ? "Recent trend" : "Week trend",
+    name: isCurrentWeek ? "Recent trend" : "Weekly trend",
     percent,
     meaning: isCurrentWeek
       ? "The change from the average of the 3 days before them to the average of the last 3 days."
