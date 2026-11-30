@@ -3,9 +3,9 @@ import { Modal, Pressable, Text, View } from "react-native";
 
 import { useToday } from "@/lib/days";
 
-import { useBodyweights } from "./api";
+import { useBodyweights, useSignUpDay } from "./api";
 import { BodyweightSheet } from "./bodyweight-sheet";
-import { weekCards, weekOf } from "./bodyweights";
+import { pickerRange, weekOf } from "./bodyweights";
 import { styles } from "./styles";
 import { TrendHeader } from "./trend-header";
 import { WeekChart } from "./week-chart";
@@ -14,6 +14,7 @@ import { WeekPicker } from "./week-picker";
 export function WeightRoomScreen() {
   const today = useToday();
   const { data, isError } = useBodyweights();
+  const signUp = useSignUpDay();
   // The day the sheet is open on, or null while it's closed.
   const [sheetDay, setSheetDay] = useState<string | null>(null);
   // The Monday of the week picked, or null for the current week.
@@ -22,7 +23,7 @@ export function WeightRoomScreen() {
 
   // Bodyweights already on screen stay when a refetch fails, so the error
   // shows only when there is nothing to show instead.
-  if (!data) {
+  if (!data || signUp.isPending) {
     return (
       <View style={styles.content}>
         {isError ? (
@@ -33,6 +34,9 @@ export function WeightRoomScreen() {
       </View>
     );
   }
+
+  // Without a sign-up day, the range starts the week before the current one.
+  const { first, current } = pickerRange(signUp.data ?? today, today);
 
   return (
     <View style={styles.screen}>
@@ -45,8 +49,10 @@ export function WeightRoomScreen() {
           onDayPress={setSheetDay}
         />
         <WeekPicker
-          cards={weekCards(data, today)}
+          bodyweights={data}
           selected={week[0]}
+          first={first}
+          current={current}
           onSelect={setPickedMonday}
         />
       </View>

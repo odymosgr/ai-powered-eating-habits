@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react-native";
 
+import { signUpDay } from "@/lib/auth";
 import {
   type Bodyweight,
   listBodyweights,
@@ -15,19 +16,22 @@ import {
 
 import { WeightRoomScreen } from "./weight-room-screen";
 
-// A factory, so Jest never loads the real module: it needs Supabase's keys.
+// Factories, so Jest never loads the real modules: they need Supabase's keys.
 jest.mock("@/lib/data/bodyweight", () => ({
   listBodyweights: jest.fn(),
   saveBodyweightEntryAttempt: jest.fn(),
 }));
+jest.mock("@/lib/auth", () => ({ signUpDay: jest.fn() }));
 
 // Today is Friday 27 November 2026. advanceTimers lets TanStack's timers run.
-beforeEach(() =>
+// Signed up on Tuesday 1 September 2026 unless a test says otherwise.
+beforeEach(() => {
   jest.useFakeTimers({
     now: new Date(2026, 10, 27, 8, 0),
     advanceTimers: true,
-  }),
-);
+  });
+  jest.mocked(signUpDay).mockResolvedValue("2026-09-01");
+});
 afterEach(() => {
   jest.useRealTimers();
   jest.clearAllMocks();
@@ -587,42 +591,89 @@ describe("header", () => {
 });
 
 describe("week picker", () => {
-  const weekCards = () =>
-    screen.findAllByRole("button", { name: /'\d\d week \d/ });
+  // Each card is a button named by its label, then its days or "locked".
+  const cardLabels = async () =>
+    (await screen.findAllByRole("button", { name: /Week \d/ })).map(
+      (card) => card.props.accessibilityLabel,
+    );
+  const previousWeek = () =>
+    screen.getByRole("button", { name: "Previous week" });
+  const nextWeek = () => screen.getByRole("button", { name: "Next week" });
 
-  test("shows a card per week from the first bodyweight's week to the current week, numbered within the month of its Monday", async () => {
-    jest.mocked(listBodyweights).mockResolvedValue([
-      // Tuesday of the week of Monday August 31, August's 5th Monday.
-      bodyweight("2026-09-01", 80),
-    ]);
+  test("opens on the current week, between the week before and the locked week after", async () => {
+    jest
+      .mocked(listBodyweights)
+      .mockResolvedValue([bodyweight("2026-11-17", 80)]);
     await renderScreen();
 
-    const labels = (await weekCards()).map(
-      (card) => within(card).getByText(/week/).props.children,
-    );
-    expect(labels).toEqual([
-      "Aug '26 week 5",
-      "Sep '26 week 1",
-      "Sep '26 week 2",
-      "Sep '26 week 3",
-      "Sep '26 week 4",
-      "Oct '26 week 1",
-      "Oct '26 week 2",
-      "Oct '26 week 3",
-      "Oct '26 week 4",
-      "Nov '26 week 1",
-      "Nov '26 week 2",
-      "Nov '26 week 3",
-      "Nov '26 week 4",
+    expect(await cardLabels()).toEqual([
+      "Nov Week 3, 1 of 7 days",
+      "Nov Week 4, 0 of 7 days",
+      "Nov Week 5, locked",
     ]);
+    expect(screen.getByRole("button", { name: /Nov Week 4/ })).toBeSelected();
+    expect(screen.getByText("2026 Nov Week 4")).toBeOnTheScreen();
+    expect(nextWeek()).toBeDisabled();
   });
 
-  test("with no bodyweight yet, shows only the current week", async () => {
+  test("the locked week can't be selected", async () => {
     jest.mocked(listBodyweights).mockResolvedValue([]);
     await renderScreen();
 
-    expect(await weekCards()).toHaveLength(1);
-    expect(screen.getByText("Nov '26 week 4")).toBeOnTheScreen();
+    const locked = await screen.findByRole("button", {
+      name: "Nov Week 5, locked",
+    });
+    expect(locked).toBeDisabled();
+    await userEvent.press(locked);
+    await userEvent.press(nextWeek());
+
+    expect(screen.getByText("2026 Nov Week 4")).toBeOnTheScreen();
+  });
+
+  test("the arrows move the selection a week at a time, from the week before the sign-up week to the current week", async () => {
+    // Sunday November 1 is in the week of Monday October 26.
+    jest.mocked(signUpDay).mockResolvedValue("2026-11-01");
+    jest.mocked(listBodyweights).mockResolvedValue([]);
+    await renderScreen();
+
+    await screen.findByText("2026 Nov Week 4");
+    for (let count = 0; count < 6; count++) {
+      await userEvent.press(previousWeek());
+    }
+
+    expect(screen.getByText("2026 Oct Week 3")).toBeOnTheScreen();
+    expect(previousWeek()).toBeDisabled();
+    // The first week sits first, followed by the next two.
+    expect(await cardLabels()).toEqual([
+      "Oct Week 3, 0 of 7 days",
+      "Oct Week 4, 0 of 7 days",
+      "Nov Week 1, 0 of 7 days",
+    ]);
+    expect(screen.getByRole("button", { name: /Oct Week 3/ })).toBeSelected();
+    await userEvent.press(nextWeek());
+    expect(screen.getByText("2026 Oct Week 4")).toBeOnTheScreen();
+    expect(await cardLabels()).toEqual([
+      "Oct Week 3, 0 of 7 days",
+      "Oct Week 4, 0 of 7 days",
+      "Nov Week 1, 0 of 7 days",
+    ]);
+  });
+
+  test("a user who signed up this week can reach the week before, and the locked week shows third", async () => {
+    jest.mocked(signUpDay).mockResolvedValue("2026-11-25");
+    jest.mocked(listBodyweights).mockResolvedValue([]);
+    await renderScreen();
+
+    await screen.findByText("2026 Nov Week 4");
+    await userEvent.press(previousWeek());
+
+    expect(screen.getByText("2026 Nov Week 3")).toBeOnTheScreen();
+    expect(previousWeek()).toBeDisabled();
+    expect(await cardLabels()).toEqual([
+      "Nov Week 3, 0 of 7 days",
+      "Nov Week 4, 0 of 7 days",
+      "Nov Week 5, locked",
+    ]);
   });
 
   test("a card's fill height shows its days with a bodyweight out of 7", async () => {
@@ -638,32 +689,20 @@ describe("week picker", () => {
       ]);
     await renderScreen();
 
-    const full = await screen.findByRole("button", {
-      name: "Nov '26 week 2, 7 of 7 days",
+    await screen.findByText("2026 Nov Week 4");
+    await userEvent.press(previousWeek());
+
+    const full = screen.getByRole("button", {
+      name: "Nov Week 2, 7 of 7 days",
     });
     expect(within(full).getByTestId("fill")).toHaveStyle({ height: "100%" });
     expect(
-      screen.getByRole("button", { name: "Nov '26 week 3, 2 of 7 days" }),
+      screen.getByRole("button", { name: "Nov Week 3, 2 of 7 days" }),
     ).toBeOnTheScreen();
     const empty = screen.getByRole("button", {
-      name: "Nov '26 week 4, 0 of 7 days",
+      name: "Nov Week 4, 0 of 7 days",
     });
     expect(within(empty).getByTestId("fill")).toHaveStyle({ height: "0%" });
-  });
-
-  test("opens on the current week", async () => {
-    jest
-      .mocked(listBodyweights)
-      .mockResolvedValue([bodyweight("2026-11-10", 80)]);
-    await renderScreen();
-
-    expect(
-      await screen.findByRole("button", { name: /Nov '26 week 4/ }),
-    ).toBeSelected();
-    expect(
-      screen.getByRole("button", { name: /Nov '26 week 3/ }),
-    ).not.toBeSelected();
-    expect(screen.getByText("Nov 23 – Nov 29")).toBeOnTheScreen();
   });
 
   test("selecting a past week shows its chart, weight window and dates; days older than the editable window are read-only", async () => {
@@ -678,7 +717,7 @@ describe("week picker", () => {
     await renderScreen();
 
     const week3 = await screen.findByRole("button", {
-      name: /Nov '26 week 3/,
+      name: /Nov Week 3/,
     });
     await userEvent.press(week3);
 
@@ -719,7 +758,7 @@ describe("week picker", () => {
     await renderScreen();
 
     await userEvent.press(
-      await screen.findByRole("button", { name: /Nov '26 week 3/ }),
+      await screen.findByRole("button", { name: /Nov Week 3/ }),
     );
     await userEvent.press(screen.getByLabelText("Monday, November 16, 78 kg"));
 
@@ -734,7 +773,7 @@ describe("week picker", () => {
     await renderScreen();
 
     await userEvent.press(
-      await screen.findByRole("button", { name: /Nov '26 week 3/ }),
+      await screen.findByRole("button", { name: /Nov Week 3/ }),
     );
     await userEvent.press(
       screen.getByRole("button", {
@@ -766,7 +805,7 @@ describe("week picker", () => {
     const pastWeek = ["2026-11-16", "2026-11-17", "2026-11-19", "2026-11-22"];
     const pickWeek3 = async () =>
       userEvent.press(
-        await screen.findByRole("button", { name: /Nov '26 week 3/ }),
+        await screen.findByRole("button", { name: /Nov Week 3/ }),
       );
 
     test("shows its week trend: its average against the previous week's", async () => {
@@ -828,9 +867,7 @@ describe("week picker", () => {
       await renderScreen();
 
       await pickWeek3();
-      await userEvent.press(
-        screen.getByRole("button", { name: /Nov '26 week 4/ }),
-      );
+      await userEvent.press(screen.getByRole("button", { name: /Nov Week 4/ }));
 
       expect(screen.getByText("Recent trend: N/A")).toBeOnTheScreen();
     });

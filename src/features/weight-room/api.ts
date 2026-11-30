@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { signUpDay } from "@/lib/auth";
 import {
   listBodyweights,
   saveBodyweightEntryAttempt,
@@ -7,7 +8,7 @@ import {
 import { newId } from "@/lib/ids";
 
 // Every key starts with "bodyweights", so a save can refresh all of the
-// feature's queries at once by that prefix.
+// bodyweight queries at once by that prefix.
 const bodyweightKeys = {
   all: ["bodyweights"] as const,
 };
@@ -17,6 +18,15 @@ export function useBodyweights() {
   return useQuery({
     queryKey: bodyweightKeys.all,
     queryFn: listBodyweights,
+  });
+}
+
+/** The day the user signed up; fixed, so it's read once. */
+export function useSignUpDay() {
+  return useQuery({
+    queryKey: ["signUpDay"],
+    queryFn: signUpDay,
+    staleTime: Infinity,
   });
 }
 

@@ -134,38 +134,49 @@ export function weekLabel(monday: string): string {
 
 export type WeekCard = {
   monday: string;
-  /** Like "Nov '26 week 4": the month of its Monday, numbered 1–5 within it. */
+  /** Like "Nov Week 5" (weekLabel). */
   label: string;
   daysWithBodyweight: number;
+  /** The week after the current one: shown, but not selectable. */
+  isLocked: boolean;
 };
 
 /**
- * The week picker's cards, oldest first: from the week of the first
- * bodyweight to the current week, or the current week alone (spec #1).
- * `bodyweights` come oldest first.
+ * The Mondays of the weeks the picker can select: from the week before the
+ * sign-up week, so users can log the days just before they joined, to the
+ * current week (spec #1).
  */
-export function weekCards(
-  bodyweights: Bodyweight[],
+export function pickerRange(
+  signUpDay: string,
   today: string,
+): { first: string; current: string } {
+  return {
+    first: addDays(weekOf(signUpDay)[0], -7),
+    current: weekOf(today)[0],
+  };
+}
+
+/**
+ * The picker's 3 cards: the week before `selected`, `selected` and the week
+ * after, or `selected` and the 2 after it when it's `first`. The week after
+ * `current` is locked.
+ */
+export function pickerCards(
+  bodyweights: Bodyweight[],
+  selected: string,
+  first: string,
+  current: string,
 ): WeekCard[] {
-  const firstDay = bodyweights[0]?.day ?? today;
-  const cards: WeekCard[] = [];
-  const currentMonday = weekOf(today)[0];
-  for (
-    let monday = weekOf(firstDay)[0];
-    monday <= currentMonday;
-    monday = addDays(monday, 7)
-  ) {
-    const date = startOfDay(monday);
-    const month = date.toLocaleDateString("en-US", { month: "short" });
-    const year = String(date.getFullYear()).slice(-2);
-    cards.push({
+  const start = selected === first ? first : addDays(selected, -7);
+  return [0, 1, 2].map((count) => {
+    const monday = addDays(start, count * 7);
+    return {
       monday,
-      label: `${month} '${year} week ${Math.ceil(date.getDate() / 7)}`,
+      label: weekLabel(monday),
       daysWithBodyweight: weightsOn(bodyweights, weekOf(monday)).length,
-    });
-  }
-  return cards;
+      isLocked: monday > current,
+    };
+  });
 }
 
 /** The weights of `days`, skipping days without a bodyweight. */

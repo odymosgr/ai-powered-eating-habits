@@ -2,8 +2,6 @@ import { StyleSheet } from "react-native";
 
 import { colors, fontSizes } from "@/components/ui/theme";
 
-export const CARD_WIDTH = 96;
-export const CARD_GAP = 8;
 /** The part of the plot under the weight window, in %, so the lowest bodyweight still draws a bar. */
 export const BAR_BASE = 10;
 // Room above a full-height bar for its label; the axis starts at the same height.
@@ -148,9 +146,18 @@ export const styles = StyleSheet.create({
   },
 
   // Week picker
-  picker: { gap: CARD_GAP },
+  picker: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  arrow: { paddingHorizontal: 4 },
+  arrowText: { fontSize: fontSizes.title, color: colors.muted },
+  // Shrinks on narrow phones, so 3 cards and both arrows always fit.
   card: {
-    width: CARD_WIDTH,
+    flex: 1,
+    maxWidth: 96,
     height: 56,
     borderRadius: 12,
     borderWidth: 1,
@@ -159,6 +166,7 @@ export const styles = StyleSheet.create({
     overflow: "hidden",
   },
   selectedCard: { borderWidth: 2, borderColor: colors.primary },
+  lockedCard: { borderStyle: "dashed" },
   fill: {
     position: "absolute",
     left: 0,
@@ -170,6 +178,11 @@ export const styles = StyleSheet.create({
     fontSize: fontSizes.small,
     textAlign: "center",
     color: colors.text,
+  },
+  lockedLabel: {
+    fontSize: fontSizes.small,
+    textAlign: "center",
+    color: colors.readOnly,
   },
 
   // Bodyweight sheet

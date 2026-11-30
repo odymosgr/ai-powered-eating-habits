@@ -1,70 +1,120 @@
-import { useRef, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  type ScrollViewInstance,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, Text, View } from "react-native";
 
-import type { WeekCard } from "./bodyweights";
-import { CARD_GAP, CARD_WIDTH, styles } from "./styles";
+import type { Bodyweight } from "@/lib/data/bodyweight";
+import { addDays } from "@/lib/days";
+
+import { pickerCards, type WeekCard } from "./bodyweights";
+import { styles } from "./styles";
 
 export function WeekPicker({
-  cards,
+  bodyweights,
   selected,
+  first,
+  current,
   onSelect,
 }: {
-  cards: WeekCard[];
+  bodyweights: Bodyweight[];
+  /** The Monday of the week on screen. */
   selected: string;
+  /** The Mondays of the first and last weeks the picker can select. */
+  first: string;
+  current: string;
   onSelect: (monday: string) => void;
 }) {
-  const scrollView = useRef<ScrollViewInstance>(null);
-  const [viewportWidth, setViewportWidth] = useState(0);
-
-  function select(index: number) {
-    onSelect(cards[index].monday);
-    // ScrollView clamps the offset, so the first and last cards stay at the ends.
-    const x =
-      index * (CARD_WIDTH + CARD_GAP) - (viewportWidth - CARD_WIDTH) / 2;
-    scrollView.current?.scrollTo({ x: Math.max(0, x) });
-  }
+  const cards = pickerCards(bodyweights, selected, first, current);
 
   return (
-    <ScrollView
-      ref={scrollView}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.picker}
-      onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
-      // Opens on the current week, the last card.
-      onContentSizeChange={() =>
-        scrollView.current?.scrollToEnd({ animated: false })
-      }
-    >
-      {cards.map((card, index) => (
-        <Pressable
+    <View style={styles.picker}>
+      <Arrow
+        label="Previous week"
+        glyph="‹"
+        disabled={selected <= first}
+        onPress={() => onSelect(addDays(selected, -7))}
+      />
+      {cards.map((card) => (
+        <Card
           key={card.monday}
-          accessibilityRole="button"
-          accessibilityLabel={`${card.label}, ${card.daysWithBodyweight} of 7 days`}
-          accessibilityState={{ selected: card.monday === selected }}
-          onPress={() => select(index)}
-          style={({ pressed }) => [
-            styles.card,
-            card.monday === selected && styles.selectedCard,
-            pressed && styles.dimmed,
-          ]}
-        >
-          <View
-            testID="fill"
-            style={[
-              styles.fill,
-              { height: `${(card.daysWithBodyweight / 7) * 100}%` },
-            ]}
-          />
-          <Text style={styles.cardLabel}>{card.label}</Text>
-        </Pressable>
+          card={card}
+          isSelected={card.monday === selected}
+          onPress={() => onSelect(card.monday)}
+        />
       ))}
-    </ScrollView>
+      <Arrow
+        label="Next week"
+        glyph="›"
+        disabled={selected >= current}
+        onPress={() => onSelect(addDays(selected, 7))}
+      />
+    </View>
+  );
+}
+
+function Card({
+  card,
+  isSelected,
+  onPress,
+}: {
+  card: WeekCard;
+  isSelected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        card.isLocked
+          ? `${card.label}, locked`
+          : `${card.label}, ${card.daysWithBodyweight} of 7 days`
+      }
+      accessibilityState={{ selected: isSelected, disabled: card.isLocked }}
+      disabled={card.isLocked}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.card,
+        isSelected && styles.selectedCard,
+        card.isLocked && styles.lockedCard,
+        pressed && styles.dimmed,
+      ]}
+    >
+      <View
+        testID="fill"
+        style={[
+          styles.fill,
+          { height: `${(card.daysWithBodyweight / 7) * 100}%` },
+        ]}
+      />
+      <Text style={card.isLocked ? styles.lockedLabel : styles.cardLabel}>
+        {card.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Arrow({
+  label,
+  glyph,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  glyph: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [
+        styles.arrow,
+        (pressed || disabled) && styles.dimmed,
+      ]}
+    >
+      <Text style={styles.arrowText}>{glyph}</Text>
+    </Pressable>
   );
 }
