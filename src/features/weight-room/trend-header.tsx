@@ -51,12 +51,7 @@ export function TrendHeader({
           style={styles.averages}
         >
           <Text style={styles.trend}>{trend.averages.before}</Text>
-          <Chevron
-            direction="right"
-            size={8}
-            strokeWidth={1}
-            shaftLength={10}
-          />
+          <Chevron direction="right" size={12} strokeWidth={1} />
           <Text style={styles.trend}>{trend.averages.after}</Text>
         </View>
       ) : null}
