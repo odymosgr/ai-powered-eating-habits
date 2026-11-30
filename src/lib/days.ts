@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 
 // A day is "YYYY-MM-DD" in the phone's time zone. Strings, unlike Dates,
 // compare equal by value, so the same day never looks like a change.
-function toDay(date: Date): string {
+export function toDay(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
@@ -15,11 +15,21 @@ export function startOfDay(day: string): Date {
   return new Date(year, month - 1, date);
 }
 
-/** From the day's midnight up to, but not including, the next one. */
-export function dayRange(day: string): { from: Date; to: Date } {
-  const from = startOfDay(day);
-  const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1);
-  return { from, to };
+/** The day `count` days after `day`, or before it when `count` is negative. */
+export function addDays(day: string, count: number): string {
+  const date = startOfDay(day);
+  return toDay(
+    new Date(date.getFullYear(), date.getMonth(), date.getDate() + count),
+  );
+}
+
+/** Like "Friday, November 27". */
+export function longDate(day: string): string {
+  return startOfDay(day).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { toDay } from "./days";
 import { supabase } from "./supabase";
 
 export async function signIn(email: string, password: string) {
@@ -10,6 +11,14 @@ export async function signIn(email: string, password: string) {
 export async function signOut() {
   // "local" signs out this phone only
   await supabase.auth.signOut({ scope: "local" });
+}
+
+/** The day the signed-in user signed up, in the phone's time zone; null when signed out. */
+export async function signUpDay(): Promise<string | null> {
+  // Reads the stored session, so it needs no network.
+  const { data } = await supabase.auth.getSession();
+  const createdAt = data.session?.user.created_at;
+  return createdAt ? toDay(new Date(createdAt)) : null;
 }
 
 export function useAuth() {

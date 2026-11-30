@@ -17,7 +17,7 @@ What I did, week by week. Start date: 6 Oct 2026.
 - **Week 4:** Learned react-native basics. ESLint, Prettier & Jest.
 - **Week 5:** Supabase w/ Docker setup. More learning react-native & supabase. Basic sign-in screen.
 - **Week 6:** Matt Pocock's Skills: Introduction, Set-Up. TanStack Query setup for server state cache in client.
-- **Week 7:** CI set-up through GitHub. Worktrees hands-on.
+- **Week 7:** CI set-up through GitHub. Worktrees hands-on. First screen with Matt's skills and workflow.
 
 # Decision Log
 
