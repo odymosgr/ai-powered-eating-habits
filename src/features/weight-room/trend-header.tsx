@@ -5,6 +5,7 @@ import type { Bodyweight } from "@/lib/data/bodyweight";
 import { startOfDay } from "@/lib/days";
 
 import { recentTrend, weekLabel, weeklyTrend } from "./bodyweights";
+import { Chevron } from "./chevron";
 import { styles } from "./styles";
 
 export function TrendHeader({
@@ -43,6 +44,22 @@ export function TrendHeader({
           </Pressable>
         </View>
       </View>
+      {trend.averages ? (
+        <View
+          accessible
+          accessibilityLabel={`Averages: ${trend.averages.before}, then ${trend.averages.after}`}
+          style={styles.averages}
+        >
+          <Text style={styles.trend}>{trend.averages.before}</Text>
+          <Chevron
+            direction="right"
+            size={8}
+            strokeWidth={1}
+            shaftLength={10}
+          />
+          <Text style={styles.trend}>{trend.averages.after}</Text>
+        </View>
+      ) : null}
       {isHelpOpen ? (
         <View style={styles.helpBox}>
           <Text style={styles.helpLine}>{trend.meaning}</Text>
@@ -66,6 +83,8 @@ function shortDate(day: string): string {
 type TrendText = {
   name: string;
   percent: string | null;
+  /** Like "80 kg" and "78.8 kg"; null when it's N/A. */
+  averages: { before: string; after: string } | null;
   meaning: string;
   /** Null when it isn't N/A. */
   naReason: string | null;
@@ -84,6 +103,9 @@ function trendText(
   return {
     name: isCurrentWeek ? "Recent trend" : "Weekly trend",
     percent: trend.isNA ? null : formatPercent(trend.percent),
+    averages: trend.isNA
+      ? null
+      : { before: formatKg(trend.before), after: formatKg(trend.average) },
     meaning: isCurrentWeek
       ? "The change of avg. bodyweight between the last and second-to-last 3 days"
       : "The change of avg. bodyweight between weeks",
@@ -104,4 +126,9 @@ function formatPercent(percent: number): string {
   const rounded = Math.abs(percent).toFixed(1);
   if (rounded === "0.0") return "0.0%";
   return `${percent > 0 ? "+" : "-"}${rounded}%`;
+}
+
+/** Like "78.8 kg": at most one decimal, without a trailing ".0". */
+function formatKg(kg: number): string {
+  return `${Math.round(kg * 10) / 10} kg`;
 }

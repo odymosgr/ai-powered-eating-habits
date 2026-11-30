@@ -52,6 +52,12 @@ export const styles = StyleSheet.create({
   },
   trendRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   trend: { fontSize: fontSizes.small, color: colors.muted },
+  averages: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-end",
+    gap: 4,
+  },
   help: {
     width: 22,
     height: 22,

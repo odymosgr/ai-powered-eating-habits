@@ -58,6 +58,11 @@ const saveButton = () => screen.getByRole("button", { name: "Save" });
 // Each editable day is a button named by its date and bodyweight.
 const dayButton = (name: string | RegExp) =>
   screen.findByRole("button", { name });
+// The chart axis's labels, top first.
+const axisLabels = async () =>
+  within(await screen.findByTestId("axis"))
+    .getAllByText(/kg$/)
+    .map((label) => label.props.children);
 const savedAttempts = () =>
   jest.mocked(saveBodyweightEntryAttempt).mock.calls.map(([a]) => a);
 
@@ -453,8 +458,7 @@ describe("week chart", () => {
       ]);
     await renderScreen();
 
-    expect(await screen.findByText("84 kg")).toBeOnTheScreen();
-    expect(screen.getByText("79 kg")).toBeOnTheScreen();
+    expect(await axisLabels()).toEqual(["84 kg", "79 kg"]);
     const monday = await dayButton("Monday, November 23, 80 kg");
     // 10% + 90% × (80 − 79) / 5.
     expect(within(monday).getByTestId("bar")).toHaveStyle({ height: "28%" });
@@ -483,8 +487,7 @@ describe("week chart", () => {
       ]);
     await renderScreen();
 
-    expect(await screen.findByText("85 kg")).toBeOnTheScreen();
-    expect(screen.getByText("76 kg")).toBeOnTheScreen();
+    expect(await axisLabels()).toEqual(["85 kg", "76 kg"]);
   });
 
   test("the window moves to hold a bodyweight its centred position would cut off", async () => {
@@ -499,8 +502,7 @@ describe("week chart", () => {
       ]);
     await renderScreen();
 
-    expect(await screen.findByText("85 kg")).toBeOnTheScreen();
-    expect(screen.getByText("80 kg")).toBeOnTheScreen();
+    expect(await axisLabels()).toEqual(["85 kg", "80 kg"]);
     // The lowest bodyweight sits on the base, not at 0 height.
     const monday = await dayButton("Monday, November 23, 80 kg");
     expect(within(monday).getByTestId("bar")).toHaveStyle({ height: "10%" });
@@ -533,6 +535,9 @@ describe("header", () => {
     await renderScreen();
 
     expect(await screen.findByText("Recent trend: -1.5%")).toBeOnTheScreen();
+    const averages = screen.getByLabelText("Averages: 80 kg, then 78.8 kg");
+    expect(within(averages).getByText("80 kg")).toBeOnTheScreen();
+    expect(within(averages).getByText("78.8 kg")).toBeOnTheScreen();
     await userEvent.press(trendHelp());
     expect(
       screen.getByText(
@@ -580,6 +585,7 @@ describe("header", () => {
       await renderScreen();
 
       expect(await screen.findByText("Recent trend: N/A")).toBeOnTheScreen();
+      expect(screen.queryByLabelText(/Averages/)).toBeNull();
       await userEvent.press(trendHelp());
       expect(
         screen.getByText("N/A: each 3-day period needs at least 2 entries"),
@@ -731,8 +737,7 @@ describe("week picker", () => {
     expect(week3).toBeSelected();
     expect(screen.getByText("Nov 16 – Nov 22")).toBeOnTheScreen();
     // Average 79 kg: 76.5 to 81.5, rounded to 77 to 82.
-    expect(screen.getByText("82 kg")).toBeOnTheScreen();
-    expect(screen.getByText("77 kg")).toBeOnTheScreen();
+    expect(await axisLabels()).toEqual(["82 kg", "77 kg"]);
     expect(screen.queryByText("90")).toBeNull();
     const monday = screen.getByLabelText("Monday, November 16, 78 kg");
     expect(within(monday).getByText("78")).toBeOnTheScreen();
@@ -828,6 +833,9 @@ describe("week picker", () => {
 
       // 78.5 kg against 80 kg.
       expect(screen.getByText("Weekly trend: -1.9%")).toBeOnTheScreen();
+      expect(
+        screen.getByLabelText("Averages: 80 kg, then 78.5 kg"),
+      ).toBeOnTheScreen();
       expect(screen.queryByText(/Recent trend/)).toBeNull();
       await userEvent.press(
         screen.getByRole("button", { name: "About the weekly trend" }),
@@ -870,6 +878,7 @@ describe("week picker", () => {
         await pickWeek3();
 
         expect(screen.getByText("Weekly trend: N/A")).toBeOnTheScreen();
+        expect(screen.queryByLabelText(/Averages/)).toBeNull();
         await userEvent.press(
           screen.getByRole("button", { name: "About the weekly trend" }),
         );

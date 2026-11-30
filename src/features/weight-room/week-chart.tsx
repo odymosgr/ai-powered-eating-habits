@@ -34,7 +34,7 @@ export function WeekChart({
     <View style={styles.chart}>
       {range ? (
         <View style={styles.axis}>
-          <View style={styles.axisRange}>
+          <View testID="axis" style={styles.axisRange}>
             <Text style={[styles.axisLabel, styles.axisTop]}>
               {`${range.top} kg`}
             </Text>
