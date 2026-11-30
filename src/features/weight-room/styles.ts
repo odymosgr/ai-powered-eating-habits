@@ -27,12 +27,8 @@ export const styles = StyleSheet.create({
   // Screen
   screen: { flex: 1 },
   content: { flex: 1, padding: 24, gap: 12 },
-  bottomRow: {
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 40,
-  },
+  // Room above for the button's float.
+  logRow: { alignItems: "center", paddingTop: 8 },
   logButton: {
     height: 56,
     paddingHorizontal: 24,

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, Text, View } from "react-native";
 
 import { useToday } from "@/lib/days";
 
 import { useBodyweights, useSignUpDay } from "./api";
 import { BodyweightSheet } from "./bodyweight-sheet";
 import { pickerRange, weekOf } from "./bodyweights";
+import { LogButton } from "./log-button";
 import { styles } from "./styles";
 import { TrendHeader } from "./trend-header";
 import { WeekChart } from "./week-chart";
@@ -55,15 +56,9 @@ export function WeightRoomScreen() {
           current={current}
           onSelect={setPickedMonday}
         />
-      </View>
-      <View style={styles.bottomRow}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setSheetDay(today)}
-          style={({ pressed }) => [styles.logButton, pressed && styles.dimmed]}
-        >
-          <Text style={styles.buttonText}>{"Log today's BW"}</Text>
-        </Pressable>
+        <View style={styles.logRow}>
+          <LogButton onPress={() => setSheetDay(today)} />
+        </View>
       </View>
       <Modal
         visible={sheetDay !== null}
