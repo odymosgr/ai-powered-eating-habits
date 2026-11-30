@@ -80,11 +80,13 @@ export const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.muted,
   },
-  helpBox: { alignItems: "center", gap: 2, paddingVertical: 4 },
-  helpLine: {
-    fontSize: fontSizes.small,
-    textAlign: "center",
-    color: colors.muted,
+  centered: { justifyContent: "center", padding: 24 },
+  backdropFill: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 },
+  dialog: {
+    padding: 24,
+    gap: 12,
+    borderRadius: 16,
+    backgroundColor: colors.background,
   },
 
   // Week chart

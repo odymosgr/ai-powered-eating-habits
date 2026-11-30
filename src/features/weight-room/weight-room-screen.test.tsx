@@ -63,6 +63,13 @@ const axisLabels = async () =>
   within(await screen.findByTestId("axis"))
     .getAllByText(/kg$/)
     .map((label) => label.props.children);
+// The trend's "?" opens a pop-up explaining it.
+const openTrendHelp = (name: string) =>
+  userEvent.press(screen.getByRole("button", { name: `About the ${name}` }));
+const closeButton = () => screen.getByRole("button", { name: "Close" });
+const recentDefinition =
+  "The change of avg. bodyweight between the last and second-to-last 3 days";
+const weeklyDefinition = "The change of avg. bodyweight between weeks";
 const savedAttempts = () =>
   jest.mocked(saveBodyweightEntryAttempt).mock.calls.map(([a]) => a);
 
@@ -510,9 +517,6 @@ describe("week chart", () => {
 });
 
 describe("header", () => {
-  const trendHelp = () =>
-    screen.getByRole("button", { name: "About the recent trend" });
-
   test("names the week by year, the month of its Monday and its number in that month, and shows its dates once", async () => {
     jest.mocked(listBodyweights).mockResolvedValue([]);
     await renderScreen();
@@ -538,13 +542,31 @@ describe("header", () => {
     const averages = screen.getByLabelText("Averages: 80 kg, then 78.8 kg");
     expect(within(averages).getByText("80 kg")).toBeOnTheScreen();
     expect(within(averages).getByText("78.8 kg")).toBeOnTheScreen();
-    await userEvent.press(trendHelp());
+    expect(screen.queryByText(recentDefinition)).toBeNull();
+  });
+
+  test("the recent trend's '?' opens a pop-up with its name, definition and requirements, until closed", async () => {
+    jest
+      .mocked(listBodyweights)
+      .mockResolvedValue([
+        bodyweight("2026-11-22", 80),
+        bodyweight("2026-11-24", 80),
+        bodyweight("2026-11-26", 82),
+        bodyweight("2026-11-27", 82),
+      ]);
+    await renderScreen();
+    await screen.findByText("Recent trend: +2.5%");
+
+    await openTrendHelp("recent trend");
+
+    expect(screen.getByText("Recent trend")).toBeOnTheScreen();
+    expect(screen.getByText(recentDefinition)).toBeOnTheScreen();
     expect(
-      screen.getByText(
-        "The change of avg. bodyweight between the last and second-to-last 3 days",
-      ),
+      screen.getByText("Each 3-day period needs at least 2 entries"),
     ).toBeOnTheScreen();
-    expect(screen.queryByText(/N\/A/)).toBeNull();
+    expect(screen.queryByText(/^N\/A/)).toBeNull();
+    await userEvent.press(closeButton());
+    expect(screen.queryByText(recentDefinition)).toBeNull();
   });
 
   test("a rise shows with a plus sign", async () => {
@@ -586,7 +608,7 @@ describe("header", () => {
 
       expect(await screen.findByText("Recent trend: N/A")).toBeOnTheScreen();
       expect(screen.queryByLabelText(/Averages/)).toBeNull();
-      await userEvent.press(trendHelp());
+      await openTrendHelp("recent trend");
       expect(
         screen.getByText("N/A: each 3-day period needs at least 2 entries"),
       ).toBeOnTheScreen();
@@ -837,13 +859,15 @@ describe("week picker", () => {
         screen.getByLabelText("Averages: 80 kg, then 78.5 kg"),
       ).toBeOnTheScreen();
       expect(screen.queryByText(/Recent trend/)).toBeNull();
-      await userEvent.press(
-        screen.getByRole("button", { name: "About the weekly trend" }),
-      );
+      await openTrendHelp("weekly trend");
+      expect(screen.getByText("Weekly trend")).toBeOnTheScreen();
+      expect(screen.getByText(weeklyDefinition)).toBeOnTheScreen();
       expect(
-        screen.getByText("The change of avg. bodyweight between weeks"),
+        screen.getByText("Each week needs at least 4 entries"),
       ).toBeOnTheScreen();
-      expect(screen.queryByText(/N\/A/)).toBeNull();
+      expect(screen.queryByText(/^N\/A/)).toBeNull();
+      await userEvent.press(closeButton());
+      expect(screen.queryByText(weeklyDefinition)).toBeNull();
     });
 
     test.each([
@@ -879,12 +903,8 @@ describe("week picker", () => {
 
         expect(screen.getByText("Weekly trend: N/A")).toBeOnTheScreen();
         expect(screen.queryByLabelText(/Averages/)).toBeNull();
-        await userEvent.press(
-          screen.getByRole("button", { name: "About the weekly trend" }),
-        );
-        expect(
-          screen.getByText("The change of avg. bodyweight between weeks"),
-        ).toBeOnTheScreen();
+        await openTrendHelp("weekly trend");
+        expect(screen.getByText(weeklyDefinition)).toBeOnTheScreen();
         expect(screen.getByText(reason)).toBeOnTheScreen();
       },
     );

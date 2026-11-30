@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Modal, Pressable, Text, View } from "react-native";
 
 import type { Bodyweight } from "@/lib/data/bodyweight";
 import { startOfDay } from "@/lib/days";
@@ -38,7 +38,7 @@ export function TrendHeader({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`About the ${trend.name.toLowerCase()}`}
-              onPress={() => setHelpOpen((open) => !open)}
+              onPress={() => setHelpOpen(true)}
               style={({ pressed }) => [styles.help, pressed && styles.dimmed]}
             >
               <Text style={styles.helpText}>?</Text>
@@ -57,14 +57,38 @@ export function TrendHeader({
           ) : null}
         </View>
       </View>
-      {isHelpOpen ? (
-        <View style={styles.helpBox}>
-          <Text style={styles.helpLine}>{trend.meaning}</Text>
-          {trend.naReason ? (
-            <Text style={styles.helpLine}>{trend.naReason}</Text>
-          ) : null}
+      <Modal
+        visible={isHelpOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setHelpOpen(false)}
+      >
+        <View style={[styles.backdrop, styles.centered]}>
+          <Pressable
+            style={styles.backdropFill}
+            onPress={() => setHelpOpen(false)}
+          />
+          <View style={styles.dialog}>
+            <Text style={styles.sheetTitle}>{trend.name}</Text>
+            <Text style={styles.reason}>{trend.meaning}</Text>
+            <Text style={styles.reason}>{trend.requirement}</Text>
+            {trend.naReason ? (
+              <Text style={styles.reason}>{trend.naReason}</Text>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setHelpOpen(false)}
+              style={({ pressed }) => [
+                styles.button,
+                styles.secondary,
+                pressed && styles.dimmed,
+              ]}
+            >
+              <Text style={styles.secondaryText}>Close</Text>
+            </Pressable>
+          </View>
         </View>
-      ) : null}
+      </Modal>
     </View>
   );
 }
@@ -83,6 +107,7 @@ type TrendText = {
   /** Like "80 kg" and "78.8 kg"; null when it's N/A. */
   averages: { before: string; after: string } | null;
   meaning: string;
+  requirement: string;
   /** Null when it isn't N/A. */
   naReason: string | null;
 };
@@ -106,6 +131,9 @@ function trendText(
     meaning: isCurrentWeek
       ? "The change of avg. bodyweight between the last and second-to-last 3 days"
       : "The change of avg. bodyweight between weeks",
+    requirement: isCurrentWeek
+      ? "Each 3-day period needs at least 2 entries"
+      : "Each week needs at least 4 entries",
     naReason: !trend.isNA
       ? null
       : isCurrentWeek
