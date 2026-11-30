@@ -77,17 +77,19 @@ export function weightWindow(
   return { bottom, top: bottom + size };
 }
 
-/** A group's average bodyweight against the group before it, and the change in %. */
-export type Trend = { average: number; before: number; percent: number };
+/**
+ * A group's average bodyweight against the group before it, and the change
+ * in %; or, when it's N/A, which groups have too few bodyweights.
+ */
+export type Trend =
+  | { isNA: false; average: number; before: number; percent: number }
+  | { isNA: true; isGroupShort: boolean; isBeforeShort: boolean };
 
 /**
- * The last 3 days ending today against the 3 days before them. Null when
+ * The last 3 days ending today against the 3 days before them. N/A when
  * either group has fewer than 2 bodyweights (spec #1).
  */
-export function recentTrend(
-  bodyweights: Bodyweight[],
-  today: string,
-): Trend | null {
+export function recentTrend(bodyweights: Bodyweight[], today: string): Trend {
   const weightsFrom = (from: number) =>
     weightsOn(
       bodyweights,
@@ -97,13 +99,10 @@ export function recentTrend(
 }
 
 /**
- * The week starting `monday` against the previous week. Null when either week
+ * The week starting `monday` against the previous week. N/A when either week
  * has fewer than 4 days with a bodyweight (spec #1).
  */
-export function weeklyTrend(
-  bodyweights: Bodyweight[],
-  monday: string,
-): Trend | null {
+export function weeklyTrend(bodyweights: Bodyweight[], monday: string): Trend {
   return trendBetween(
     weightsOn(bodyweights, weekOf(monday)),
     weightsOn(bodyweights, weekOf(addDays(monday, -7))),
@@ -115,10 +114,15 @@ function trendBetween(
   group: number[],
   before: number[],
   minimum: number,
-): Trend | null {
-  if (group.length < minimum || before.length < minimum) return null;
+): Trend {
+  const isGroupShort = group.length < minimum;
+  const isBeforeShort = before.length < minimum;
+  if (isGroupShort || isBeforeShort) {
+    return { isNA: true, isGroupShort, isBeforeShort };
+  }
   const [groupAverage, beforeAverage] = [average(group), average(before)];
   return {
+    isNA: false,
     average: groupAverage,
     before: beforeAverage,
     percent: ((groupAverage - beforeAverage) / beforeAverage) * 100,

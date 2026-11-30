@@ -536,10 +536,10 @@ describe("header", () => {
     await userEvent.press(trendHelp());
     expect(
       screen.getByText(
-        "The change from the average of the 3 days before them to the average of the last 3 days.",
+        "The change of avg. bodyweight between the last and second-to-last 3 days",
       ),
     ).toBeOnTheScreen();
-    expect(screen.getByText("80 kg → 78.8 kg: -1.5%")).toBeOnTheScreen();
+    expect(screen.queryByText(/N\/A/)).toBeNull();
   });
 
   test("a rise shows with a plus sign", async () => {
@@ -582,9 +582,7 @@ describe("header", () => {
       expect(await screen.findByText("Recent trend: N/A")).toBeOnTheScreen();
       await userEvent.press(trendHelp());
       expect(
-        screen.getByText(
-          "N/A due to missing data: each 3 days need at least 2 bodyweights.",
-        ),
+        screen.getByText("N/A: each 3-day period needs at least 2 entries"),
       ).toBeOnTheScreen();
     },
   );
@@ -826,19 +824,33 @@ describe("week picker", () => {
         screen.getByRole("button", { name: "About the weekly trend" }),
       );
       expect(
-        screen.getByText(
-          "The change from the week before's average bodyweight to this week's.",
-        ),
+        screen.getByText("The change of avg. bodyweight between weeks"),
       ).toBeOnTheScreen();
-      expect(screen.getByText("80 kg → 78.5 kg: -1.9%")).toBeOnTheScreen();
+      expect(screen.queryByText(/N\/A/)).toBeNull();
     });
 
     test.each([
-      ["the week", previousWeek, pastWeek.slice(1)],
-      ["the previous week", previousWeek.slice(1), pastWeek],
+      [
+        "the week",
+        previousWeek,
+        pastWeek.slice(1),
+        "N/A: this week needs at least 4 entries",
+      ],
+      [
+        "the previous week",
+        previousWeek.slice(1),
+        pastWeek,
+        "N/A: the previous week needs at least 4 entries",
+      ],
+      [
+        "each week",
+        previousWeek.slice(1),
+        pastWeek.slice(1),
+        "N/A: each week needs at least 4 entries",
+      ],
     ])(
       "the weekly trend is N/A when %s has fewer than 4 days with a bodyweight",
-      async (_week, previousDays, pastDays) => {
+      async (_week, previousDays, pastDays, reason) => {
         jest
           .mocked(listBodyweights)
           .mockResolvedValue(
@@ -853,10 +865,9 @@ describe("week picker", () => {
           screen.getByRole("button", { name: "About the weekly trend" }),
         );
         expect(
-          screen.getByText(
-            "N/A due to missing data: each week needs at least 4 days with a bodyweight.",
-          ),
+          screen.getByText("The change of avg. bodyweight between weeks"),
         ).toBeOnTheScreen();
+        expect(screen.getByText(reason)).toBeOnTheScreen();
       },
     );
 
