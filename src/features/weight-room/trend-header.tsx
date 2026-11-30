@@ -18,11 +18,12 @@ export function TrendHeader({
 }) {
   const [isHelpOpen, setHelpOpen] = useState(false);
   const trend = trendText(bodyweights, week, today);
+  const label = weekLabel(week[0]);
 
   return (
     <View style={styles.header}>
       <Text style={styles.weekTitle}>
-        {`${startOfDay(week[0]).getFullYear()} ${weekLabel(week[0])}`}
+        {`${startOfDay(week[0]).getFullYear()} ${label.month} ${label.week}`}
       </Text>
       <View style={styles.subtitles}>
         <Text style={styles.muted}>

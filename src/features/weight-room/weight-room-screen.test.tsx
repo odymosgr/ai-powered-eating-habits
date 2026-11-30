@@ -614,6 +614,15 @@ describe("week picker", () => {
     expect(nextWeek()).toBeDisabled();
   });
 
+  test("a card shows its month, then its week number, on two lines", async () => {
+    jest.mocked(listBodyweights).mockResolvedValue([]);
+    await renderScreen();
+
+    const card = await screen.findByRole("button", { name: /Nov Week 4/ });
+    expect(within(card).getByText("Nov")).toBeOnTheScreen();
+    expect(within(card).getByText("Week 4")).toBeOnTheScreen();
+  });
+
   test("the locked week can't be selected", async () => {
     jest.mocked(listBodyweights).mockResolvedValue([]);
     await renderScreen();

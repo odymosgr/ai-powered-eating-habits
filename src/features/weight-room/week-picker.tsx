@@ -4,6 +4,7 @@ import type { Bodyweight } from "@/lib/data/bodyweight";
 import { addDays } from "@/lib/days";
 
 import { pickerCards, type WeekCard } from "./bodyweights";
+import { Chevron } from "./chevron";
 import { styles } from "./styles";
 
 export function WeekPicker({
@@ -27,7 +28,7 @@ export function WeekPicker({
     <View style={styles.picker}>
       <Arrow
         label="Previous week"
-        glyph="‹"
+        direction="left"
         disabled={selected <= first}
         onPress={() => onSelect(addDays(selected, -7))}
       />
@@ -41,7 +42,7 @@ export function WeekPicker({
       ))}
       <Arrow
         label="Next week"
-        glyph="›"
+        direction="right"
         disabled={selected >= current}
         onPress={() => onSelect(addDays(selected, 7))}
       />
@@ -58,13 +59,14 @@ function Card({
   isSelected: boolean;
   onPress: () => void;
 }) {
+  const name = `${card.label.month} ${card.label.week}`;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
         card.isLocked
-          ? `${card.label}, locked`
-          : `${card.label}, ${card.daysWithBodyweight} of 7 days`
+          ? `${name}, locked`
+          : `${name}, ${card.daysWithBodyweight} of 7 days`
       }
       accessibilityState={{ selected: isSelected, disabled: card.isLocked }}
       disabled={card.isLocked}
@@ -84,7 +86,10 @@ function Card({
         ]}
       />
       <Text style={card.isLocked ? styles.lockedLabel : styles.cardLabel}>
-        {card.label}
+        {card.label.month}
+      </Text>
+      <Text style={card.isLocked ? styles.lockedLabel : styles.cardLabel}>
+        {card.label.week}
       </Text>
     </Pressable>
   );
@@ -92,12 +97,12 @@ function Card({
 
 function Arrow({
   label,
-  glyph,
+  direction,
   disabled,
   onPress,
 }: {
   label: string;
-  glyph: string;
+  direction: "left" | "right";
   disabled: boolean;
   onPress: () => void;
 }) {
@@ -114,7 +119,7 @@ function Arrow({
         (pressed || disabled) && styles.dimmed,
       ]}
     >
-      <Text style={styles.arrowText}>{glyph}</Text>
+      <Chevron direction={direction} size={28} strokeWidth={2.5} />
     </Pressable>
   );
 }

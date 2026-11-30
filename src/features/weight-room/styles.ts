@@ -149,11 +149,10 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   arrow: { paddingHorizontal: 4 },
-  arrowText: { fontSize: fontSizes.title, color: colors.muted },
   // Shrinks on narrow phones, so 3 cards and both arrows always fit.
   card: {
     flex: 1,
-    maxWidth: 96,
+    maxWidth: 72,
     height: 56,
     borderRadius: 12,
     borderWidth: 1,

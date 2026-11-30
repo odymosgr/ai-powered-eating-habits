@@ -129,17 +129,18 @@ function trendBetween(
   };
 }
 
-/** Like "Nov Week 5": the month of the week's Monday, and the week numbered 1–5 within it. */
-export function weekLabel(monday: string): string {
+/** Like "Nov" and "Week 5": the month of the week's Monday, and the week numbered 1–5 within it. */
+export function weekLabel(monday: string): { month: string; week: string } {
   const date = startOfDay(monday);
-  const month = date.toLocaleDateString("en-US", { month: "short" });
-  return `${month} Week ${Math.ceil(date.getDate() / 7)}`;
+  return {
+    month: date.toLocaleDateString("en-US", { month: "short" }),
+    week: `Week ${Math.ceil(date.getDate() / 7)}`,
+  };
 }
 
 export type WeekCard = {
   monday: string;
-  /** Like "Nov Week 5" (weekLabel). */
-  label: string;
+  label: { month: string; week: string };
   daysWithBodyweight: number;
   /** The week after the current one: shown, but not selectable. */
   isLocked: boolean;
