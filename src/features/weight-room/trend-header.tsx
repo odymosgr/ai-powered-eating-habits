@@ -5,7 +5,7 @@ import type { Bodyweight } from "@/lib/data/bodyweight";
 import { startOfDay } from "@/lib/days";
 
 import { recentTrend, weekLabel, weeklyTrend } from "./bodyweights";
-import { Chevron } from "./chevron";
+import { Arrow } from "./chevron";
 import { styles } from "./styles";
 
 export function TrendHeader({
@@ -51,7 +51,7 @@ export function TrendHeader({
               style={styles.averages}
             >
               <Text style={styles.trend}>{trend.averages.before}</Text>
-              <Chevron direction="right" size={12} strokeWidth={1} />
+              <Arrow width={16} />
               <Text style={styles.trend}>{trend.averages.after}</Text>
             </View>
           ) : null}

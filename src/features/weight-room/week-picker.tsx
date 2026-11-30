@@ -119,7 +119,7 @@ function Arrow({
         (pressed || disabled) && styles.dimmed,
       ]}
     >
-      <Chevron direction={direction} size={28} strokeWidth={2} />
+      <Chevron direction={direction} size={28} />
     </Pressable>
   );
 }
