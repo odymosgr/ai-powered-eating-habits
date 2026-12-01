@@ -19,7 +19,28 @@ module.exports = defineConfig([
           paths: [
             {
               name: "@supabase/supabase-js",
-              message: "Import from @/lib instead: only src/lib/ talks to Supabase.",
+              message:
+                "Import from @/lib instead: only src/lib/ talks to Supabase.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Features stay apart, and nothing but routes imports them (tech-stack.md §5).
+    // A separate rule from the one above, so neither overrides the other.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/app/**"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/features/*", "../*"],
+              message:
+                "Import from @/lib, @/shared or @/components/ui, or with ./ inside your own feature.",
             },
           ],
         },

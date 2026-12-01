@@ -2,20 +2,17 @@ import { StyleSheet } from "react-native";
 
 import { colors, fontSizes } from "@/components/ui/theme";
 
-/** The part of the plot under the weight window, in %, so the lowest bodyweight still draws a bar. */
+// In %, so the lowest bodyweight still draws a bar.
 export const BAR_BASE = 10;
-// Room above a full-height bar for its label; the axis starts at the same height.
 const PLOT_TOP = 20;
-// The day letter and its gap under each plot.
 const PLOT_BOTTOM = 28;
 const DASH_WIDTH = 4;
 const DASH_GAP = 4;
 // A fixed line height, so each axis label can sit centred on its dashed line.
 const AXIS_LABEL_HEIGHT = 16;
 const HELP_SIZE = 22;
-// The title, the trend row and the averages line under it.
 const HEADER_HEIGHT = 76;
-/** Enough dashes for a wide phone; the line clips the rest. */
+// Enough dashes for a wide phone; the line clips the rest.
 export const DASH_COUNT = 60;
 
 export const styles = StyleSheet.create({
@@ -110,7 +107,6 @@ export const styles = StyleSheet.create({
     transform: [{ translateY: AXIS_LABEL_HEIGHT / 2 }],
   },
   days: { flex: 1, flexDirection: "row", gap: 4 },
-  // Over the plots, from the top of a full bar down to the top of the base.
   window: {
     pointerEvents: "none",
     position: "absolute",
@@ -121,7 +117,6 @@ export const styles = StyleSheet.create({
   },
   windowTop: { top: 0 },
   windowBottom: { bottom: `${BAR_BASE}%` },
-  // Clips the dashes that don't fit the width.
   dashedLine: {
     position: "absolute",
     left: 0,

@@ -55,15 +55,12 @@ async function renderScreen() {
 const logButton = () => screen.findByRole("button", { name: "Log today's BW" });
 const field = () => screen.getByPlaceholderText("Weight in kg");
 const saveButton = () => screen.getByRole("button", { name: "Save" });
-// Each editable day is a button named by its date and bodyweight.
 const dayButton = (name: string | RegExp) =>
   screen.findByRole("button", { name });
-// The chart axis's labels, top first.
 const axisLabels = async () =>
   within(await screen.findByTestId("axis"))
     .getAllByText(/kg$/)
     .map((label) => label.props.children);
-// The trend's "?" opens a pop-up explaining it.
 const openTrendHelp = (name: string) =>
   userEvent.press(screen.getByRole("button", { name: `About the ${name}` }));
 const closeButton = () => screen.getByRole("button", { name: "Close" });
@@ -617,7 +614,6 @@ describe("header", () => {
 });
 
 describe("week picker", () => {
-  // Each card is a button named by its label, then its days or "locked".
   const cardLabels = async () =>
     (await screen.findAllByRole("button", { name: /Week \d/ })).map(
       (card) => card.props.accessibilityLabel,

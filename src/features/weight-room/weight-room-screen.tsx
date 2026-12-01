@@ -16,9 +16,7 @@ export function WeightRoomScreen() {
   const today = useToday();
   const { data, isError } = useBodyweights();
   const signUp = useSignUpDay();
-  // The day the sheet is open on, or null while it's closed.
   const [sheetDay, setSheetDay] = useState<string | null>(null);
-  // The Monday of the week picked, or null for the current week.
   const [pickedMonday, setPickedMonday] = useState<string | null>(null);
   const week = weekOf(pickedMonday ?? today);
 
@@ -36,7 +34,6 @@ export function WeightRoomScreen() {
     );
   }
 
-  // Without a sign-up day, the range starts the week before the current one.
   const { first, current } = pickerRange(signUp.data ?? today, today);
 
   return (

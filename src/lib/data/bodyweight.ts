@@ -1,6 +1,5 @@
 import { supabase } from "@/lib/supabase";
 
-/** Terms: GLOSSARY.md. `day` is "YYYY-MM-DD"; `weightKg` is null when the attempt clears the day. */
 export type BodyweightEntryAttempt = {
   id: string;
   day: string;
@@ -9,12 +8,6 @@ export type BodyweightEntryAttempt = {
   timezone: string;
 };
 
-/**
- * `id` comes from newId(), made once per attempt and reused on every retry.
- * A retry whose first try already landed (only the reply was lost) hits
- * the duplicate key error 23505, so that counts as saved. The server sets
- * the save time.
- */
 export async function saveBodyweightEntryAttempt(
   attempt: BodyweightEntryAttempt,
 ): Promise<void> {
@@ -26,13 +19,13 @@ export async function saveBodyweightEntryAttempt(
     timezone: attempt.timezone,
   });
 
+  // Retries reuse the attempt's id, so one whose first try already landed
+  // (only the reply was lost) hits the duplicate key error 23505: it's saved.
   if (error && error.code !== "23505") throw error;
 }
 
-/** Terms: GLOSSARY.md. `day` is "YYYY-MM-DD". */
 export type Bodyweight = { day: string; weightKg: number };
 
-/** The user's bodyweights, oldest first. */
 export async function listBodyweights(): Promise<Bodyweight[]> {
   const { data, error } = await supabase
     .from("bodyweights")

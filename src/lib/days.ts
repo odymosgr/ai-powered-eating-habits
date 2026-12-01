@@ -15,7 +15,6 @@ export function startOfDay(day: string): Date {
   return new Date(year, month - 1, date);
 }
 
-/** The day `count` days after `day`, or before it when `count` is negative. */
 export function addDays(day: string, count: number): string {
   const date = startOfDay(day);
   return toDay(
@@ -23,7 +22,6 @@ export function addDays(day: string, count: number): string {
   );
 }
 
-/** Like "Friday, November 27". */
 export function longDate(day: string): string {
   return startOfDay(day).toLocaleDateString("en-US", {
     weekday: "long",
@@ -32,10 +30,6 @@ export function longDate(day: string): string {
   });
 }
 
-/**
- * Today, re-read when the app returns to the foreground and every minute while
- * it stays open, so midnight shows within a minute.
- */
 export function useToday(): string {
   // In state, because the React Compiler caches what a render computes: a
   // `new Date()` in render would freeze until the app restarts.

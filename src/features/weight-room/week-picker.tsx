@@ -15,9 +15,7 @@ export function WeekPicker({
   onSelect,
 }: {
   bodyweights: Bodyweight[];
-  /** The Monday of the week on screen. */
   selected: string;
-  /** The Mondays of the first and last weeks the picker can select. */
   first: string;
   current: string;
   onSelect: (monday: string) => void;

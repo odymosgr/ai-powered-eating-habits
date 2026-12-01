@@ -13,7 +13,6 @@ export async function signOut() {
   await supabase.auth.signOut({ scope: "local" });
 }
 
-/** The day the signed-in user signed up, in the phone's time zone; null when signed out. */
 export async function signUpDay(): Promise<string | null> {
   // Reads the stored session, so it needs no network.
   const { data } = await supabase.auth.getSession();

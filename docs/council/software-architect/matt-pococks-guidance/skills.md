@@ -12,7 +12,7 @@ We build features with Matt Pocock's [skills](https://github.com/mattpocock/skil
 ```mermaid
 flowchart LR
     G["/grill-with-docs"] --> Q{"Fits one<br/>session?"}
-    G -.->|"needs seeing"| P["prototype"] -.-> G
+    G -.->|"new screen, or needs seeing"| P["prototype"] -.-> G
     Q -- yes --> I["/implement"]
     Q -- no --> S["/to-spec"] --> T["/to-tickets"] --> IT["/implement<br/>per ticket,<br/>fresh session"]
     I --> PR["pull request"]
@@ -81,6 +81,7 @@ Other skills load these; you rarely call them yourself.
 1. **A feature lands through a pull request you merge, after your own review and tests.** Its session opens the pull request from its own worktree ([AGENTS.md](../../../../AGENTS.md#matt-pococks-skills)). No agent merges or turns on auto-merge, unlike Matt's repo, where pull requests auto-merge once CI passes.
 2. **New to you.** A PR description ends with up to 3 concepts the diff uses that I haven't met yet, each linked to its line and explained in one sentence.
 3. **The glossary starts from the product plan.** `domain-modeling` drafts a new term from [product-plan.md](../../../product-plan.md)'s wording; the plan then links to the glossary instead of defining the term again.
+4. **A new or reshaped screen is prototyped before the spec.** After `/grill-with-docs`, `prototype` builds its UI variants, which I flip through on my phone. The winner's layout and copy go into `/to-spec`.
 
 ## Install and update
 

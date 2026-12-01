@@ -1,9 +1,10 @@
 import { getRandomBytes } from "expo-crypto";
 
-/**
- * A UUIDv7 (RFC 9562), so IDs sort by creation time. Why the phone makes them:
- * supabase/AGENTS.md.
- */
+const VERSION_7 = 0x70;
+const RFC_9562_VARIANT = 0x80;
+
+// A UUIDv7 (RFC 9562), so IDs sort by creation time. Why the phone makes them:
+// supabase/AGENTS.md.
 export function newId(
   now: number = Date.now(),
   random: Uint8Array = getRandomBytes(10),
@@ -18,8 +19,8 @@ export function newId(
   }
 
   bytes.set(random.subarray(0, 10), 6);
-  bytes[6] = (bytes[6] & 0x0f) | 0x70; // version 7
-  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 9562 variant
+  bytes[6] = (bytes[6] & 0x0f) | VERSION_7;
+  bytes[8] = (bytes[8] & 0x3f) | RFC_9562_VARIANT;
 
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
   return [

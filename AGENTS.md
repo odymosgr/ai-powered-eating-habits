@@ -35,16 +35,16 @@
 - While his skills run, they decide when and how to commit (`/implement` commits to the current branch). The Git commits rules below cover all other work
 - A feature session, one that runs `/grill-with-docs`, `/implement` or `/implement-spec`, works in its own worktree:
   - First step, unless it already runs in one: EnterWorktree. It branches from `main` on GitHub, so if my local `main` is ahead of it, ask me to push first
-  - Last step, once the work is committed and [the checks](docs/tech-stack.md#5-working-with-agents) are green: push the branch and open the pull request
+  - Last step, once the work is committed and [the checks](docs/tech-stack.md#5-working-with-agents) are green: push and mark its draft pull request ready for review
 - Issue tracker: GitHub Issues, through the `gh` CLI. See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)
 - Triage labels: Matt's five defaults. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md)
 - Domain docs: single-context, one `GLOSSARY.md` and `docs/adr/` at the repo root. See [docs/agents/domain.md](docs/agents/domain.md)
 
 ## Git commits
 
-- One commit per logical change, made as soon as that change is done and its checks are green
-- On a branch of your own: commit, then push when the work is ready for my review in its pull request
-- On `main`: propose instead, under a `# Proposed commits` heading, each with its files, a one-line summary and a ready-to-run `git add … && git commit -m "…"` command
+- New work's size decides where it happens:
+  - **One commit:** edit in the main checkout on `main` and leave it uncommitted; I review it in VS Code and commit it myself. Give the message under a `# Proposed commits` heading, with a one-line summary and a ready-to-run `git add … && git commit -m "…"` command
+  - **More than one commit:** its own worktree and branch. Right after the first commit, push and open a draft pull request, so I can follow the work there. Then commit each logical change once it's done and its checks are green, and push
 - Message format: `<type>(<scope>)!: <short description>` ([Conventional Commits](https://www.conventionalcommits.org/))
   - Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
   - Scope (optional): the area changed, one lowercase word (e.g. `council`, `billing`). Omit if cross-cutting
@@ -60,8 +60,7 @@
 
 ## Code
 
-- Before writing or reviewing code, read [tech-stack.md §4–5](docs/tech-stack.md#4-folders), our coding standards
-- Comments add what a reader can't get from the code: the why behind a decision (link its ADR or doc), a library gotcha and its workaround, and a function's contract (what it promises callers) when its name and types can't say it. Write a contract as `/** */`, so the editor shows it on hover
+- Before writing or reviewing code, read [CODING_STANDARDS.md](CODING_STANDARDS.md), and [tech-stack.md §4–5](docs/tech-stack.md#4-folders) for the folders and checks
 
 ## Database
 

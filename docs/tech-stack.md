@@ -110,9 +110,9 @@ Arrows are imports; lint blocks the rest ([§5](#5-working-with-agents)).
 | `evals/` | promptfoo configs and datasets ([plan §9.3](product-plan.md#93-ai-engineering-habits)) | Mac, CI |
 | `.github/workflows/` | CI running the checks | GitHub |
 
-- **Conventions:** kebab-case file names; `@/` imports instead of `../`; tests beside their code as `*.test.ts(x)`, never in `src/app/`, where every file is a route.
-- **A screen's layers:** a one-line route in `src/app/`, the screen in its feature, the feature's hooks in `api.ts`, then `src/lib/data/`. The hooks own the query keys (one factory per feature), new rows' IDs and the refresh after a save, so a screen only shows data and takes input. Screen tests mock `src/lib/data/<feature>`.
-- **Open risk:** Deno may not resolve imports from `src/shared/`. Setup step 9 tests it; if it fails, the folder moves to `supabase/functions/_shared/`.
+How code is written in these folders: [CODING_STANDARDS.md](../CODING_STANDARDS.md).
+
+- **Open risk:** Deno may not resolve imports from `src/shared/`. The first Edge Function, in the log thread, tests it; if it fails, the folder moves to `supabase/functions/_shared/`.
 
 ## 5. Working with agents
 
@@ -125,11 +125,18 @@ The aim: several agents at work at once, none touching another's files, each pro
 | `npm run evals` | promptfoo | When a prompt or model changed; comes with `parse-log` |
 
 - **One owner per file.** Expo Router needs no central route list, so a new screen is a new file. Shared files (`_layout.tsx` files, `src/components/ui/`, `src/lib/supabase.ts`, `package.json`) change in small tickets of their own. No `index.ts` barrels that every feature edits.
-- **Typed edges.** Features meet only through `src/lib/` and `src/shared/`. Lint stops a feature importing another feature, and anything outside `src/lib/` importing Supabase.
+- **Typed edges.** Features meet only through `src/lib/` and `src/shared/`. Lint stops a feature importing another feature, anything but routes importing a feature, `../` imports, and anything outside `src/lib/` importing Supabase.
 - **One worktree per agent,** each with its own branch and `npm install`. Git and Jest skip their folder, `.claude/worktrees/`, or the main folder's tests would run theirs too. `.worktreeinclude` lists the ignored files each new one gets.
 - **Database changes go one at a time.** All worktrees share one local Supabase stack, and migrations run in order. Phone-only tickets run in parallel.
 - **Regenerate, don't merge.** On a conflict in `package-lock.json` or the database types, rerun `npm install` or `npm run gen:types`.
-- **Area rules** live in the area's `AGENTS.md`, the first being `supabase/AGENTS.md` (setup step 6). A section of the root `AGENTS.md` links to it as a plain link: an `@` import would load the rules into every session ([docs](https://code.claude.com/docs/en/memory#agents-md)), while a link is read only for that area's tasks.
+- **See your UI change on the phone** before calling it done: Odysseas's Android phone is connected over adb, signed in, with `npx expo start` running. Screenshots go in `.screenshots/` (git-ignored); delete the folder when the work is done.
+  - `adb devices`: check the phone is connected
+  - `adb exec-out screencap -p > .screenshots/<name>.png`: take a screenshot, then read the image
+  - `adb shell input tap <x> <y>`: tap, in screen pixels (`adb shell wm size` gives the screen size)
+  - `adb shell input swipe <x1> <y1> <x2> <y2>`: scroll or swipe
+  - `adb shell input text <text>`: type into the focused field
+  - `adb shell input keyevent KEYCODE_BACK`: press back
+- **Area rules** live in the area's `AGENTS.md`, the first being `supabase/AGENTS.md`. A section of the root `AGENTS.md` links to it as a plain link: an `@` import would load the rules into every session ([docs](https://code.claude.com/docs/en/memory#agents-md)), while a link is read only for that area's tasks.
 
 ## 6. Official docs
 

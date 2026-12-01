@@ -38,7 +38,6 @@ export function WeekChart({
             <Text style={[styles.axisLabel, styles.axisTop]}>
               {`${range.top} kg`}
             </Text>
-            {/* At the top of the base, where the window starts. */}
             <Text style={[styles.axisLabel, styles.axisBottom]}>
               {`${range.bottom} kg`}
             </Text>
@@ -84,7 +83,6 @@ export function WeekChart({
                     },
                   ]}
                 >
-                  {/* Above the bar, in the plot's top padding when the bar is full height. */}
                   <Text style={styles.barLabel}>{String(bodyweight)}</Text>
                 </View>
               )}

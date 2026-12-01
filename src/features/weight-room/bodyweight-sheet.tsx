@@ -29,7 +29,6 @@ export function BodyweightSheet({
   const [text, setText] = useState(
     bodyweight === null ? "" : String(bodyweight),
   );
-  // The save waiting on the pop-up, with the reasons it names.
   const [pendingConfirmation, setPendingConfirmation] = useState<{
     weightKg: number | null;
     reasons: string[];
@@ -158,11 +157,8 @@ export function BodyweightSheet({
   );
 }
 
-/**
- * The open keyboard's height, or 0 while it's closed. With Android's
- * edge-to-edge the window no longer shrinks for the keyboard, so the sheet
- * lifts itself by this much.
- */
+// With Android's edge-to-edge the window no longer shrinks for the keyboard,
+// so the sheet lifts itself by the keyboard's height.
 function useKeyboardHeight(): number {
   const [height, setHeight] = useState(0);
 
@@ -184,10 +180,7 @@ function useKeyboardHeight(): number {
   return height;
 }
 
-/**
- * The weight typed in `text`, or null when it isn't a number. The range is
- * left to the database's check constraint.
- */
+// The range is left to the database's check constraint.
 function parseWeight(text: string): number | null {
   // The decimal keypad types a comma in some languages.
   const weightKg = Number(text.replace(",", "."));

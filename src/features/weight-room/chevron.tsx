@@ -2,7 +2,6 @@ import Svg, { Polyline } from "react-native-svg";
 
 import { colors } from "@/components/ui/theme";
 
-/** A fat "›" or "‹" `size` tall, drawn as a hollow outline with fully rounded ends and bend. */
 export function Chevron({
   direction,
   size,
@@ -44,7 +43,6 @@ export function Chevron({
   );
 }
 
-/** A "→" `width` wide, as a line with an open head. */
 export function Arrow({
   width,
   color = colors.muted,
