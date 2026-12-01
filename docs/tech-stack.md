@@ -112,7 +112,7 @@ Arrows are imports; lint blocks the rest ([§5](#5-working-with-agents)).
 
 How code is written in these folders: [CODING_STANDARDS.md](../CODING_STANDARDS.md).
 
-- **Open risk:** Deno may not resolve imports from `src/shared/`. Setup step 9 tests it; if it fails, the folder moves to `supabase/functions/_shared/`.
+- **Open risk:** Deno may not resolve imports from `src/shared/`. The first Edge Function, in the log thread, tests it; if it fails, the folder moves to `supabase/functions/_shared/`.
 
 ## 5. Working with agents
 
@@ -136,7 +136,7 @@ The aim: several agents at work at once, none touching another's files, each pro
   - `adb shell input swipe <x1> <y1> <x2> <y2>`: scroll or swipe
   - `adb shell input text <text>`: type into the focused field
   - `adb shell input keyevent KEYCODE_BACK`: press back
-- **Area rules** live in the area's `AGENTS.md`, the first being `supabase/AGENTS.md` (setup step 6). A section of the root `AGENTS.md` links to it as a plain link: an `@` import would load the rules into every session ([docs](https://code.claude.com/docs/en/memory#agents-md)), while a link is read only for that area's tasks.
+- **Area rules** live in the area's `AGENTS.md`, the first being `supabase/AGENTS.md`. A section of the root `AGENTS.md` links to it as a plain link: an `@` import would load the rules into every session ([docs](https://code.claude.com/docs/en/memory#agents-md)), while a link is read only for that area's tasks.
 
 ## 6. Official docs
 
