@@ -109,14 +109,14 @@ _Notes: p0, p4–5, p7, p9–10, p12, p18, p28, p32–33._
   - **Onboarding week: voice.** It gathers the most useful information, worth the extra friction, though speaking can be awkward in front of people.
   - **After onboarding:** logging leans on common meals (old habits) and the dietitian sessions, and later on easy photos: an image-to-text step turns a photo into a description, and only the description is kept ([§9.2](#92-data-rules)).
   - **Text**, through the input field or chat, works anytime.
-  - **Common meals:** quick logging from a page inside the meal logger, updated weekly, with history.
+  - **Common meals:** quick logging from a page inside the [Meal Logger](../GLOSSARY.md#meals), updated weekly, with history.
   - **Shared meals** need no special feature: users describe them loosely ("a little of this and some of that, at a dinner with friends") and the AI estimates.
 - **When:** per meal, ideally right after eating so the log time is enough, or the whole day at its end. Users pick the mode in onboarding ([§3.5](#35-reminders)).
 - **Speed** is the main UX metric: a repeat meal in about two taps, a new one in one spoken sentence plus Done. Logs save instantly and get parsed in the background.
 
 #### The log thread
 
-Each log is a short thread between the user and the AI. Its review steps exist to complete the log without the user having to say more, and each appears only when it has something to show.
+Each log is a [log thread](../GLOSSARY.md#meals). Its review steps exist to complete the log without the user having to say more, and each appears only when it has something to show.
 
 ![Meal-log thread storyboard: say it, review the guesses, answer optional questions, confirm with add more or done, then see the result](product-plan-diagrams/meal-log-thread.svg)
 
@@ -140,7 +140,7 @@ Each log is a short thread between the user and the AI. Its review steps exist t
 
 ### 3.4 Meal event
 
-One eating occasion, made of one or more **items** (parts better logged separately). Caloric drinks and alcohol are items too, since they're often whole habits; water tracking is later.
+A [meal event](../GLOSSARY.md#meals) is made of [meal items](../GLOSSARY.md#meals). Caloric drinks and alcohol are meal items too, since they're often whole habits; water tracking is later.
 
 | Field | Content |
 | --- | --- |
@@ -355,7 +355,7 @@ _Notes: p13–14, p29–33._ Mobile first; UX takes priority.
 | Help (?) | Explains the advice bubbles and how the app is used. After the first slices |
 | Advice bubbles | Animated and floating. Hold → more info and actions (mark done, go to its page). Tap 4× → a fun destruction, replaced by a different bubble. Users do both once at sign-up. Outline colour = source (below) |
 | Dietitian Room | New-session button: gray and locked, with a weekly unlock bar showing the days left; colourful when open |
-| Meal Log | Big button beneath the Dietitian Room |
+| [Meal Logger](../GLOSSARY.md#meals) | Big button beneath the Dietitian Room |
 | Weight Room | Small scale button, two states: logged today or not ([§8.3](#83-weight-room)) |
 | Library | Small book button |
 | Supply | Small cart button, one state |
@@ -380,7 +380,7 @@ Dotted: placement not decided in the notes.
 ```mermaid
 flowchart LR
     H["Homepage"] --> D["Dietitian Room"]
-    H --> M["Meal Log"]
+    H --> M["Meal Logger"]
     H --> B["Weight Room"]
     H --> L["Library"]
     H --> S["Supply page"]
