@@ -42,7 +42,8 @@
 
 ## Git commits
 
-- New work's size decides where it happens:
+- A session already in a worktree commits all its work there, side changes included, as commits on its branch
+- Otherwise, new work's size decides where it happens:
   - **One commit:** edit in the main checkout on `main` and leave it uncommitted; I review it in VS Code and commit it myself. Give the message under a `# Proposed commits` heading, with a one-line summary and a ready-to-run `git add … && git commit -m "…"` command
   - **More than one commit:** its own worktree and branch. Right after the first commit, push and open a draft pull request, so I can follow the work there. Then commit each logical change once it's done and its checks are green, and push
 - Message format: `<type>(<scope>)!: <short description>` ([Conventional Commits](https://www.conventionalcommits.org/))
