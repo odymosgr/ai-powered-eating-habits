@@ -120,7 +120,7 @@ npx expo run:android --device
 
 ## 3. First screen, the Obytes way
 
-Route files stay one line; screens live in their feature ([tech-stack.md §4](tech-stack.md#4-folders)).
+Route files stay one line; screens live in their feature ([CODING_STANDARDS.md](../CODING_STANDARDS.md#structure)).
 
 **Do**
 
@@ -305,7 +305,7 @@ npm run gen:types
 - **`src/lib/data/bodyweight.ts`:** save and list, as plain functions that return our own types.
 - **`src/lib/query-client.ts`:** the one cache. It refetches when the app returns to the foreground and empties on sign-out. `src/app/_layout.tsx` provides it.
 - **`src/features/bodyweight/`:**
-  - its hooks, in `api.ts` (a screen's layers: [tech-stack.md §4](tech-stack.md#4-folders));
+  - its hooks, in `api.ts` (a screen's layers: [CODING_STANDARDS.md](../CODING_STANDARDS.md#structure));
   - a bare screen: a number field, a Save button and today's entries.
 - **Today's date, read outside render:** the React Compiler (on in `app.json`) caches what a render computes, so a `new Date()` there freezes until the app restarts. `useToday`, in `src/lib/days.ts`, keeps today in state, updated when the app returns to the foreground and every minute. `DayScreen` uses it too.
 
