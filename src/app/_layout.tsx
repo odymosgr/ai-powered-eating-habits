@@ -25,6 +25,10 @@ export default function RootLayout() {
             name="index"
             options={{ title: "Today", headerRight: () => <SignOutButton /> }}
           />
+          <Stack.Screen
+            name="meal-logger-prototype"
+            options={{ title: "Meal Logger (prototype)" }}
+          />
           <Stack.Screen name="weight-room" options={{ title: "Weight Room" }} />
         </Stack.Protected>
         <Stack.Protected guard={!isSignedIn}>
