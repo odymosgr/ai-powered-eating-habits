@@ -42,6 +42,3 @@ yarn-error.*
 
 # agents' worktrees
 .claude/worktrees/
-
-# phone screenshots taken by agents (docs/tech-stack.md §5)
-.screenshots/
