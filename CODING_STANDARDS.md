@@ -4,7 +4,12 @@ The judgement calls every diff is reviewed against. Mechanical rules live in `np
 
 ## Structure
 
-- **A screen's layers:** a one-line route in `src/app/`, the screen in its feature, the feature's hooks in `api.ts`, then `src/lib/data/<feature>.ts`.
+- **A screen's layers,** each calling only the next:
+  1. a one-line route in `src/app/`;
+  2. the screen, in `src/features/<feature>/`;
+  3. the feature's `api.ts`, holding its TanStack Query hooks (e.g. `useBodyweights`, `useSaveBodyweightEntryAttempt`);
+  4. `src/lib/data/<feature>.ts`, plain functions that read and write the database.
+- **Only `src/lib/data/` reads and writes tables.** Elsewhere in `src/lib/`, `auth.ts` handles sign-in and `supabase.ts` makes the client. Lint keeps Supabase out of everything else.
 - **Hooks own the data work:** the query keys (one factory per feature), new rows' IDs and the refresh after a save. A screen only shows data and takes input.
 - **Shared code earns its place:** it moves to `src/lib/`, `src/shared/` or `src/components/ui/` once a second feature needs it, not before.
 - **Styles:** colours and font sizes come from `src/components/ui/theme.ts`; a feature's styles live in its `styles.ts`.
