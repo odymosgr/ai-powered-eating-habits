@@ -1,7 +1,6 @@
 import type { Bodyweight } from "@/lib/data/bodyweight";
 import { addDays, startOfDay } from "@/lib/days";
 
-/** The day's bodyweight, or null when it has none. */
 export function bodyweightOn(
   bodyweights: Bodyweight[],
   day: string,
@@ -9,10 +8,6 @@ export function bodyweightOn(
   return bodyweights.find((b) => b.day === day)?.weightKg ?? null;
 }
 
-/**
- * Why saving `weightKg` (null clears) on `day` needs a confirmation pop-up,
- * one line per reason; empty when it needs none. Rules: spec #1.
- */
 export function confirmationReasons(
   bodyweights: Bodyweight[],
   day: string,
@@ -36,7 +31,6 @@ export function confirmationReasons(
   return reasons;
 }
 
-/** The bodyweight of the latest day, among the 7 before `day`, that has one. */
 function latestBodyweightBefore(
   bodyweights: Bodyweight[],
   day: string,
@@ -48,23 +42,16 @@ function latestBodyweightBefore(
   return null;
 }
 
-/** Monday to Sunday of the week holding `day`. */
 export function weekOf(day: string): string[] {
   // getDay() counts from Sunday = 0.
   const monday = addDays(day, -((startOfDay(day).getDay() + 6) % 7));
   return Array.from({ length: 7 }, (_, count) => addDays(monday, count));
 }
 
-/** Today and the 6 days before it: the days a user can set or clear (spec #1). */
 export function isEditable(day: string, today: string): boolean {
   return day <= today && day >= addDays(today, -6);
 }
 
-/**
- * The chart's weight window: 5 kg with whole-kg ends, centred on the average
- * of `weights`, moved or widened just enough to hold them all (spec #1).
- * Null when there are none.
- */
 export function weightWindow(
   weights: number[],
 ): { bottom: number; top: number } | null {
@@ -77,18 +64,10 @@ export function weightWindow(
   return { bottom, top: bottom + size };
 }
 
-/**
- * A group's average bodyweight against the group before it, and the change
- * in %; or, when it's N/A, which groups have too few bodyweights.
- */
 export type Trend =
   | { isNA: false; average: number; before: number; percent: number }
   | { isNA: true; isGroupShort: boolean; isBeforeShort: boolean };
 
-/**
- * The last 3 days ending today against the 3 days before them. N/A when
- * either group has fewer than 2 bodyweights (spec #1).
- */
 export function recentTrend(bodyweights: Bodyweight[], today: string): Trend {
   const weightsFrom = (from: number) =>
     weightsOn(
@@ -98,10 +77,6 @@ export function recentTrend(bodyweights: Bodyweight[], today: string): Trend {
   return trendBetween(weightsFrom(0), weightsFrom(3), 2);
 }
 
-/**
- * The week starting `monday` against the previous week. N/A when either week
- * has fewer than 4 days with a bodyweight (spec #1).
- */
 export function weeklyTrend(bodyweights: Bodyweight[], monday: string): Trend {
   return trendBetween(
     weightsOn(bodyweights, weekOf(monday)),
@@ -129,7 +104,6 @@ function trendBetween(
   };
 }
 
-/** Like "Nov" and "Week 5": the month of the week's Monday, and the week numbered 1–5 within it. */
 export function weekLabel(monday: string): { month: string; week: string } {
   const date = startOfDay(monday);
   return {
@@ -142,15 +116,11 @@ export type WeekCard = {
   monday: string;
   label: { month: string; week: string };
   daysWithBodyweight: number;
-  /** The week after the current one: shown, but not selectable. */
   isLocked: boolean;
 };
 
-/**
- * The Mondays of the weeks the picker can select: from the week before the
- * sign-up week, so users can log the days just before they joined, to the
- * current week (spec #1).
- */
+// From the week before the sign-up week, so users can log the days just
+// before they joined (spec #1).
 export function pickerRange(
   signUpDay: string,
   today: string,
@@ -161,11 +131,6 @@ export function pickerRange(
   };
 }
 
-/**
- * The picker's 3 cards: the week before `selected`, `selected` and the week
- * after, or `selected` and the 2 after it when it's `first`. The week after
- * `current` is locked.
- */
 export function pickerCards(
   bodyweights: Bodyweight[],
   selected: string,
@@ -184,7 +149,6 @@ export function pickerCards(
   });
 }
 
-/** The weights of `days`, skipping days without a bodyweight. */
 export function weightsOn(bodyweights: Bodyweight[], days: string[]): number[] {
   return days.flatMap((day) => {
     const bodyweight = bodyweightOn(bodyweights, day);

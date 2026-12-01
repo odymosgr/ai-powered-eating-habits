@@ -3,7 +3,6 @@ import { AccessibilityInfo, Animated, Pressable, Text } from "react-native";
 
 import { styles } from "./styles";
 
-/** "Log today's BW", floating slowly up and down unless the phone asks for reduced motion. */
 export function LogButton({ onPress }: { onPress: () => void }) {
   // In state, not a ref: the React Compiler forbids reading refs in render.
   const [offset] = useState(() => new Animated.Value(0));

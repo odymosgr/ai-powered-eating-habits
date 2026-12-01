@@ -100,19 +100,15 @@ function shortDate(day: string): string {
   });
 }
 
-/** The trend the header shows; `percent` is null when it's N/A. */
 type TrendText = {
   name: string;
   percent: string | null;
-  /** Like "80 kg" and "78.8 kg"; null when it's N/A. */
   averages: { before: string; after: string } | null;
   meaning: string;
   requirement: string;
-  /** Null when it isn't N/A. */
   naReason: string | null;
 };
 
-// The current week shows the recent trend; a past week its weekly trend (spec #1).
 function trendText(
   bodyweights: Bodyweight[],
   week: string[],
@@ -153,7 +149,6 @@ function formatPercent(percent: number): string {
   return `${percent > 0 ? "+" : "-"}${rounded}%`;
 }
 
-/** Like "78.8 kg": at most one decimal, without a trailing ".0". */
 function formatKg(kg: number): string {
   return `${Math.round(kg * 10) / 10} kg`;
 }

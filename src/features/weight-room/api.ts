@@ -13,7 +13,7 @@ const bodyweightKeys = {
   all: ["bodyweights"] as const,
 };
 
-/** All of the user's bodyweights, oldest first: a few thousand at most over years (spec #1). */
+// All of them at once: a few thousand at most over years (spec #1).
 export function useBodyweights() {
   return useQuery({
     queryKey: bodyweightKeys.all,
@@ -21,21 +21,17 @@ export function useBodyweights() {
   });
 }
 
-/** The day the user signed up; fixed, so it's read once. */
 export function useSignUpDay() {
   return useQuery({
     queryKey: ["signUpDay"],
     queryFn: signUpDay,
+    // The sign-up day never changes, so it's read once.
     staleTime: Infinity,
   });
 }
 
 type NewAttempt = { day: string; weightKg: number | null; confirmed: boolean };
 
-/**
- * `save(attempt)` sends a new attempt, except the same one right after a
- * failed save: that's a retry, so it keeps its ID.
- */
 export function useSaveBodyweightEntryAttempt() {
   const queryClient = useQueryClient();
   const mutation = useMutation({
