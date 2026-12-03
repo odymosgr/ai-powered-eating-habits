@@ -187,7 +187,7 @@ const T=[
   ['user_id','PK'],['id','PK'],['thread_id','FK','log_threads','The thread that was read.'],
   ['after_message_id','FK','log_messages','The last message this parse read. Tells a stale parse from a fresh one.'],
   ['outcome','','parsed · failed','Whether the AI gave a valid answer.'],
-  ['output','','the JSON shape','The parse: meal name, size, time, items with nutrients, context chips and up to 5 questions. Empty when failed.'],
+  ['output','','the JSON shape','The parse: meal name, occasion, time, items with quantity, unit, portion and nutrients per unit, context chips and up to 5 questions. Empty when failed.'],
   ['error','','','What went wrong, when failed. Kept for debugging.'],
   ['prompt_version','','','Which prompt produced it, so a bad output can be traced and evaluated.'],
   ['model','','','Which LLM produced it.'],
@@ -203,7 +203,7 @@ const T=[
  {id:'meal_events',w:'rpc',note:'written by Done',d:'One eating occasion. Done writes it once, from the active parse plus the choices. The future meal history reads it.',cols:[
   ['user_id','PK'],['id','PK'],['thread_id','FK','log_threads','The thread it came from. At most one meal event per thread.'],
   ['name','','','The meal\'s name, such as Breakfast.'],
-  ['size','','snack · normal · large · xl','How big the meal was.'],
+  ['occasion','','meal · snack','Whether it was a meal or a snack. Each snack is its own meal event.'],
   ['eaten_at','','','When it was eaten. The log time when the words gave none.'],
   ['eaten_at_approximate','','','True when the time is a guess, shown with ~.'],
   ['part_of_day','','','Morning, lunchtime, afternoon, night or midnight.'],
@@ -215,8 +215,11 @@ const T=[
   ['parent_item_id','FK','meal_items','Set when the item is an extra on another item, like butter on toast.'],
   ['item_key','','from the parse','The item\'s key in the parse, linking it to its choices.'],
   ['name','','','What the item is, such as 2 eggs.'],
+  ['quantity','','default 1','How many units: 2 eggs, 5 handfuls. Set by the words or by a question.'],
+  ['unit','','egg · plate · handful','What one unit is.'],
+  ['portion','','small · normal · large · xl','How big each unit is, for units that vary, like a plate. Empty otherwise.'],
   ['status','','stated · confirmed','stated: the user said it. confirmed: the AI guessed it and the user kept it.'],
-  ['kcal','','','Estimated energy.'],['protein_g','','','Estimated protein, grams.'],['fat_g','','','Estimated fat, grams.'],['carbs_g','','','Estimated carbohydrates, grams.']]}
+  ['kcal','','per unit','Estimated energy of one unit at a normal portion. Shown values are scaled on read.'],['protein_g','','per unit','Estimated protein of one unit, grams.'],['fat_g','','per unit','Estimated fat of one unit, grams.'],['carbs_g','','per unit','Estimated carbohydrates of one unit, grams.']]}
 ];
 // [from, to, crow's foot, label on the line, sentence]
 const RELS=[
@@ -238,11 +241,11 @@ const J=[
   {t:'See the guesses',d:'The active parse becomes chips: solid if stated, dashed if guessed.',w:[['thread_parses.output','guesses','r','Items and context chips from the active parse'],['thread_parses.output','time','r','eatenAt: the log time when the words give none']]},
   {t:'Drop a wrong guess',d:'× removes a guessed chip; tapping it again restores it.',w:[['thread_choices.kind','drop','w','× writes a drop row (again: restore) against this parse']]},
   {t:'Lock info',d:'The kept guesses become confirmed.',w:[['thread_choices.kind','lock','w','Lock info writes a lock_info row']]},
-  {t:'Answer a question',d:'The parse asks up to 5 questions, each with suggested answers.',w:[['thread_parses.output','question','r','The question, its suggested answers and its group'],['thread_choices.value','answer','w','A tap writes an answer row with the value; Skip writes skip']]},
+  {t:'Answer a question',d:'The parse asks up to 5 questions, each with suggested answers. A quantity or portion question sets that field of its item.',w:[['thread_parses.output','question','r','The question, its suggested answers and its group'],['thread_choices.value','answer','w','A tap writes an answer row with the value; Skip writes skip']]},
   {t:'Add more',d:'New words re-parse the thread; the new parse keeps locked info and answers.',w:[['log_messages.words','more','w','Another log_messages row, and a new parse'],['thread_parses.active','guesses','r','The new parse becomes active; the chips switch to it']]},
   {t:'Done',d:'One transaction writes the meal event and its items and closes the thread.',w:[['meal_events.thread_id','done','w','Done writes meal_events + meal_items and sets done_at']]},
-  {t:'Read the result card',d:'The result screen reads only the meal event and its items.',w:[['meal_events.comment','comment','r','The comment shown, picked at random, kept'],['meal_events.name','title','r','The meal\'s name'],['meal_items.name','items','r','One section per main item'],['meal_items.parent_item_id','extra','r','Butter sits with toast through its parent link'],['meal_items.item_key','ans2','r','Answers join their item, by the item\'s key']]},
-  {t:'Context and totals',d:'The last rows of the card.',w:[['thread_parses.output','context','r','Context chips from the parse, minus dropped ones'],['meal_events.eaten_at','when','r','The time chip, with part_of_day'],['meal_items.kcal','totals','r','Shared code sums kcal, protein, carbs and fat']]}]},
+  {t:'Read the result card',d:'The result screen reads only the meal event and its items.',w:[['meal_events.comment','comment','r','The comment shown, picked at random, kept'],['meal_events.name','title','r','The meal\'s name'],['meal_items.name','items','r','One section per main item'],['meal_items.quantity','items','r','The amount on the chip: quantity, unit and portion'],['meal_items.parent_item_id','extra','r','Butter sits with toast through its parent link'],['meal_items.item_key','ans2','r','Answers join their item, by the item\'s key']]},
+  {t:'Context and totals',d:'The last rows of the card.',w:[['thread_parses.output','context','r','Context chips from the parse, minus dropped ones'],['meal_events.eaten_at','when','r','The time chip, with part_of_day'],['meal_items.kcal','totals','r','Shared code scales each item by quantity × portion factor, then sums']]}]},
  {id:'fail',name:'Parse fails',short:'The AI gives no valid answer: Retry, and the sweeper as a safety net.',steps:[
   {t:'Type what you ate',d:'Same as the happy path.',w:[['log_messages.words','words','w','Send writes a log_messages row']]},
   {t:'The parse fails',d:'The failed attempt is kept with its error; the phone retries once on its own.',w:[['thread_parses.outcome','failmsg','r','A failed row, with its error, is saved'],['log_threads.parse_status','failmsg','r','parse_status turns failed: the screen offers Retry']]},
@@ -255,7 +258,7 @@ const J=[
   {t:'Reopen the Meal Logger',d:'The one open thread is found and resumed.',w:[['log_threads.state','today','r','The open thread is loaded, not a new one']]},
   {t:'Everything reloads',d:'Bubbles, chips and past taps come back.',w:[['log_messages.words','words','r','The bubbles reload'],['thread_parses.active','guesses','r','The active parse redraws the chips'],['thread_choices.kind','drop','r','Past choices re-apply: dropped chips stay dropped']]}]}
 ];
-const ERD_TYPES={uuid:/_id$|^id$/,timestamptz:/_at$/,jsonb:/^output$/,boolean:/^(active|eaten_at_approximate)$/,numeric:/kcal|_g$/};
+const ERD_TYPES={uuid:/_id$|^id$/,timestamptz:/_at$/,jsonb:/^output$/,boolean:/^(active|eaten_at_approximate)$/,numeric:/kcal|_g$|^quantity$/};
 /* ===== end of data ===== */
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
