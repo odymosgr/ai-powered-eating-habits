@@ -135,7 +135,7 @@ Each log is a [log thread](../GLOSSARY.md#meals). Its review steps exist to comp
 - [Days](../GLOSSARY.md#time) change at midnight in the user's timezone for now.
 - **Later, a day boundary from the user's sleep:** each user's day changes in the middle of their usual sleep, e.g. at 04:00 for someone sleeping 24:00–08:00, and they can change it. Mainly a presentation feature, since days are derived from stored times ([§9.2](#92-data-rules)). Bodyweights stay put, since each names its day ([§9.2](#92-data-rules)); to solve when building: what moving the boundary does to meals and other events stored by time. For unstable sleepers, contextual anchors ("when I wake up", "before work", "at lunchtime") keep the app useful. Onboarding asks about sleep stability (and stomach).
 - [Weeks](../GLOSSARY.md#time) are numbered 1–5 within their month (p32–33).
-- **Parts of the day:** a predefined set of labels at first (morning · lunchtime · afternoon · night · midnight), maybe user-defined later. A label implies a rough time, so users can tag meals without being specific, which suits end-of-day logging. An exact time, when given, is a better data point.
+- **Parts of the day:** a predefined set of labels at first (morning · lunchtime · afternoon · evening · late night), maybe user-defined later. A label implies a rough time, so users can tag meals without being specific, which suits end-of-day logging. An exact time, when given, is a better data point.
 - The **day page** shows the day's events in strict order. Users can reorder them; leaving without saving asks for confirmation. Tapping an event reopens its thread to correct it.
 
 ### 3.4 Meal event
@@ -438,7 +438,7 @@ Extraction doesn't depend on goals; scoring does. So changing goals, or viewing 
 | Parsing | Every log thread has a parse status. The parse function replies at once, and a sweeper or queue retries failures. Parse versions sit side by side, with an active flag | A failed LLM call loses nothing; a new parse never overwrites the old one |
 | Sending | A small outbox on the phone, with IDs made on the phone | A log sent on bad signal is retried, never lost or duplicated |
 | Bulk jobs | Re-parses and evals run as local scripts | Edge Functions have time limits |
-| Time | Store when eaten as a UTC instant + IANA timezone, flagged as approximate when it comes from a part-of-day label; store when logged separately. Derive the day, week and part of day | End-of-day logging, travel, daylight saving |
+| Time | Store when eaten as a UTC instant + IANA timezone, store when logged separately. Store the part of day only when the time came from it, which marks the time as approximate; otherwise derive it. Derive the day and week | End-of-day logging, travel, daylight saving |
 | Goals, calorie goal | Version them with start dates; never overwrite | Goal-mismatched overlays, lenses and the calorie-goal history need it |
 | Units | Store kg, g, kcal; convert at display | Imperial later costs nothing |
 | Confidence | Keep stated, inferred, confirmed and rejected values apart, plus the method behind each inference (e.g. AI parse, habit trend, photo) | Trust, corrections, deleting assumptions |
