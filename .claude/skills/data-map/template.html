@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meal Logger data map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an engineer's reference sheet, calm and exact.
+   IDEA: a database schema printed beside the screens it feeds, joined by numbered wires, walked one user journey at a time.
+   COLOUR and TYPE: monochrome plus mint #b8f5d0; three writer hues on table headers; app blue inside the phones. Space Grotesk + Inter.
+   LAYOUT: hero, ER diagram with its relationship list, then the wiring section. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0f10);--ink:light-dark(#121212,#ececec);--mute:light-dark(#5d6166,#a3a7ad);--line:light-dark(#d9dcdf,#2c3034);--card:light-dark(#ffffff,#16181a);--soft:light-dark(#f4f5f6,#1c1f22);--mint:light-dark(#b8f5d0,#1d4b35);--mintink:light-dark(#0d4a2b,#b8f5d0);
+--fe:light-dark(#2f6fed,#7aa2f7);--fn:light-dark(#8a4fd8,#b794f6);--rpc:light-dark(#c2410c,#fb923c);--wr:light-dark(#1f8a4c,#4ade80);--hl:light-dark(#e3120b,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:28px;margin-bottom:6px}h3{font-size:18px;margin:26px 0 8px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+#wiring{position:relative}
+.hero{background:var(--mint);color:var(--mintink)}.hero .band{display:grid;gap:14px}
+.lede{max-width:72ch;font-size:17px;margin:0}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding-top:6px}.scroll a{flex:none;padding:8px 14px;border-radius:999px;border:1.5px solid currentColor;color:inherit;text-decoration:none;font-weight:500}
+.cap{color:var(--mute);max-width:72ch;margin:4px 0 18px}
+.key{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:14px;color:var(--mute);margin:0}.key span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block}
+.ln{width:30px;height:0;border-top:2px solid var(--ink);display:inline-block}.ln.w{border-top:2px dashed var(--wr)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.9em}
+/* ER: always a white panel with black text, whatever the theme */
+#erd{overflow-x:auto;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:16px;color:#000}#erd svg{max-width:none}
+#erd svg text,#erd svg tspan{fill:#000!important}
+#erd svg foreignObject *,#erd svg .label,#erd svg .edgeLabel{color:#000!important}
+#erd svg .edgeLabel,#erd svg .edgeLabel rect,#erd svg .labelBkg{background:#fff!important;fill:#fff!important}
+.rels{list-style:none;padding:0;margin:18px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.rels li{background:var(--soft);border-radius:10px;padding:9px 12px;font-size:14px}.rels b{display:inline-block;margin-bottom:2px;font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:600}
+/* wiring section */
+.jl{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.jl li{display:flex;gap:10px;align-items:baseline;padding:8px 12px;border-radius:10px;background:var(--soft);cursor:pointer;font-size:15px}
+.jl li b{font-family:"Space Grotesk",sans-serif;white-space:nowrap}.jl li span{color:var(--mute)}.jl li.on{outline:2px solid var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl+.ctl{margin-top:10px}
+.ctl button{min-height:40px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:500 14px Inter;cursor:pointer}
+.ctl button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctl .lab{font:600 13px Inter;color:var(--mute);width:72px}
+button:focus-visible,.col:focus-visible,.tbl header:focus-visible,.jl li:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+#desc{background:var(--soft);border-radius:14px;padding:14px 16px;font-size:15px}
+#desc h4{margin:0 0 4px;font:600 17px "Space Grotesk",sans-serif}#desc p{margin:0 0 8px;color:var(--mute)}
+#desc ol{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+#desc li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start}
+.n{width:24px;height:24px;border-radius:12px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:600 12px Inter}.n.w{background:var(--wr);color:#fff}
+#desc .all li{cursor:pointer}
+.map{position:relative;display:grid;gap:64px;margin-top:8px}
+.map>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.mtables{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.tbl{background:var(--card);border:1.5px solid var(--line);border-radius:12px;overflow:hidden;position:relative;z-index:1;align-self:start}
+.tbl header{padding:6px 8px;color:#fff;font:600 13px "Space Grotesk",sans-serif;display:flex;flex-direction:column;cursor:pointer}
+.tbl header small{font:500 11px Inter,sans-serif;opacity:.92}
+.col{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;padding:3px 8px;font-size:11.5px;border-top:1px solid var(--line);cursor:pointer}
+.col:hover{background:var(--soft)}.tbl header:hover{filter:brightness(.94)}
+.col b{font-weight:500;font-family:ui-monospace,Menlo,monospace;font-size:11px;white-space:nowrap;flex:none}.col i{flex:1 1 auto;font-style:normal;color:var(--mute);font-size:10.5px;text-align:right}
+.pk,.fk{font-size:9.5px;font-weight:600;padding:0 4px;border-radius:4px;margin-right:4px;vertical-align:1px;font-family:Inter}
+.pk{background:var(--mint);color:var(--mintink)}.fk{background:var(--soft);border:1px solid var(--line)}
+.phones{display:flex;justify-content:center;gap:130px;flex-wrap:wrap;padding:0 80px}
+.ph{width:300px;border:2px solid var(--ink);border-radius:26px;padding:14px 12px 16px;background:#fff;color:#111;display:flex;flex-direction:column;gap:8px;position:relative;z-index:1;align-self:start}
+.ph.res{background:#f6f7fa}
+.ph .top{display:flex;justify-content:space-between;font-size:12px;color:#666}
+.ai{align-self:flex-start;background:#f1f3f7;border-radius:12px 12px 12px 4px;padding:8px 10px;font-size:13px;display:grid;gap:6px;max-width:88%}
+.ai.fail{background:#fdecec}
+.me{align-self:flex-end;background:#2f6fed;color:#fff;border-radius:12px 12px 4px 12px;padding:7px 10px;font-size:13px;max-width:80%}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1.5px solid #2f6fed;color:#2f6fed;border-radius:12px;padding:1px 8px;font-size:12px;background:#fff}.g{border-style:dashed}
+.btn{background:#2f6fed;color:#fff;border-radius:9px;text-align:center;padding:7px;font-size:13px;font-weight:600}
+.skip{align-self:flex-end;font-size:12px;color:#666;font-weight:600}
+.cm{border:2px solid #2e9d5b;background:#effaf3;border-radius:12px;padding:9px;font-size:13px;text-align:center}
+.mc{border:1.5px solid #2f6fed;border-radius:14px;background:#fff;padding:0 12px}
+.mc .ttl{font:700 26px Inter;text-align:center;padding:10px 0}
+.sec{border-top:1px solid #d4d4d4;padding:7px 0}
+.tot{text-align:center}.tot b{font-size:22px;display:block}.tot span{font-size:12px;color:#666}
+[data-only]:not(.shown){display:none!important}
+.badge{position:absolute;z-index:3;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font:600 11.5px Inter;cursor:pointer;padding:0}
+.badge.w{background:var(--wr);color:#fff}
+.map path{fill:none;stroke-width:1.6;opacity:.6;transition:opacity .15s}
+.map path.w{stroke-dasharray:6 5}
+.map.focus path{opacity:.07}.map.focus path.on{opacity:1;stroke-width:2.8}
+.map.focus .badge{opacity:.2}.map.focus .badge.on{opacity:1;outline:3px solid var(--hl)}
+.lit{outline:3px solid var(--hl)!important;outline-offset:2px;border-radius:8px}
+.col.lit{outline-offset:-2px;border-radius:0}
+#pop{position:absolute;z-index:10;max-width:320px;background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 24px rgb(0 0 0/.18)}
+#pop h4{margin:0 0 4px;font:600 15px ui-monospace,Menlo,monospace;padding-right:24px;overflow-wrap:anywhere}#pop .tag{font-size:12px;color:var(--mute);margin-bottom:6px}#pop p{margin:0}
+#pop .used{margin-top:8px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#pop .used button{border:1.5px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;font:500 12.5px Inter;padding:2px 8px;cursor:pointer}
+#pop .x{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;background:none;color:var(--ink);font-size:18px;cursor:pointer}
+@media(max-width:980px){.mtables{grid-template-columns:repeat(3,minmax(0,1fr))}.phones{gap:60px;padding:0 60px}}
+@media(max-width:600px){.mtables{grid-template-columns:repeat(2,minmax(0,1fr))}.phones{padding:0 44px}.ph{width:100%}.ctl .lab{width:100%}}
+@media(prefers-reduced-motion:reduce){.map path{transition:none}}
+</style></head><body>
+<section class="hero"><div class="band">
+<h1>Meal Logger: data and screens</h1>
+<p class="lede">The six tables behind one meal log (spec #10), how they relate, and which column feeds or is written by each part of the log thread and the result card.</p>
+<nav class="scroll" aria-label="Sections"><a href="#er">1 · ER diagram</a><a href="#wiring">2 · Data → Screen Wiring</a></nav>
+</div></section>
+
+<section class="band" id="er">
+<h2>1 · ER diagram</h2>
+<p class="cap">Crow's foot notation: <code>||</code> exactly one, <code>o|</code> zero or one, <code>|{</code> one or more, <code>o{</code> zero or more. Each line carries the relationship's name; the last column of each table is a comment. PK primary key, FK a link to another row.</p>
+<div id="erd" role="img" aria-label="ER diagram of log_threads, log_messages, thread_parses, thread_choices, meal_events and meal_items">Loading the diagram…</div>
+<h3>Relationships in words</h3>
+<ul class="rels" id="relList"></ul>
+</section>
+
+<section class="band" id="wiring">
+<h2>2 · Data → Screen Wiring</h2>
+<h3>User journeys</h3>
+<ul class="jl" id="jList"></ul>
+<h3>Pick a journey</h3>
+<div class="ctl" role="group" aria-label="Journey"><span class="lab">Journey</span><span id="jBtns" style="display:contents"></span></div>
+<h3>Colour coding</h3>
+<div class="key"><span id="wKey" style="display:contents"></span><span><i class="ln"></i>the screen reads it</span><span><i class="ln w"></i>a user action writes it</span><span><b class="pk">PK</b>primary key</span><span><b class="fk">FK</b>link</span><span>Numbers on the wires are step numbers. Tap a table title or a column for what it is.</span></div>
+<h3>The diagram</h3>
+<p id="warn" hidden style="color:var(--hl);font-weight:600"></p>
+<div class="map" id="map"><svg id="mapSvg" aria-hidden="true"></svg>
+ <div class="mtables" id="mTables"></div>
+ <div class="phones">
+  <div class="ph" aria-label="Thread screen">
+   <div class="top"><span data-u="today">Today · new meal</span><span data-u="startover">Start over</span></div>
+   <div class="ai">What did you eat?</div>
+   <div class="me" data-u="words">Two eggs and two slices of toast this morning</div>
+   <div class="ai" data-u="guesses">Here's what I understood:
+    <div class="chips"><span class="chip">2 eggs</span><span class="chip">2 slices of toast</span><span class="chip g" data-u="drop">Butter ×</span><span class="chip g">At home ×</span><span class="chip g" data-u="time">Morning, ~08:00 ×</span></div>
+    <div class="btn" data-u="lock">Lock info ✓</div></div>
+   <div class="ai" data-u="question">How were the eggs cooked?<div class="chips"><span class="chip">Boiled</span><span class="chip">Fried</span><span class="chip">Poached</span></div><span class="skip">Skip →</span></div>
+   <div class="me" data-u="answer">Fried</div>
+   <div class="me" data-u="more">Oh, and a coffee</div>
+   <div class="ai" data-u="dots">• • •</div>
+   <div class="ai fail" data-u="failmsg" data-only="fail">Couldn't read that.<div class="btn" data-u="retry">Retry</div></div>
+   <div class="ai">Everything important recorded for the meal?<div class="btn" data-u="done">Done ✓</div></div>
+  </div>
+  <div class="ph res" aria-label="Result screen">
+   <div class="cm" data-u="comment">Good job on logging your meal!</div>
+   <div class="mc">
+    <div class="ttl" data-u="title">Breakfast</div>
+    <div class="sec chips" data-u="items"><span class="chip">2 eggs</span><span class="chip" data-u="ans2">Fried</span></div>
+    <div class="sec chips" data-u="extra"><span class="chip">2 slices of toast</span><span class="chip">Butter</span><span class="chip">Whole-grain</span></div>
+    <div class="sec chips"><span class="chip">1 coffee</span><span class="chip">With milk</span></div>
+    <div class="sec chips" data-u="context"><span class="chip">At home</span><span class="chip" data-u="when">Morning, ~08:00</span><span class="chip">Alone</span></div>
+    <div class="sec tot" data-u="totals"><b>≈ 450 kcal</b><span>Protein 22 g · Carbs 28 g · Fat 27 g</span><br><span>Rough estimate</span></div>
+   </div>
+   <div class="btn">Log another meal</div>
+  </div>
+ </div>
+</div>
+<h3>Walk the steps</h3>
+<div class="ctl" style="margin-top:0" role="group" aria-label="Step"><span class="lab">Step</span><button id="prev" type="button" aria-label="Previous step">‹</button><button id="all" type="button">All</button><span id="sBtns" style="display:contents"></span><button id="next" type="button" aria-label="Next step">›</button></div>
+<h3>What this step does</h3>
+<div id="desc" aria-live="polite"></div>
+<div id="pop" role="dialog" aria-modal="false" hidden></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+{
+/* ===== DATA: the only part that changes per page ===== */
+// who writes each table: one colour per writer, used on table headers
+const WRITERS={
+ phone:{label:'written by the phone',color:'#2f6fed'},
+ fn:{label:'written by the parse Edge Function',color:'#8a4fd8'},
+ rpc:{label:'written by Done (one RPC transaction)',color:'#c2410c'}};
+// descriptions shared by same-named columns in every table
+const COMMON={
+ user_id:'Who owns the row. Every key starts with it, so row-level security checks ownership cheaply.',
+ id:'Made on the phone (UUIDv7), so the phone never waits for the server to get an ID.'};
+// table: id, writer (a WRITERS key), note, description; cols: [name, 'PK'|'FK'|'', FK target or comment, description]
+const T=[
+ {id:'log_threads',w:'phone',note:'one per meal',d:'One meal\'s conversation, from the first words to Done. The phone creates it with the first words; each user has at most one open.',cols:[
+  ['user_id','PK'],['id','PK'],
+  ['started_at','','','When the first words were sent. With timezone, it gives the day the screen shows.'],
+  ['timezone','','','The phone\'s timezone at the start, so the day stays right when travelling.'],
+  ['state','','open · done · abandoned','Where the thread is. Done and Start over close it.'],
+  ['parse_status','','pending · parsed · failed','Whether the latest words are understood yet. The screen shows dots while pending.'],
+  ['parse_requested_at','','for the sweeper','When the latest parse was asked for. A sweeper re-parses threads pending for over a minute.'],
+  ['done_at','','','Set by Done.'],
+  ['abandoned_at','','','Set by Start over.']]},
+ {id:'log_messages',w:'phone',note:'the user\'s words',d:'Each thing the user typed, in order. Insert-only, so the original words are never lost.',cols:[
+  ['user_id','PK'],['id','PK'],['thread_id','FK','log_threads','The thread the message belongs to.'],
+  ['words','','kept forever','Exactly what the user typed.'],
+  ['sent_at','','','When it was sent. Orders the bubbles.']]},
+ {id:'thread_parses',w:'fn',note:'every attempt',d:'Every time the app\'s AI read the thread, failures included. Only the Edge Function writes it. The active row is what the screen shows.',cols:[
+  ['user_id','PK'],['id','PK'],['thread_id','FK','log_threads','The thread that was read.'],
+  ['after_message_id','FK','log_messages','The last message this parse read. Tells a stale parse from a fresh one.'],
+  ['outcome','','parsed · failed','Whether the AI gave a valid answer.'],
+  ['output','','the JSON shape','The parse: meal name, size, time, items with nutrients, context chips and up to 5 questions. Empty when failed.'],
+  ['error','','','What went wrong, when failed. Kept for debugging.'],
+  ['prompt_version','','','Which prompt produced it, so a bad output can be traced and evaluated.'],
+  ['model','','','Which LLM produced it.'],
+  ['active','','one per thread','The parse the screen shows. A newer successful parse takes over.'],
+  ['created_at','','','When the attempt finished.']]},
+ {id:'thread_choices',w:'phone',note:'every tap',d:'Every tap on a parse: drop, restore, lock info, answer, skip. Insert-only; the latest choice per target wins, and the next parse carries them forward.',cols:[
+  ['user_id','PK'],['id','PK'],['thread_id','FK','log_threads','The thread the tap happened in.'],
+  ['parse_id','FK','thread_parses','The parse the user was looking at when they tapped.'],
+  ['kind','','drop · restore · lock_info · answer · skip','What the tap did.'],
+  ['target_key','','chip or question','Which chip or question was tapped, by its key in the parse.'],
+  ['value','','the answer','The chosen answer, for answer rows.'],
+  ['made_at','','','When the tap happened.']]},
+ {id:'meal_events',w:'rpc',note:'written by Done',d:'One eating occasion. Done writes it once, from the active parse plus the choices. The future meal history reads it.',cols:[
+  ['user_id','PK'],['id','PK'],['thread_id','FK','log_threads','The thread it came from. At most one meal event per thread.'],
+  ['name','','','The meal\'s name, such as Breakfast.'],
+  ['size','','snack · normal · large · xl','How big the meal was.'],
+  ['eaten_at','','','When it was eaten. The log time when the words gave none.'],
+  ['eaten_at_approximate','','','True when the time is a guess, shown with ~.'],
+  ['part_of_day','','','Morning, lunchtime, afternoon, night or midnight.'],
+  ['timezone','','','The timezone the meal was eaten in.'],
+  ['logged_at','','','When Done was tapped.'],
+  ['comment','','the one shown','The comment shown on the result screen, kept so it never changes.']]},
+ {id:'meal_items',w:'rpc',note:'written by Done',d:'The parts of a meal event worth logging alone, such as a food or a caloric drink. Dropped guesses are never written.',cols:[
+  ['user_id','PK'],['id','PK'],['meal_event_id','FK','meal_events','The meal event it belongs to.'],
+  ['parent_item_id','FK','meal_items','Set when the item is an extra on another item, like butter on toast.'],
+  ['item_key','','from the parse','The item\'s key in the parse, linking it to its choices.'],
+  ['name','','','What the item is, such as 2 eggs.'],
+  ['status','','stated · confirmed','stated: the user said it. confirmed: the AI guessed it and the user kept it.'],
+  ['kcal','','','Estimated energy.'],['protein_g','','','Estimated protein, grams.'],['fat_g','','','Estimated fat, grams.'],['carbs_g','','','Estimated carbohydrates, grams.']]}
+];
+// [from, to, crow's foot, label on the line, sentence]
+const RELS=[
+ ['log_threads','log_messages','||--|{','holds','One thread holds one or more messages'],
+ ['log_threads','thread_parses','||--o{','parsed into','One thread has zero or more parses, one of them active'],
+ ['log_messages','thread_parses','||--o{','followed by','Each parse follows exactly one message, the last one it read'],
+ ['log_threads','thread_choices','||--o{','collects','One thread collects zero or more choices'],
+ ['thread_parses','thread_choices','||--o{','made against','Each choice was made against exactly one parse'],
+ ['log_threads','meal_events','||--o|','Done writes','One thread becomes zero or one meal event, at Done'],
+ ['meal_events','meal_items','||--|{','contains','One meal event contains one or more meal items'],
+ ['meal_items','meal_items','|o--o{','parent of','A meal item may hang under one parent item, like butter under toast']
+];
+// journeys, most complete first. A wire: [table.column, data-u of the screen part, 'r' read | 'w' write, what it means]
+const J=[
+ {id:'log',name:'Log a meal',short:'The full happy path: words in, guesses fixed, Done, result card.',steps:[
+  {t:'Open the Meal Logger',d:'The thread starts with the first words; the header shows its day.',w:[['log_threads.started_at','today','r','The day, from started_at in the thread\'s timezone']]},
+  {t:'Type what you ate',d:'Send saves the words, then asks the Edge Function to parse them.',w:[['log_messages.words','words','w','Send writes a log_messages row; it shows as a bubble']]},
+  {t:'Wait for the parse',d:'The phone waits for the Edge Function, which saves the parse before replying.',w:[['log_threads.parse_status','dots','r','The dots show while parse_status is pending']]},
+  {t:'See the guesses',d:'The active parse becomes chips: solid if stated, dashed if guessed.',w:[['thread_parses.output','guesses','r','Items and context chips from the active parse'],['thread_parses.output','time','r','eatenAt: the log time when the words give none']]},
+  {t:'Drop a wrong guess',d:'× removes a guessed chip; tapping it again restores it.',w:[['thread_choices.kind','drop','w','× writes a drop row (again: restore) against this parse']]},
+  {t:'Lock info',d:'The kept guesses become confirmed.',w:[['thread_choices.kind','lock','w','Lock info writes a lock_info row']]},
+  {t:'Answer a question',d:'The parse asks up to 5 questions, each with suggested answers.',w:[['thread_parses.output','question','r','The question, its suggested answers and its group'],['thread_choices.value','answer','w','A tap writes an answer row with the value; Skip writes skip']]},
+  {t:'Add more',d:'New words re-parse the thread; the new parse keeps locked info and answers.',w:[['log_messages.words','more','w','Another log_messages row, and a new parse'],['thread_parses.active','guesses','r','The new parse becomes active; the chips switch to it']]},
+  {t:'Done',d:'One transaction writes the meal event and its items and closes the thread.',w:[['meal_events.thread_id','done','w','Done writes meal_events + meal_items and sets done_at']]},
+  {t:'Read the result card',d:'The result screen reads only the meal event and its items.',w:[['meal_events.comment','comment','r','The comment shown, picked at random, kept'],['meal_events.name','title','r','The meal\'s name'],['meal_items.name','items','r','One section per main item'],['meal_items.parent_item_id','extra','r','Butter sits with toast through its parent link'],['meal_items.item_key','ans2','r','Answers join their item, by the item\'s key']]},
+  {t:'Context and totals',d:'The last rows of the card.',w:[['thread_parses.output','context','r','Context chips from the parse, minus dropped ones'],['meal_events.eaten_at','when','r','The time chip, with part_of_day'],['meal_items.kcal','totals','r','Shared code sums kcal, protein, carbs and fat']]}]},
+ {id:'fail',name:'Parse fails',short:'The AI gives no valid answer: Retry, and the sweeper as a safety net.',steps:[
+  {t:'Type what you ate',d:'Same as the happy path.',w:[['log_messages.words','words','w','Send writes a log_messages row']]},
+  {t:'The parse fails',d:'The failed attempt is kept with its error; the phone retries once on its own.',w:[['thread_parses.outcome','failmsg','r','A failed row, with its error, is saved'],['log_threads.parse_status','failmsg','r','parse_status turns failed: the screen offers Retry']]},
+  {t:'Tap Retry',d:'Asks the Edge Function again.',w:[['log_threads.parse_requested_at','retry','w','Retry sets parse_status pending and stamps parse_requested_at']]},
+  {t:'The sweeper',d:'If the phone gave up or closed, a job every ~30 s re-parses threads pending over a minute.',w:[['log_threads.parse_requested_at','dots','r','The next open finds the parse the sweeper saved']]}]},
+ {id:'over',name:'Start over',short:'Throw the thread away before Done. Nothing reaches the meal tables.',steps:[
+  {t:'Type and see guesses',d:'As in the happy path.',w:[['log_messages.words','words','w','Send writes a log_messages row'],['thread_parses.output','guesses','r','Chips from the active parse']]},
+  {t:'Start over',d:'The thread closes as abandoned; its rows stay for the record.',w:[['log_threads.state','startover','w','state becomes abandoned'],['log_threads.abandoned_at','startover','w','abandoned_at is stamped']]}]},
+ {id:'resume',name:'Come back later',short:'Close the app mid-log; the open thread comes back as it was.',steps:[
+  {t:'Reopen the Meal Logger',d:'The one open thread is found and resumed.',w:[['log_threads.state','today','r','The open thread is loaded, not a new one']]},
+  {t:'Everything reloads',d:'Bubbles, chips and past taps come back.',w:[['log_messages.words','words','r','The bubbles reload'],['thread_parses.active','guesses','r','The active parse redraws the chips'],['thread_choices.kind','drop','r','Past choices re-apply: dropped chips stay dropped']]}]}
+];
+const ERD_TYPES={uuid:/_id$|^id$/,timestamptz:/_at$/,jsonb:/^output$/,boolean:/^(active|eaten_at_approximate)$/,numeric:/kcal|_g$/};
+/* ===== end of data ===== */
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('wKey').innerHTML=Object.values(WRITERS).map(w=>`<span><i class="sw" style="background:${w.color}"></i>${esc(w.label)}</span>`).join('');
+const colDesc=c=>c[3]||COMMON[c[0]]||'';
+const tblById=Object.fromEntries(T.map(t=>[t.id,t]));
+
+/* ER diagram */
+const typeOf=n=>Object.keys(ERD_TYPES).find(k=>ERD_TYPES[k].test(n))||'text';
+const erdSrc='erDiagram\n'+RELS.map(r=>`  ${r[0].toUpperCase()} ${r[2]} ${r[1].toUpperCase()} : "${r[3]}"`).join('\n')+'\n'+
+ T.map(t=>`  ${t.id.toUpperCase()} {\n${t.cols.map(c=>{const cm=c[1]==='FK'?'→ '+c[2]:c[2]||'';return `    ${typeOf(c[0])} ${c[0]}${c[1]?' '+c[1]:''}${cm?` "${cm.replace(/·/g,',').replace(/"/g,'')}"`:''}`}).join('\n')}\n  }`).join('\n');
+const erd=document.getElementById('erd');
+(async()=>{
+ if(!window.mermaid){erd.textContent='The diagram library did not load. The tables in section 2 show the same schema.';return}
+ try{mermaid.initialize({startOnLoad:false,theme:'base',themeVariables:{darkMode:false,fontFamily:'Inter, sans-serif',fontSize:'14px',primaryColor:'#e8f0fe',primaryBorderColor:'#121212',primaryTextColor:'#000000',textColor:'#000000',lineColor:'#121212',edgeLabelBackground:'#ffffff',attributeBackgroundColorOdd:'#ffffff',attributeBackgroundColorEven:'#f4f5f6',tertiaryColor:'#ffffff'}});
+  const {svg}=await mermaid.render('erd'+Date.now(),erdSrc);erd.innerHTML=svg}catch(e){erd.textContent='The diagram could not be drawn here. The tables in section 2 show the same schema.'}
+})();
+document.getElementById('relList').innerHTML=RELS.map(r=>`<li><b>${r[0]} → ${r[1]}</b><br>${esc(r[4])}</li>`).join('');
+
+/* tables */
+const card=t=>`<article class="tbl" id="m-${t.id}"><header tabindex="0" data-t="${t.id}" style="background:${WRITERS[t.w].color}">${t.id}<small>${esc(t.note)}</small></header>${t.cols.map(c=>`<div class="col" tabindex="0" id="m-${t.id}-${c[0]}" data-t="${t.id}" data-c="${c[0]}"><b>${c[1]==='PK'?'<span class="pk">PK</span>':c[1]==='FK'?'<span class="fk">FK</span>':''}${c[0]}</b><i>${c[1]==='FK'?'→ '+c[2]:esc(c[2]||'')}</i></div>`).join('')}</article>`;
+document.getElementById('mTables').innerHTML=T.map(card).join('');
+
+/* journeys */
+const map=document.getElementById('map'),mapSvg=document.getElementById('mapSvg'),desc=document.getElementById('desc'),pop=document.getElementById('pop');
+let jr=J[0],cur=0;
+document.getElementById('jList').innerHTML=J.map(j=>`<li tabindex="0" data-j="${j.id}"><b>${esc(j.name)}</b><span>${esc(j.short)}</span></li>`).join('');
+document.getElementById('jBtns').innerHTML=J.map(j=>`<button type="button" data-j="${j.id}">${esc(j.name)}</button>`).join('');
+const wid=w=>'m-'+w[0].replace('.','-');
+function setJourney(id){
+ jr=J.find(j=>j.id===id);cur=0;
+ for(const el of map.querySelectorAll('[data-only]'))el.classList.toggle('shown',el.dataset.only.split(' ').includes(id));
+ for(const el of document.querySelectorAll('#jList [data-j],#jBtns [data-j]'))el.classList.toggle('on',el.dataset.j===id);
+ document.getElementById('sBtns').innerHTML=jr.steps.map((s,i)=>`<button type="button" data-s="${i+1}" title="${esc(s.t)}">${i+1}</button>`).join('');
+ drawMap();focus(0);
+}
+function rel(el){const a=el.getBoundingClientRect(),b=map.getBoundingClientRect();return{l:a.left-b.left,r:a.right-b.left,t:a.top-b.top,b:a.bottom-b.top,cx:a.left-b.left+a.width/2,cy:a.top-b.top+a.height/2}}
+function drawMap(){
+ let h='';const used=[],miss=[];
+ for(const b of map.querySelectorAll('.badge'))b.remove();
+ jr.steps.forEach((s,i)=>s.w.forEach(w=>{
+  const col=document.getElementById(wid(w)),ui=map.querySelector(`[data-u="${w[1]}"]`);if(!col||!ui||!ui.offsetParent){miss.push(`${jr.name} step ${i+1}: ${!col?w[0]:'data-u='+w[1]}`);return}
+  const a=rel(col),u=rel(ui),p=rel(ui.closest('.ph'));
+  const left=p.cx<map.clientWidth/2,dir=left?-1:1;
+  let gx=(left?p.l:p.r)+dir*24;const ey=u.cy;
+  while(used.some(b=>b[0]===gx&&Math.abs(b[1]-ey)<26))gx+=dir*28;used.push([gx,ey]);
+  const ex=left?u.l:u.r,sx=a.cx,sy=a.b;
+  h+=`<path class="${w[2]==='w'?'w':''}" data-s="${i+1}" d="M${sx} ${sy}C${sx} ${sy+100},${gx} ${ey-100},${gx} ${ey}L${ex} ${ey}" stroke="${w[2]==='w'?'var(--wr)':'var(--ink)'}"/>`;
+  map.insertAdjacentHTML('beforeend',`<button class="badge ${w[2]==='w'?'w':''}" data-s="${i+1}" type="button" aria-label="Step ${i+1}" style="left:${gx}px;top:${ey}px">${i+1}</button>`);
+ }));
+ mapSvg.innerHTML=h;
+ const warn=document.getElementById('warn');warn.hidden=!miss.length;warn.textContent=miss.length?'Wires with no target: '+miss.join(' · '):'';
+ focus(cur);
+}
+const wireLi=w=>`<li><span class="n ${w[2]==='w'?'w':''}">${w[2]==='w'?'✎':'→'}</span><span><code>${w[0]}</code> ${w[2]==='w'?'← written by':'→ feeds'} the screen: ${esc(w[3])}</span></li>`;
+function focus(n){
+ cur=n;map.classList.toggle('focus',!!n);
+ for(const el of map.querySelectorAll('path,.badge'))el.classList.toggle('on',+el.dataset.s===n);
+ for(const b of document.querySelectorAll('#sBtns button'))b.classList.toggle('on',+b.dataset.s===n);
+ document.getElementById('all').classList.toggle('on',!n);
+ for(const el of document.querySelectorAll('.lit'))el.classList.remove('lit');
+ if(n){const s=jr.steps[n-1];
+  for(const w of s.w){document.getElementById(wid(w))?.classList.add('lit');map.querySelector(`[data-u="${w[1]}"]`)?.classList.add('lit')}
+  desc.innerHTML=`<h4>Step ${n} of ${jr.steps.length} · ${esc(s.t)}</h4><p>${esc(s.d)}</p><ol>${s.w.map(wireLi).join('')}</ol>`}
+ else desc.innerHTML=`<h4>${esc(jr.name)}: all ${jr.steps.length} steps</h4><p>${esc(jr.short)} Pick a step to light its wires.</p><ol class="all">${jr.steps.map((s,i)=>`<li data-s="${i+1}" tabindex="0"><span class="n">${i+1}</span><span><b>${esc(s.t)}</b>: ${esc(s.d)}</span></li>`).join('')}</ol>`;
+}
+document.addEventListener('click',e=>{
+ const jb=e.target.closest('#jList [data-j],#jBtns [data-j]');if(jb){setJourney(jb.dataset.j);return}
+ const ub=e.target.closest('#pop .used button');if(ub){focus(+ub.dataset.s);hidePop();return}
+ if(e.target.closest('#pop .x')){hidePop();return}
+ const sb=e.target.closest('#sBtns button,.badge,#desc .all li');if(sb){const n=+sb.dataset.s;focus(sb.classList.contains('badge')&&n===cur?0:n);return}
+ const it=e.target.closest('.tbl header,.col');if(it){showPop(it);return}
+ if(!e.target.closest('#pop'))hidePop();
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')hidePop();
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches('.tbl header,.col,.jl li,#desc .all li')){e.preventDefault();e.target.click()}
+});
+document.getElementById('next').onclick=()=>focus(cur%jr.steps.length+1);
+document.getElementById('prev').onclick=()=>focus(cur<=1?jr.steps.length:cur-1);
+document.getElementById('all').onclick=()=>focus(0);
+
+/* tap a table title or a column: what it is */
+function showPop(el){
+ const t=tblById[el.dataset.t],c=el.dataset.c&&t.cols.find(x=>x[0]===el.dataset.c);
+ const key=c?`${t.id}.${c[0]}`:null;
+ const steps=[];jr.steps.forEach((s,i)=>{if(s.w.some(w=>key?w[0]===key:w[0].startsWith(t.id+'.')))steps.push(i+1)});
+ const tag=c?([c[1]==='PK'?'primary key':c[1]==='FK'?'link → '+c[2]:'',c[1]!=='FK'&&c[2]?c[2]:''].filter(Boolean).join(' · ')||'column of '+t.id):WRITERS[t.w].label+' · '+t.cols.length+' columns';
+ pop.innerHTML=`<button class="x" type="button" aria-label="Close">×</button><h4>${esc(key||t.id)}</h4><div class="tag">${esc(tag)}</div><p>${esc(c?colDesc(c):t.d)}</p>${steps.length?`<div class="used">In “${esc(jr.name)}”, step ${steps.map(s=>`<button type="button" data-s="${s}">${s}</button>`).join('')}</div>`:''}`;
+ pop.hidden=false;
+ const a=el.getBoundingClientRect(),sec=document.getElementById('wiring').getBoundingClientRect();
+ const x=Math.max(8,Math.min(a.left-sec.left,sec.width-pop.offsetWidth-8));
+ pop.style.left=x+'px';pop.style.top=(a.bottom-sec.top+6)+'px';
+}
+function hidePop(){pop.hidden=true}
+
+const qj=new URLSearchParams(location.search).get('j');setJourney(J.some(j=>j.id===qj)?qj:J[0].id);
+new ResizeObserver(drawMap).observe(map);
+document.fonts?.ready.then(drawMap);
+}
+</script>
+</body></html>
