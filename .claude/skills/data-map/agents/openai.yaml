@@ -1,0 +1,3 @@
+interface:
+  display_name: "Data Map"
+  short_description: "Wire database tables to screens by user journey"

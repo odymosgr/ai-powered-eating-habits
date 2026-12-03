@@ -31,3 +31,21 @@ _Avoid_: Trend (alone), week trend, weekly change
 **Recent trend**:
 The change, in %, of the average bodyweight of the last 3 days, ending today, from the 3 days before them. N/A when either group has fewer than 2 bodyweights.
 _Avoid_: Trend (alone), current trend
+
+## Meals
+
+**Meal Logger**:
+The screen where users log what they ate, one log thread at a time.
+_Avoid_: Meal Log, meal log screen
+
+**Log thread**:
+One meal's conversation between the user and the app's AI, from the first words to Done.
+_Avoid_: Chat, conversation
+
+**Meal event**:
+One eating occasion, made of one or more meal items.
+_Avoid_: Meal entry
+
+**Meal item**:
+A part of a meal event worth logging on its own, such as a food or a caloric drink.
+_Avoid_: Item (alone), food, ingredient

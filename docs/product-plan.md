@@ -109,14 +109,14 @@ _Notes: p0, p4–5, p7, p9–10, p12, p18, p28, p32–33._
   - **Onboarding week: voice.** It gathers the most useful information, worth the extra friction, though speaking can be awkward in front of people.
   - **After onboarding:** logging leans on common meals (old habits) and the dietitian sessions, and later on easy photos: an image-to-text step turns a photo into a description, and only the description is kept ([§9.2](#92-data-rules)).
   - **Text**, through the input field or chat, works anytime.
-  - **Common meals:** quick logging from a page inside the meal logger, updated weekly, with history.
+  - **Common meals:** quick logging from a page inside the [Meal Logger](../GLOSSARY.md#meals), updated weekly, with history.
   - **Shared meals** need no special feature: users describe them loosely ("a little of this and some of that, at a dinner with friends") and the AI estimates.
 - **When:** per meal, ideally right after eating so the log time is enough, or the whole day at its end. Users pick the mode in onboarding ([§3.5](#35-reminders)).
 - **Speed** is the main UX metric: a repeat meal in about two taps, a new one in one spoken sentence plus Done. Logs save instantly and get parsed in the background.
 
 #### The log thread
 
-Each log is a short thread between the user and the AI. Its review steps exist to complete the log without the user having to say more, and each appears only when it has something to show.
+Each log is a [log thread](../GLOSSARY.md#meals). Its review steps exist to complete the log without the user having to say more, and each appears only when it has something to show.
 
 ![Meal-log thread storyboard: say it, review the guesses, answer optional questions, confirm with add more or done, then see the result](product-plan-diagrams/meal-log-thread.svg)
 
@@ -135,18 +135,18 @@ Each log is a short thread between the user and the AI. Its review steps exist t
 - [Days](../GLOSSARY.md#time) change at midnight in the user's timezone for now.
 - **Later, a day boundary from the user's sleep:** each user's day changes in the middle of their usual sleep, e.g. at 04:00 for someone sleeping 24:00–08:00, and they can change it. Mainly a presentation feature, since days are derived from stored times ([§9.2](#92-data-rules)). Bodyweights stay put, since each names its day ([§9.2](#92-data-rules)); to solve when building: what moving the boundary does to meals and other events stored by time. For unstable sleepers, contextual anchors ("when I wake up", "before work", "at lunchtime") keep the app useful. Onboarding asks about sleep stability (and stomach).
 - [Weeks](../GLOSSARY.md#time) are numbered 1–5 within their month (p32–33).
-- **Parts of the day:** a predefined set of labels at first (morning · lunchtime · afternoon · night · midnight), maybe user-defined later. A label implies a rough time, so users can tag meals without being specific, which suits end-of-day logging. An exact time, when given, is a better data point.
+- **Parts of the day:** a predefined set of labels at first (morning · lunchtime · afternoon · evening · late night), maybe user-defined later. A label implies a rough time, so users can tag meals without being specific, which suits end-of-day logging. An exact time, when given, is a better data point.
 - The **day page** shows the day's events in strict order. Users can reorder them; leaving without saving asks for confirmation. Tapping an event reopens its thread to correct it.
 
 ### 3.4 Meal event
 
-One eating occasion, made of one or more **items** (parts better logged separately). Caloric drinks and alcohol are items too, since they're often whole habits; water tracking is later.
+A [meal event](../GLOSSARY.md#meals) is made of [meal items](../GLOSSARY.md#meals). Caloric drinks and alcohol are meal items too, since they're often whole habits; water tracking is later.
 
 | Field | Content |
 | --- | --- |
 | Time | Part of the day, plus the log timestamp |
 | Name | User-given. May inform the global meal DB ([§9.5](#95-path-to-own-models)) |
-| Size | Snack: small plate or handful < Normal: large plate < Large: heavy large plate, or large with a side < XL: until the stomach can't take more |
+| Occasion | Meal or snack. Size lives on each meal item: quantity, unit and portion (small · normal · large · xl), e.g. 1 large plate of carbonara, 5 handfuls of chips |
 | Volume | Physical volume: how much the meal fills the stomach. The primary underlying metric for satiety: high satiety = high volume + low calories. Words like "filling" or "light" are combinations or wordings of the two. Protein and fiber add satiety too, so satiety will need a function of all four; research when building (grams per item may be the practical volume proxy; Rolls, *Volumetrics*; Holt et al. 1995) |
 | Nutrition | Calories, protein, fat, carbs. AI estimates, good enough for guidance |
 | Context | Place, company, emotion, way of eating (rushed, slow, mindful), each with a confidence: stated by the user ⟷ inferred, and how ([§9.2](#92-data-rules)) |
@@ -154,7 +154,7 @@ One eating occasion, made of one or more **items** (parts better logged separate
 | Price, prep time | Rough estimates, only if relevant to the user. Prep time excludes shopping |
 | Goal value | Diet adherence under the goals at that time ([§4.3](#43-usefulness)) |
 
-Each snacking occasion is its own event, so stacked snacks stay visible. A snack multiplier (1 · 2 · 3 · too many) counts portions within one.
+Each snacking occasion is its own event, so stacked snacks stay visible. Within one, an item's quantity counts the portions (about 1 · 3 · 5 · 10 handfuls).
 
 ### 3.5 Reminders
 
@@ -355,7 +355,7 @@ _Notes: p13–14, p29–33._ Mobile first; UX takes priority.
 | Help (?) | Explains the advice bubbles and how the app is used. After the first slices |
 | Advice bubbles | Animated and floating. Hold → more info and actions (mark done, go to its page). Tap 4× → a fun destruction, replaced by a different bubble. Users do both once at sign-up. Outline colour = source (below) |
 | Dietitian Room | New-session button: gray and locked, with a weekly unlock bar showing the days left; colourful when open |
-| Meal Log | Big button beneath the Dietitian Room |
+| [Meal Logger](../GLOSSARY.md#meals) | Big button beneath the Dietitian Room |
 | Weight Room | Small scale button, two states: logged today or not ([§8.3](#83-weight-room)) |
 | Library | Small book button |
 | Supply | Small cart button, one state |
@@ -380,7 +380,7 @@ Dotted: placement not decided in the notes.
 ```mermaid
 flowchart LR
     H["Homepage"] --> D["Dietitian Room"]
-    H --> M["Meal Log"]
+    H --> M["Meal Logger"]
     H --> B["Weight Room"]
     H --> L["Library"]
     H --> S["Supply page"]
@@ -438,7 +438,7 @@ Extraction doesn't depend on goals; scoring does. So changing goals, or viewing 
 | Parsing | Every log thread has a parse status. The parse function replies at once, and a sweeper or queue retries failures. Parse versions sit side by side, with an active flag | A failed LLM call loses nothing; a new parse never overwrites the old one |
 | Sending | A small outbox on the phone, with IDs made on the phone | A log sent on bad signal is retried, never lost or duplicated |
 | Bulk jobs | Re-parses and evals run as local scripts | Edge Functions have time limits |
-| Time | Store when eaten as a UTC instant + IANA timezone, flagged as approximate when it comes from a part-of-day label; store when logged separately. Derive the day, week and part of day | End-of-day logging, travel, daylight saving |
+| Time | Store when eaten as a UTC instant + IANA timezone, store when logged separately. Store the part of day only when the time came from it, which marks the time as approximate; otherwise derive it. Derive the day and week | End-of-day logging, travel, daylight saving |
 | Goals, calorie goal | Version them with start dates; never overwrite | Goal-mismatched overlays, lenses and the calorie-goal history need it |
 | Units | Store kg, g, kcal; convert at display | Imperial later costs nothing |
 | Confidence | Keep stated, inferred, confirmed and rejected values apart, plus the method behind each inference (e.g. AI parse, habit trend, photo) | Trust, corrections, deleting assumptions |
@@ -448,7 +448,7 @@ Extraction doesn't depend on goals; scoring does. So changing goals, or viewing 
 
 - Structured outputs (JSON schema) for parsing and habit analysis, validated before saving.
 - Prompts in versioned files.
-- An evaluation set per LLM job, from Odysseas's own logs: expected items, size and part of day, and a hand-made habit grouping. Also stability: the same week analysed twice gives the same habits. Each set runs against models from different providers, to pick a model per job.
+- An evaluation set per LLM job, from Odysseas's own logs: expected items with their quantity and portion, and part of day, and a hand-made habit grouping. Also stability: the same week analysed twice gives the same habits. Each set runs against models from different providers, to pick a model per job.
 - **Stable calorie estimates** ([§4.2](#42-measuring-progress)): repeat meals reuse their common-meal values instead of being re-estimated; after a model or prompt change, history is re-estimated (outputs are versioned, [§9.2](#92-data-rules)). Test estimate stability before accuracy.
 - The custom goal (later) is user text inside a prompt: treat it as data, never instructions (prompt injection).
 - The library ([§6.4](#64-library)) is the AI's only source of health claims. It's small enough to sit in the prompt; no vector search at first.

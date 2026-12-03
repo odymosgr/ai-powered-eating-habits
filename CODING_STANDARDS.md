@@ -15,6 +15,10 @@ The judgement calls every diff is reviewed against. Mechanical rules live in `np
 - **Styles:** colours and font sizes come from `src/components/ui/theme.ts`; a feature's styles live in its `styles.ts`.
 - **Files:** kebab-case names.
 
+## Security
+
+- **Treat user input and LLM output as hostile:** cap their size and count, validate them before saving, and keep keys and quotas server-side.
+
 ## React
 
 - **Derive, don't sync:** compute values during render. An effect only connects to something outside React, and cleans up after itself.
