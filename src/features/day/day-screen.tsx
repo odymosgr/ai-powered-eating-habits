@@ -11,6 +11,9 @@ export function DayScreen() {
       <Text>Today is:</Text>
       <Text>{startOfDay(today).toLocaleDateString()}</Text>
       <Text>You will never be younger, you have never been older</Text>
+      <Link href="/meal-logger" style={styles.link}>
+        Meal Logger
+      </Link>
       <Link href="/weight-room" style={styles.link}>
         Weight Room
       </Link>

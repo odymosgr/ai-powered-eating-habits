@@ -5,6 +5,7 @@ import {
   listBodyweights,
   saveBodyweightEntryAttempt,
 } from "@/lib/data/bodyweight";
+import { phoneTimezone } from "@/lib/days";
 import { newId } from "@/lib/ids";
 
 // Every key starts with "bodyweights", so a save can refresh all of the
@@ -51,7 +52,7 @@ export function useSaveBodyweightEntryAttempt() {
       {
         ...attempt,
         id: isRetry ? failed.id : newId(),
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timezone: phoneTimezone(),
       },
       options,
     );
