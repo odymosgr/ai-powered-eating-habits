@@ -11,7 +11,7 @@ A **data map** is one published page about one part of the app: an ER diagram of
 
 Name the part of the app and list every table it reads or writes.
 
-- Existing part: read its schema (`supabase/migrations/`, or the project's equivalent) and the screen code that queries it.
+- Existing part: read its schema (migrations, schema files or ORM models) and the screen code that queries it.
 - New part: read its spec issue and prototype.
 
 Done when every table the screens touch is listed, each with who writes it.
