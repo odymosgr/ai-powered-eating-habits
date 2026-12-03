@@ -146,7 +146,7 @@ A [meal event](../GLOSSARY.md#meals) is made of [meal items](../GLOSSARY.md#meal
 | --- | --- |
 | Time | Part of the day, plus the log timestamp |
 | Name | User-given. May inform the global meal DB ([§9.5](#95-path-to-own-models)) |
-| Size | Snack: small plate or handful < Normal: large plate < Large: heavy large plate, or large with a side < XL: until the stomach can't take more |
+| Occasion | Meal or snack. Size lives on each meal item: quantity, unit and portion (small · normal · large · xl), e.g. 1 large plate of carbonara, 5 handfuls of chips |
 | Volume | Physical volume: how much the meal fills the stomach. The primary underlying metric for satiety: high satiety = high volume + low calories. Words like "filling" or "light" are combinations or wordings of the two. Protein and fiber add satiety too, so satiety will need a function of all four; research when building (grams per item may be the practical volume proxy; Rolls, *Volumetrics*; Holt et al. 1995) |
 | Nutrition | Calories, protein, fat, carbs. AI estimates, good enough for guidance |
 | Context | Place, company, emotion, way of eating (rushed, slow, mindful), each with a confidence: stated by the user ⟷ inferred, and how ([§9.2](#92-data-rules)) |
@@ -154,7 +154,7 @@ A [meal event](../GLOSSARY.md#meals) is made of [meal items](../GLOSSARY.md#meal
 | Price, prep time | Rough estimates, only if relevant to the user. Prep time excludes shopping |
 | Goal value | Diet adherence under the goals at that time ([§4.3](#43-usefulness)) |
 
-Each snacking occasion is its own event, so stacked snacks stay visible. A snack multiplier (1 · 2 · 3 · too many) counts portions within one.
+Each snacking occasion is its own event, so stacked snacks stay visible. Within one, an item's quantity counts the portions (about 1 · 3 · 5 · 10 handfuls).
 
 ### 3.5 Reminders
 
@@ -448,7 +448,7 @@ Extraction doesn't depend on goals; scoring does. So changing goals, or viewing 
 
 - Structured outputs (JSON schema) for parsing and habit analysis, validated before saving.
 - Prompts in versioned files.
-- An evaluation set per LLM job, from Odysseas's own logs: expected items, size and part of day, and a hand-made habit grouping. Also stability: the same week analysed twice gives the same habits. Each set runs against models from different providers, to pick a model per job.
+- An evaluation set per LLM job, from Odysseas's own logs: expected items with their quantity and portion, and part of day, and a hand-made habit grouping. Also stability: the same week analysed twice gives the same habits. Each set runs against models from different providers, to pick a model per job.
 - **Stable calorie estimates** ([§4.2](#42-measuring-progress)): repeat meals reuse their common-meal values instead of being re-estimated; after a model or prompt change, history is re-estimated (outputs are versioned, [§9.2](#92-data-rules)). Test estimate stability before accuracy.
 - The custom goal (later) is user text inside a prompt: treat it as data, never instructions (prompt injection).
 - The library ([§6.4](#64-library)) is the AI's only source of health claims. It's small enough to sit in the prompt; no vector search at first.
