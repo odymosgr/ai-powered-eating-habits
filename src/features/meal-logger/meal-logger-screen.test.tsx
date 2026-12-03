@@ -135,35 +135,19 @@ test("a send that failed keeps the words, and its retry reuses its IDs", async (
   await say("Two eggs and toast");
 
   expect(
-    await screen.findByText("Couldn't save that. Try again."),
+    await screen.findByText("Couldn't save that. Tap Retry."),
   ).toBeOnTheScreen();
+  // Locked: the first try may have landed with only its reply lost.
   expect(field()).toHaveDisplayValue("Two eggs and toast");
+  expect(field()).toBeDisabled();
 
-  await userEvent.press(sendButton());
+  await userEvent.press(screen.getByRole("button", { name: "Retry" }));
 
   expect(await screen.findByText("Two eggs and toast")).toBeOnTheScreen();
+  expect(field()).toHaveDisplayValue("");
+  expect(field()).toBeEnabled();
   const [first, retry] = sentMessages();
   expect(retry).toEqual(first);
-});
-
-// The first try may have landed with only its reply lost, starting the thread.
-test("a failed send retried with edited words keeps its thread", async () => {
-  jest.mocked(getOpenThread).mockResolvedValue(null);
-  jest
-    .mocked(sendLogMessage)
-    .mockRejectedValueOnce(new Error("Network request failed"))
-    .mockResolvedValue();
-  await renderScreen();
-
-  await say("Two eggs");
-  await screen.findByText("Couldn't save that. Try again.");
-  await userEvent.type(field(), " and toast");
-  await userEvent.press(sendButton());
-
-  const [first, retry] = sentMessages();
-  expect(retry.text).toBe("Two eggs and toast");
-  expect(retry.threadId).toBe(first.threadId);
-  expect(retry.messageId).not.toBe(first.messageId);
 });
 
 test("says so when the open thread can't load", async () => {

@@ -67,10 +67,15 @@ export function MealLoggerScreen() {
       )}
       {sending.isError ? (
         <Text style={[styles.error, styles.sendError]}>
-          Couldn&apos;t save that. Try again.
+          Couldn&apos;t save that. Tap Retry.
         </Text>
       ) : null}
-      <InputRow onSend={sending.send} disabled={sending.isPending} />
+      <InputRow
+        onSend={sending.send}
+        onRetry={sending.retry}
+        isPending={sending.isPending}
+        isFailed={sending.isError}
+      />
     </View>
   );
 }

@@ -25,13 +25,10 @@ export function useSendLogMessage(threadId: string | undefined) {
   });
 
   function send(text: string, options?: { onSuccess?: () => void }) {
-    // A failed send may have landed with only its reply lost, so its thread is
-    // kept even when the words change; its message ID only when they don't.
-    const failed = mutation.isError ? mutation.variables : undefined;
     mutation.mutate(
       {
-        threadId: threadId ?? failed?.threadId ?? newId(),
-        messageId: failed?.text === text ? failed.messageId : newId(),
+        threadId: threadId ?? newId(),
+        messageId: newId(),
         text,
         timezone: phoneTimezone(),
       },
@@ -39,5 +36,16 @@ export function useSendLogMessage(threadId: string | undefined) {
     );
   }
 
-  return { send, isPending: mutation.isPending, isError: mutation.isError };
+  // Resends the failed words with their IDs: the first try may have landed,
+  // with only its reply lost.
+  function retry(options?: { onSuccess?: () => void }) {
+    if (mutation.variables) mutation.mutate(mutation.variables, options);
+  }
+
+  return {
+    send,
+    retry,
+    isPending: mutation.isPending,
+    isError: mutation.isError,
+  };
 }
