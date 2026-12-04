@@ -24,7 +24,7 @@
 - Reading docs is slow and costly for me, and I must understand all of them: keep docs few, holding only the important parts
 - Write the shortest version that preserves all distinct ideas
 - State each idea once. Reference its original section instead of repeating it
-- One deliberate copy: the README's Decision Log repeats each ADR in `docs/adr/` (date, title linked to the ADR, then its text), so repo visitors see the decisions. `docs/adr/` is the source of truth: when an ADR is added or changed, update its copy in the same change
+- One deliberate copy: the README's Decision Log repeats each ADR in `docs/adr/` (date, title linked to the ADR, then its text), so repo visitors see the decisions. `docs/adr/` is the source of truth: when an ADR is added, changed or deleted, update or delete its copy in the same change
 - When organizing random thoughts or braindumps use logical groupings for easier human understanding
 - Include a short section like a table of contents at the top if the md is hard to skim for a human
 - Before finishing a doc, re-read it once to check it against these rules
