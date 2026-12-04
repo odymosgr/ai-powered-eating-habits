@@ -1,0 +1,88 @@
+import { StyleSheet } from "react-native";
+
+import { colors, fontSizes } from "@/components/ui/theme";
+
+const ROUND_BUTTON = 44;
+
+export const styles = StyleSheet.create({
+  // Shared
+  small: { fontSize: fontSizes.small, color: colors.muted },
+  muted: { fontSize: fontSizes.body, color: colors.muted },
+  body: { fontSize: fontSizes.body, color: colors.text },
+  error: { fontSize: fontSizes.body, color: colors.error },
+  dimmed: { opacity: 0.4 },
+  message: { padding: 24 },
+
+  // Screen
+  screen: { flex: 1, backgroundColor: colors.background },
+  topRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    minHeight: 40,
+  },
+  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
+  emptyTitle: {
+    fontSize: fontSizes.heading,
+    fontWeight: "700",
+    color: colors.text,
+  },
+
+  // Thread
+  thread: { padding: 16, gap: 12, paddingBottom: 24 },
+  aiBubble: {
+    alignSelf: "flex-start",
+    maxWidth: "90%",
+    gap: 10,
+    padding: 14,
+    borderRadius: 16,
+    borderTopLeftRadius: 4,
+    backgroundColor: colors.aiBubble,
+  },
+  userBubble: {
+    alignSelf: "flex-end",
+    maxWidth: "80%",
+    padding: 12,
+    borderRadius: 16,
+    borderTopRightRadius: 4,
+    backgroundColor: colors.primary,
+  },
+  userText: { fontSize: fontSizes.body, color: colors.onPrimary },
+  sendError: { paddingHorizontal: 16, paddingBottom: 8 },
+
+  // Input row
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  field: {
+    flex: 1,
+    minHeight: ROUND_BUTTON,
+    maxHeight: 120,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: ROUND_BUTTON / 2,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.field,
+    fontSize: fontSizes.body,
+    color: colors.text,
+  },
+  roundButton: {
+    width: ROUND_BUTTON,
+    height: ROUND_BUTTON,
+    borderRadius: ROUND_BUTTON / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primary,
+  },
+  roundButtonText: { fontSize: fontSizes.icon, color: colors.onPrimary },
+});
