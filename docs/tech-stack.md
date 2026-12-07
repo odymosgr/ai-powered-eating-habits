@@ -47,7 +47,7 @@ sequenceDiagram
     participant DB as Postgres (via Data API)
     participant Fn as Parse function
     participant LLM
-    You->>App: 1. Say it (keyboard dictation)
+    You->>App: 1. Say it (the phone's speech recognizer)
     App->>DB: save thread + words, phone-made IDs
     DB-->>App: saved (status: pending)
     DB->>Fn: webhook: new words

@@ -37,7 +37,14 @@
       "expo-sqlite",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow $(PRODUCT_NAME) to hear the meals you say.",
+          "speechRecognitionPermission": "Allow $(PRODUCT_NAME) to turn the meals you say into text."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

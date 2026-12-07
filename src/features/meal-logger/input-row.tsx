@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { colors } from "@/components/ui/theme";
 
 import { styles } from "./styles";
+import { useDictation } from "./use-dictation";
 
 // The database refuses longer words (spec #10).
 const MAX_LENGTH = 500;
@@ -24,36 +25,49 @@ export function InputRow({
   isFailed: boolean;
 }) {
   const [text, setText] = useState("");
+  // The field's maxLength doesn't stop words set from code on every phone.
+  const dictation = useDictation(
+    (words) => setText(words.slice(0, MAX_LENGTH)),
+    MAX_LENGTH,
+  );
   const words = text.trim();
   const clear = { onSuccess: () => setText("") };
   const button = isFailed
     ? { label: "Retry", icon: "↻", onPress: () => onRetry(clear) }
-    : words
-      ? { label: "Send", icon: "↑", onPress: () => onSend(words, clear) }
-      : // The mic is a placeholder until voice input (ticket #20).
-        { label: "Speak", icon: "🎤", onPress: undefined };
+    : dictation.isListening
+      ? { label: "Stop listening", icon: "■", onPress: dictation.stop }
+      : words
+        ? { label: "Send", icon: "↑", onPress: () => onSend(words, clear) }
+        : { label: "Speak", icon: "🎤", onPress: dictation.start };
 
   return (
-    <View style={[styles.inputRow, isPending && styles.dimmed]}>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        placeholder="Two eggs and toast…"
-        placeholderTextColor={colors.placeholder}
-        maxLength={MAX_LENGTH}
-        editable={!isPending && !isFailed}
-        multiline
-        style={styles.field}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={button.label}
-        disabled={isPending || !button.onPress}
-        onPress={button.onPress}
-        style={styles.roundButton}
-      >
-        <Text style={styles.roundButtonText}>{button.icon}</Text>
-      </Pressable>
-    </View>
+    <>
+      {dictation.problem && !text ? (
+        <Text style={[styles.error, styles.sendError]}>
+          {dictation.problem}
+        </Text>
+      ) : null}
+      <View style={[styles.inputRow, isPending && styles.dimmed]}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder="Two eggs and toast…"
+          placeholderTextColor={colors.placeholder}
+          maxLength={MAX_LENGTH}
+          editable={!isPending && !isFailed && !dictation.isListening}
+          multiline
+          style={styles.field}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={button.label}
+          disabled={isPending}
+          onPress={button.onPress}
+          style={styles.roundButton}
+        >
+          <Text style={styles.roundButtonText}>{button.icon}</Text>
+        </Pressable>
+      </View>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
@@ -9,12 +9,25 @@ import {
 } from "@/lib/data/meal-log";
 
 import { MealLoggerScreen } from "./meal-logger-screen";
+import { listen, type SpeechHandlers } from "./speech";
 
 // A factory, so Jest never loads the real module: it needs Supabase's keys.
 jest.mock("@/lib/data/meal-log", () => ({
   getOpenThread: jest.fn(),
   sendLogMessage: jest.fn(),
 }));
+
+// The phone's speech recognizer is native, so tests play its part.
+jest.mock("./speech", () => ({ listen: jest.fn() }));
+
+const listening = { stop: jest.fn(), cancel: jest.fn() };
+let hearing: SpeechHandlers;
+beforeEach(() => {
+  jest.mocked(listen).mockImplementation((given) => {
+    hearing = given;
+    return listening;
+  });
+});
 
 afterEach(() => jest.clearAllMocks());
 
@@ -176,4 +189,129 @@ test("the field stops at 500 characters", async () => {
   await userEvent.type(field(), "bcd");
 
   expect(field()).toHaveDisplayValue(`${"a".repeat(498)}bc`);
+});
+
+test("tapping the mic listens, and the spoken words fill the field", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Speak" }));
+
+  expect(listen).toHaveBeenCalledTimes(1);
+  expect(field()).toBeDisabled();
+  await act(() => hearing.onWords("Two eggs", false));
+  await act(() => hearing.onWords("Two eggs and toast", false));
+  expect(field()).toHaveDisplayValue("Two eggs and toast");
+
+  await userEvent.press(screen.getByRole("button", { name: "Stop listening" }));
+  expect(listening.stop).toHaveBeenCalled();
+  await act(() => hearing.onEnd());
+
+  expect(field()).toHaveDisplayValue("Two eggs and toast");
+  expect(field()).toBeEnabled();
+  expect(sendLogMessage).not.toHaveBeenCalled();
+});
+
+test("spoken words are sent like typed ones", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(null)
+    .mockResolvedValue(threadWith("Two eggs and toast"));
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Speak" }));
+  await act(() => hearing.onWords("Two eggs and toast", true));
+  await act(() => hearing.onEnd());
+  await userEvent.press(sendButton());
+
+  expect(await screen.findByText("Two eggs and toast")).toBeOnTheScreen();
+  expect(sentMessages()).toEqual([
+    expect.objectContaining({ text: "Two eggs and toast" }),
+  ]);
+});
+
+test("listening goes on through pauses, adding each sentence", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Speak" }));
+  await act(() => hearing.onWords("Two eggs", true));
+  await act(() => hearing.onWords(" and toast", false));
+  expect(field()).toHaveDisplayValue("Two eggs and toast");
+  await act(() => hearing.onWords("and toast with butter", true));
+  await act(() => hearing.onWords("and coffee", false));
+
+  expect(field()).toHaveDisplayValue(
+    "Two eggs and toast with butter and coffee",
+  );
+  expect(
+    screen.getByRole("button", { name: "Stop listening" }),
+  ).toBeOnTheScreen();
+  expect(listening.stop).not.toHaveBeenCalled();
+});
+
+test("listening starts afresh after a stop", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Speak" }));
+  await act(() => hearing.onWords("Two eggs", true));
+  await act(() => hearing.onEnd());
+  await userEvent.clear(field());
+  await userEvent.press(screen.getByRole("button", { name: "Speak" }));
+  await act(() => hearing.onWords("Toast", false));
+
+  expect(field()).toHaveDisplayValue("Toast");
+});
+
+test("spoken words stop at 500 characters, and so does listening", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Speak" }));
+  await act(() => hearing.onWords("a".repeat(600), false));
+
+  expect(field()).toHaveDisplayValue("a".repeat(500));
+  expect(listening.stop).toHaveBeenCalled();
+});
+
+test.each([
+  ["denied", "Turn on the microphone in Settings, or type instead."],
+  ["no-speech", "Didn't catch that. Tap the mic to try again."],
+  ["failed", "Couldn't listen. Try again, or type instead."],
+] as const)("a %s mic says so", async (problem, message) => {
+  jest.mocked(getOpenThread).mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Speak" }));
+  await act(() => hearing.onEnd(problem));
+
+  expect(screen.getByText(message)).toBeOnTheScreen();
+  expect(field()).toBeEnabled();
+
+  await userEvent.press(screen.getByRole("button", { name: "Speak" }));
+  expect(screen.queryByText(message)).not.toBeOnTheScreen();
+});
+
+test("a mic message goes once you type instead", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Speak" }));
+  await act(() => hearing.onEnd("no-speech"));
+  await userEvent.type(field(), "Two eggs");
+
+  expect(
+    screen.queryByText("Didn't catch that. Tap the mic to try again."),
+  ).not.toBeOnTheScreen();
+});
+
+test("leaving the screen while listening stops the mic", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Speak" }));
+  await screen.unmount();
+
+  expect(listening.cancel).toHaveBeenCalled();
 });

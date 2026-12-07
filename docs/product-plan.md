@@ -507,7 +507,7 @@ flowchart LR
     S1["MVP-slice-1<br/>Log meals and bodyweight<br/>Day page"] --> S2["MVP-slice-2<br/>Weekly habit view"] --> S3["MVP-slice-3<br/>Goals, onboarding,<br/>per-log comments"] --> S4["MVP-slice-4<br/>Weekly session,<br/>commitments, supply"]
 ```
 
-- **MVP-slice-1:** single user, signed in once to an account made by hand; no account features, no payments. Voice through the phone keyboard's dictation. Odysseas tests it personally for 2 weeks; done when at least 12 of 14 days are logged.
+- **MVP-slice-1:** single user, signed in once to an account made by hand; no account features, no payments. Voice through the phone's own speech recognizer. Odysseas tests it personally for 2 weeks; done when at least 12 of 14 days are logged.
 - **MVP-slice-2:** habits, common meals, diet share, overlap and trends; usefulness comes with goals in slice 3. Done when, run on the slice-1 logs, it shows Odysseas something new.
 - **Later MVP slices:** the rest of sections 1–8, except [§10.2](#102-later), ordered when we get there.
 
