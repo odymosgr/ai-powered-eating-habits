@@ -46,12 +46,12 @@ The ideal trigger is "to eat healthy and for my goals": the user's logic guides 
 
 ### 2.2 A habit
 
-| Part | Definition |
-| --- | --- |
-| Main trigger | Time of day. It is the base of most diets and defines hunger, which is itself a habit: it comes at the times you're used to eating |
-| Contextual triggers | Place, company, before/during/after an event, emotion, or anything else the AI finds. Sometimes they define a habit more than the time does |
-| Common meals | 1–5 meals the AI summarizes from those logged under the trigger, each with average calories and macros from the user's history and a usefulness score ([§4.3](#43-usefulness)) |
-| Rewards | Main: usefulness toward the user's goals. Others found by analysis: no hunger (though through fasting, hunger can be a friend), pleasure of eating, pleasure of the setting or company, coping with an emotion |
+| Part                | Definition                                                                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main trigger        | Time of day. It is the base of most diets and defines hunger, which is itself a habit: it comes at the times you're used to eating                                                                             |
+| Contextual triggers | Place, company, before/during/after an event, emotion, or anything else the AI finds. Sometimes they define a habit more than the time does                                                                    |
+| Common meals        | 1–5 meals the AI summarizes from those logged under the trigger, each with average calories and macros from the user's history and a usefulness score ([§4.3](#43-usefulness))                                 |
+| Rewards             | Main: usefulness toward the user's goals. Others found by analysis: no hunger (though through fasting, hunger can be a friend), pleasure of eating, pleasure of the setting or company, coping with an emotion |
 
 Trigger examples: on my way to work · alone at night (loneliness) · before working out · in the morning · when I'm with Mike · at the office lounge.
 
@@ -142,17 +142,17 @@ Each log is a [log thread](../GLOSSARY.md#meals). Its review steps exist to comp
 
 A [meal event](../GLOSSARY.md#meals) is made of [meal items](../GLOSSARY.md#meals). Caloric drinks and alcohol are meal items too, since they're often whole habits; water tracking is later.
 
-| Field | Content |
-| --- | --- |
-| Time | Part of the day, plus the log timestamp |
-| Name | User-given. May inform the global meal DB ([§9.5](#95-path-to-own-models)) |
-| Occasion | Meal or snack. Size lives on each meal item: quantity, unit and portion (small · normal · large · xl), e.g. 1 large plate of carbonara, 5 handfuls of chips |
-| Volume | Physical volume: how much the meal fills the stomach. The primary underlying metric for satiety: high satiety = high volume + low calories. Words like "filling" or "light" are combinations or wordings of the two. Protein and fiber add satiety too, so satiety will need a function of all four; research when building (grams per item may be the practical volume proxy; Rolls, *Volumetrics*; Holt et al. 1995) |
-| Nutrition | Calories, protein, fat, carbs. AI estimates, good enough for guidance |
-| Context | Place, company, emotion, way of eating (rushed, slow, mindful), each with a confidence: stated by the user ⟷ inferred, and how ([§9.2](#92-data-rules)) |
-| Supply | Where the food came from, and whether the user controls it or others are involved |
-| Price, prep time | Rough estimates, only if relevant to the user. Prep time excludes shopping |
-| Goal value | Diet adherence under the goals at that time ([§4.3](#43-usefulness)) |
+| Field            | Content                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time             | Part of the day, plus the log timestamp                                                                                                                                                                                                                                                                                                                                                                                |
+| Name             | User-given. May inform the global meal DB ([§9.5](#95-path-to-own-models))                                                                                                                                                                                                                                                                                                                                             |
+| Occasion         | Meal or snack. Size lives on each meal item: quantity, unit and portion (small · normal · large · xl), e.g. 1 large plate of carbonara, 5 handfuls of chips                                                                                                                                                                                                                                                            |
+| Volume           | Physical volume: how much the meal fills the stomach. The primary underlying metric for satiety: high satiety = high volume + low calories. Words like "filling" or "light" are combinations or wordings of the two. Protein and fiber add satiety too, so satiety will need a function of all four; research when building (grams per item may be the practical volume proxy; Rolls, _Volumetrics_; Holt et al. 1995) |
+| Nutrition        | Calories, protein, fat, carbs. AI estimates, good enough for guidance                                                                                                                                                                                                                                                                                                                                                  |
+| Context          | Place, company, emotion, way of eating (rushed, slow, mindful), each with a confidence: stated by the user ⟷ inferred, and how ([§9.2](#92-data-rules))                                                                                                                                                                                                                                                                |
+| Supply           | Where the food came from, and whether the user controls it or others are involved                                                                                                                                                                                                                                                                                                                                      |
+| Price, prep time | Rough estimates, only if relevant to the user. Prep time excludes shopping                                                                                                                                                                                                                                                                                                                                             |
+| Goal value       | Diet adherence under the goals at that time ([§4.3](#43-usefulness))                                                                                                                                                                                                                                                                                                                                                   |
 
 Each snacking occasion is its own event, so stacked snacks stay visible. Within one, an item's quantity counts the portions (about 1 · 3 · 5 · 10 handfuls).
 
@@ -160,7 +160,7 @@ Each snacking occasion is its own event, so stacked snacks stay visible. Within 
 
 Only reminders the user agreed to. Onboarding sets them up together with the logging mode:
 
-- **Per meal:** a couple of reminders during the day, timed from the user's habits once known (e.g. 30 minutes after their usual lunch). E.g. "I see you haven't logged any meals yet, and it's afternoon. Haven't you eaten at all?" with the answers *Not yet* and *Log them now*.
+- **Per meal:** a couple of reminders during the day, timed from the user's habits once known (e.g. 30 minutes after their usual lunch). E.g. "I see you haven't logged any meals yet, and it's afternoon. Haven't you eaten at all?" with the answers _Not yet_ and _Log them now_.
 - **End of day:** one evening reminder.
 
 A **day complete** mark tells the analysis which days are fully logged, so missing meals aren't read as undereating.
@@ -201,11 +201,11 @@ Goals have a strict priority order agreed with the user: by default 1 > 2 > 3, r
 - Goals change at most once a week: scarcity builds commitment. A change applies from the current week; older weeks keep the goals they were scored under ([§9.2](#92-data-rules)).
 - The bodyweight direction gets the wording the user prefers, picked from a predefined table, stored with the user and used by the AI whenever it talks to them. It changes with the goal.
 
-  | Direction | Wording options |
-  | --- | --- |
-  | Surplus | "calorie surplus", "lean bulk" |
-  | Deficit | "calorie deficit", "leaning phase", "cut", "fat loss" |
-  | Maintenance | "stable", "maingaining" |
+  | Direction   | Wording options                                       |
+  | ----------- | ----------------------------------------------------- |
+  | Surplus     | "calorie surplus", "lean bulk"                        |
+  | Deficit     | "calorie deficit", "leaning phase", "cut", "fat loss" |
+  | Maintenance | "stable", "maingaining"                               |
 
 - A **goals page** shows the goals and their order.
 
@@ -220,11 +220,11 @@ Goals have a strict priority order agreed with the user: by default 1 > 2 > 3, r
 
 Each goal weighs twice the next: w₁ = 2·w₂ = 4·w₃ and Σw = 1, i.e. 4/7, 2/7, 1/7 (2/3, 1/3 with two goals). Usefulness is the weighted sum over goals. **In the MVP, usefulness covers calories and diet adherence.**
 
-| Goal | Meal | Day / week | Habit |
-| --- | --- | --- | --- |
-| Bodyweight | Later: needs the day's running calories | Calories vs daily calorie goal | Does it push toward over- or undereating? |
-| Diet adherence | Do the diet's rules hold? | Same | Same |
-| Custom (later) | AI judgment vs baseline | Same | Same |
+| Goal           | Meal                                    | Day / week                     | Habit                                     |
+| -------------- | --------------------------------------- | ------------------------------ | ----------------------------------------- |
+| Bodyweight     | Later: needs the day's running calories | Calories vs daily calorie goal | Does it push toward over- or undereating? |
+| Diet adherence | Do the diet's rules hold?               | Same                           | Same                                      |
+| Custom (later) | AI judgment vs baseline                 | Same                           | Same                                      |
 
 Custom goals are the big unknown. Diet-like ones are easy; cost-like ones need rough meal prices and guardrails (never suggest abusing a relationship for free food).
 
@@ -237,14 +237,15 @@ Every rule needs study references before use ([§6.4](#64-library)). Metric unit
 - **Why macros matter:** protein and fat give high sustenance; fat must stay above zero for hormonal health; carbs give daily energy and training fuel, and may help anabolism (insulin, full glycogen stores); calories drive bodyweight. Satiety itself: [§3.4](#34-meal-event).
 - **High protein ("hp"):** building muscle needs training, and quality training needs energy, so: high protein with enough carbs.
 
-  | hp diet | Amount |
-  | --- | --- |
-  | Protein | 1.8 g/kg/day (?), e.g. 82 kg → ~150 g |
-  | Fat | 0.65 g/kg/day |
-  | Carbs | ≥ 100 g/day (uncertain reading) |
+  | hp diet  | Amount                                                                                                                                             |
+  | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Protein  | 1.8 g/kg/day (?), e.g. 82 kg → ~150 g                                                                                                              |
+  | Fat      | 0.65 g/kg/day                                                                                                                                      |
+  | Carbs    | ≥ 100 g/day (uncertain reading)                                                                                                                    |
   | Progress | +0.25–0.5% bodyweight/week. Rule of thumb: +275 kcal/day ≈ +0.25 kg/week, the starting point for the calorie goal ([§4.2](#42-measuring-progress)) |
 
   To check when building: protein 1.8 sits inside the usual 1.6–2.2 g/kg; fat should stay within 20–35% of energy (0.65 g/kg can fall below 20% at high intakes); ≥ 100 g carbs is a floor, not a training target; fuelling training is a stronger reason for carbs than insulin. Start with Morton et al. 2018 and the ISSN protein position stand (2017).
+
 - **Low carb:** offered for its natural satiety, mainly from protein, not as "best for fat loss": healthy low-carb and low-fat diets lose similar weight (DIETFITS, Gardner et al. 2018). Lower daily carbs gradually while the user can sustain the lower energy and the cravings. After the first hurdle (~1 week) the body finds a new equilibrium; sustained for ~1 month, it's easy to return to after a relapse. Tool: a daily carb allowance.
 
 ## 5. Onboarding
@@ -302,11 +303,11 @@ The app's AI acting as the user's personal dietitian, with expert dietitian, beh
 
 ### 6.1 Comment on every log
 
-| Phase | Comment |
-| --- | --- |
-| Onboarding | Thank them and encourage logging, with no judgment; a random message |
-| Changing | Congratulate applied changes. When they fall short: be kind, show you noticed, offer a guilt-free way to log the reason and, if appropriate, solutions for next time |
-| Maintenance | Probably like onboarding |
+| Phase       | Comment                                                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Onboarding  | Thank them and encourage logging, with no judgment; a random message                                                                                                 |
+| Changing    | Congratulate applied changes. When they fall short: be kind, show you noticed, offer a guilt-free way to log the reason and, if appropriate, solutions for next time |
+| Maintenance | Probably like onboarding                                                                                                                                             |
 
 The comment appears with the log's result ([§3.2](#the-log-thread)).
 
@@ -335,7 +336,7 @@ _Notes: p5, p12–14, p29._
 
 > "Best **place** to control a problem is **at** its source." ~Bboy Heavy Metal, 15.10.2026
 
-- Supermarket and other supply habits are the "biggest battle" and the session's first topic. Changing the food environment beats relying on willpower (Wood, *Good Habits, Bad Habits*, 2019).
+- Supermarket and other supply habits are the "biggest battle" and the session's first topic. Changing the food environment beats relying on willpower (Wood, _Good Habits, Bad Habits_, 2019).
 - **Supply page** (cart button): mostly read-only. Shows the supply habits from onboarding, noting where other people shape them (usually saving time or money). Changes only through dietitian sessions.
 - At its top, a **to-do list** of agreed changes, each marked done after a confirmation prompt:
   - [ ] Next time at the supermarket, buy fruit instead of sweets, to eat freely when cravings hit
@@ -348,17 +349,17 @@ _Notes: p13–14, p29–33._ Mobile first; UX takes priority.
 
 ### 8.1 Homepage
 
-| Element | Behaviour |
-| --- | --- |
-| Weekly commitments | At the top ([§6.2](#62-weekly-session)) |
-| Settings gear | Account info, boundaries, the rest |
-| Help (?) | Explains the advice bubbles and how the app is used. After the first slices |
-| Advice bubbles | Animated and floating. Hold → more info and actions (mark done, go to its page). Tap 4× → a fun destruction, replaced by a different bubble. Users do both once at sign-up. Outline colour = source (below) |
-| Dietitian Room | New-session button: gray and locked, with a weekly unlock bar showing the days left; colourful when open |
-| [Meal Logger](../GLOSSARY.md#meals) | Big button beneath the Dietitian Room |
-| Weight Room | Small scale button, two states: logged today or not ([§8.3](#83-weight-room)) |
-| Library | Small book button |
-| Supply | Small cart button, one state |
+| Element                             | Behaviour                                                                                                                                                                                                   |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weekly commitments                  | At the top ([§6.2](#62-weekly-session))                                                                                                                                                                     |
+| Settings gear                       | Account info, boundaries, the rest                                                                                                                                                                          |
+| Help (?)                            | Explains the advice bubbles and how the app is used. After the first slices                                                                                                                                 |
+| Advice bubbles                      | Animated and floating. Hold → more info and actions (mark done, go to its page). Tap 4× → a fun destruction, replaced by a different bubble. Users do both once at sign-up. Outline colour = source (below) |
+| Dietitian Room                      | New-session button: gray and locked, with a weekly unlock bar showing the days left; colourful when open                                                                                                    |
+| [Meal Logger](../GLOSSARY.md#meals) | Big button beneath the Dietitian Room                                                                                                                                                                       |
+| Weight Room                         | Small scale button, two states: logged today or not ([§8.3](#83-weight-room))                                                                                                                               |
+| Library                             | Small book button                                                                                                                                                                                           |
+| Supply                              | Small cart button, one state                                                                                                                                                                                |
 
 ![Dietitian Room: locked gray state with weekly unlock bar, then unlocked colorful state](initial-notes/initial-notes-diagrams/p30-dietitian-room.svg)
 
@@ -417,32 +418,32 @@ _Decided 23–27 Oct, starting from the council review._
 
 ### 9.1 The AI extracts, code scores
 
-| Job | Done by |
-| --- | --- |
-| Turn a log thread (text, voice transcript, photo description) into guesses, questions and finally meal events and items with nutrition estimates, in English | LLM |
-| Group a week's events into 3–5 habits and match them to existing ones ([§2.4](#24-habit-trends)) | LLM |
-| Comment on logs; run onboarding and weekly sessions | LLM |
-| Days, weeks, parts of day, units, unlocks, reminders | Code |
-| Expenditure, calorie goal, bodyweight trend | Code |
-| Diet-adherence rules, usefulness, diet share, overlap, trends | Code |
+| Job                                                                                                                                                          | Done by |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| Turn a log thread (text, voice transcript, photo description) into guesses, questions and finally meal events and items with nutrition estimates, in English | LLM     |
+| Group a week's events into 3–5 habits and match them to existing ones ([§2.4](#24-habit-trends))                                                             | LLM     |
+| Comment on logs; run onboarding and weekly sessions                                                                                                          | LLM     |
+| Days, weeks, parts of day, units, unlocks, reminders                                                                                                         | Code    |
+| Expenditure, calorie goal, bodyweight trend                                                                                                                  | Code    |
+| Diet-adherence rules, usefulness, diet share, overlap, trends                                                                                                | Code    |
 
 Extraction doesn't depend on goals; scoring does. So changing goals, or viewing old weeks through another goal, re-runs arithmetic, not the LLM. The custom goal is the exception: judging free text needs the LLM. Scores stay explainable and unit-testable. Own models may take over some LLM jobs later ([§9.5](#95-path-to-own-models)).
 
 ### 9.2 Data rules
 
-| Topic | Rule | Why |
-| --- | --- | --- |
-| Behaviour | Keep every user action, never overwrite: each bodyweight save is a new [attempt](../GLOSSARY.md#bodyweight), declined ones included, and the screen shows the latest confirmed one. An attempt names the day it's for instead of deriving it from when it was saved | More behaviour data for better predictions and classification; logging past days; a later day boundary ([§3.3](#33-days)) moves no weights |
-| Raw input | Keep the user's original words (text or transcript) and each photo's AI description. Don't keep raw audio or photos after processing | Re-parse old logs with better prompts or models; privacy; storage |
-| AI outputs | Tag each with its prompt and model version | Know what to recompute; compare versions |
-| Parsing | Every log thread has a parse status. The parse function replies at once, and a sweeper or queue retries failures. Parse versions sit side by side, with an active flag | A failed LLM call loses nothing; a new parse never overwrites the old one |
-| Sending | A small outbox on the phone, with IDs made on the phone | A log sent on bad signal is retried, never lost or duplicated |
-| Bulk jobs | Re-parses and evals run as local scripts | Edge Functions have time limits |
-| Time | Store when eaten as a UTC instant + IANA timezone, store when logged separately. Store the part of day only when the time came from it, which marks the time as approximate; otherwise derive it. Derive the day and week | End-of-day logging, travel, daylight saving |
-| Goals, calorie goal | Version them with start dates; never overwrite | Goal-mismatched overlays, lenses and the calorie-goal history need it |
-| Units | Store kg, g, kcal; convert at display | Imperial later costs nothing |
-| Confidence | Keep stated, inferred, confirmed and rejected values apart, plus the method behind each inference (e.g. AI parse, habit trend, photo) | Trust, corrections, deleting assumptions |
-| Training use | Only logs of users who opted in train models or feed the global meal DB ([§9.5](#95-path-to-own-models)). Ask at sign-up, before the first external user logs | Logs with bodyweight are likely health data under GDPR (Art. 9); users who left can't be asked later |
+| Topic               | Rule                                                                                                                                                                                                                                                                | Why                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Behaviour           | Keep every user action, never overwrite: each bodyweight save is a new [attempt](../GLOSSARY.md#bodyweight), declined ones included, and the screen shows the latest confirmed one. An attempt names the day it's for instead of deriving it from when it was saved | More behaviour data for better predictions and classification; logging past days; a later day boundary ([§3.3](#33-days)) moves no weights |
+| Raw input           | Keep the user's original words (text or transcript) and each photo's AI description. Don't keep raw audio or photos after processing                                                                                                                                | Re-parse old logs with better prompts or models; privacy; storage                                                                          |
+| AI outputs          | Tag each with its prompt and model version                                                                                                                                                                                                                          | Know what to recompute; compare versions                                                                                                   |
+| Parsing             | Every log thread has a parse status. The parse function replies at once, and a sweeper or queue retries failures. Parse versions sit side by side, with an active flag                                                                                              | A failed LLM call loses nothing; a new parse never overwrites the old one                                                                  |
+| Sending             | A small outbox on the phone, with IDs made on the phone                                                                                                                                                                                                             | A log sent on bad signal is retried, never lost or duplicated                                                                              |
+| Bulk jobs           | Re-parses and evals run as local scripts                                                                                                                                                                                                                            | Edge Functions have time limits                                                                                                            |
+| Time                | Store when eaten as a UTC instant + IANA timezone, store when logged separately. Store the part of day only when the time came from it, which marks the time as approximate; otherwise derive it. Derive the day and week                                           | End-of-day logging, travel, daylight saving                                                                                                |
+| Goals, calorie goal | Version them with start dates; never overwrite                                                                                                                                                                                                                      | Goal-mismatched overlays, lenses and the calorie-goal history need it                                                                      |
+| Units               | Store kg, g, kcal; convert at display                                                                                                                                                                                                                               | Imperial later costs nothing                                                                                                               |
+| Confidence          | Keep stated, inferred, confirmed and rejected values apart, plus the method behind each inference (e.g. AI parse, habit trend, photo)                                                                                                                               | Trust, corrections, deleting assumptions                                                                                                   |
+| Training use        | Only logs of users who opted in train models or feed the global meal DB ([§9.5](#95-path-to-own-models)). Ask at sign-up, before the first external user logs                                                                                                       | Logs with bodyweight are likely health data under GDPR (Art. 9); users who left can't be asked later                                       |
 
 ### 9.3 AI engineering habits
 
@@ -455,14 +456,14 @@ Extraction doesn't depend on goals; scoring does. So changing goals, or viewing 
 
 ### 9.4 Stack
 
-| Part | Decision |
-| --- | --- |
-| Client | React Native + Expo, locked 27 Oct ([why](adr/0001-react-native-and-expo.md)) |
-| Server state on the phone | TanStack Query: one cache of what screens read from Supabase, refetched when stale ([where](tech-stack.md#4-folders)) |
-| Database and backend platform | Postgres on Supabase, decided 27 Oct ([why](adr/0002-postgres-on-supabase.md)) |
-| LLM | Provider-agnostic, so each job can compare models from different providers. Vercel AI SDK + promptfoo for now; details when building |
-| Connectivity | Online only, decided 27 Oct ([why](adr/0003-online-only.md)) |
-| Codebase | One Expo project with Supabase inside, laid out so agents can work in parallel, decided 28 Oct ([layout](tech-stack.md#4-folders)) |
+| Part                          | Decision                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Client                        | React Native + Expo, locked 27 Oct ([why](adr/0001-react-native-and-expo.md))                                                        |
+| Server state on the phone     | TanStack Query: one cache of what screens read from Supabase, refetched when stale ([where](tech-stack.md#4-folders))                |
+| Database and backend platform | Postgres on Supabase, decided 27 Oct ([why](adr/0002-postgres-on-supabase.md))                                                       |
+| LLM                           | Provider-agnostic, so each job can compare models from different providers. Vercel AI SDK + promptfoo for now; details when building |
+| Connectivity                  | Online only, decided 27 Oct ([why](adr/0003-online-only.md))                                                                         |
+| Codebase                      | One Expo project with Supabase inside, laid out so agents can work in parallel, decided 28 Oct ([layout](tech-stack.md#4-folders))   |
 
 **Modularity:** data access, function logic and auth sit behind our own modules, so the platform can change later (self-hosted Supabase, or AWS). Where they live: [tech-stack.md §4](tech-stack.md#4-folders).
 
@@ -487,11 +488,11 @@ flowchart LR
     MDB -->|nutrition| PARSE
 ```
 
-| Job | Later | Training data | Trigger |
-| --- | --- | --- | --- |
-| Parsing logs | A small fine-tuned model | Original words → confirmed items and context. Dropped guesses and restarted threads are the hard cases | Cost per active user or estimate stability misses its target |
-| Habits | Code that groups the week's meals by trigger fields (part of day, place, company, emotion), weighted by calories. It gives the same groups on every run, so it passes the stability eval | None: grouping needs no labels. The hand-made grouping checks it | First candidate, once MVP-slice-2 works. Needs fixed context categories, which a re-parse adds |
-| Session suggestions | Suggest the changes that worked for similar users. The talk stays LLM | Commitments → adherence → bodyweight | Enough users with outcomes |
+| Job                 | Later                                                                                                                                                                                    | Training data                                                                                          | Trigger                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Parsing logs        | A small fine-tuned model                                                                                                                                                                 | Original words → confirmed items and context. Dropped guesses and restarted threads are the hard cases | Cost per active user or estimate stability misses its target                                   |
+| Habits              | Code that groups the week's meals by trigger fields (part of day, place, company, emotion), weighted by calories. It gives the same groups on every run, so it passes the stability eval | None: grouping needs no labels. The hand-made grouping checks it                                       | First candidate, once MVP-slice-2 works. Needs fixed context categories, which a re-parse adds |
+| Session suggestions | Suggest the changes that worked for similar users. The talk stays LLM                                                                                                                    | Commitments → adherence → bodyweight                                                                   | Enough users with outcomes                                                                     |
 
 - **Global meal DB:** a catalog of meals and meal families (p7), built from users' common meals ([§2.2](#22-a-habit)), with nutrition from public databases: USDA FoodData Central (public domain) and Open Food Facts for packaged food. Foods are the unit and meals are combinations of them, since a fixed list of whole meals breaks on the long tail of home cooking. A meal enters only once several users have it: privacy, and it filters noise. Families also feed the session swaps "within a similar taste palette" ([§6.2](#62-weekly-session)).
 - **Other datasets:** none known matches casual spoken meal descriptions with context. Kaggle's food data, mostly images, recipes and packaged products, often scraped with unclear licenses, doesn't fit.
@@ -507,20 +508,20 @@ flowchart LR
     S1["MVP-slice-1<br/>Log meals and bodyweight<br/>Day page"] --> S2["MVP-slice-2<br/>Weekly habit view"] --> S3["MVP-slice-3<br/>Goals, onboarding,<br/>per-log comments"] --> S4["MVP-slice-4<br/>Weekly session,<br/>commitments, supply"]
 ```
 
-- **MVP-slice-1:** single user, signed in once to an account made by hand; no account features, no payments. Voice through the phone keyboard's dictation. Odysseas tests it personally for 2 weeks; done when at least 12 of 14 days are logged.
+- **MVP-slice-1:** single user, signed in once to an account made by hand; no account features, no payments. Voice through the phone's own speech recognizer. Odysseas tests it personally for 2 weeks; done when at least 12 of 14 days are logged.
 - **MVP-slice-2:** habits, common meals, diet share, overlap and trends; usefulness comes with goals in slice 3. Done when, run on the slice-1 logs, it shows Odysseas something new.
 - **Later MVP slices:** the rest of sections 1–8, except [§10.2](#102-later), ordered when we get there.
 
 ### 10.2 Later
 
-| Area | Items |
-| --- | --- |
-| Logging | Hydration and liquid intake; workouts as day events; stomach-fullness tracking, to predict hunger and advise after heavy meals; storing photos, much later: a photo history for users who like it, or backend analysis |
-| Goals | Custom goal; keto; per-meal bodyweight usefulness; a workout-rules section on the goals page; imperial units |
-| AI dietitian | A user-chosen character; a short per-user md file defining how the AI speaks; a recipe book |
-| Own models | Parsing, habits, suggestions and the global meal DB ([§9.5](#95-path-to-own-models)) |
-| Screens | Exercise page (works like the supply page) and exercise advice; menstrual-cycle tracking and advice; hydration entry point; a brief app overview after onboarding |
-| Support | Complaint service: chat-like, with requests |
+| Area         | Items                                                                                                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Logging      | Hydration and liquid intake; workouts as day events; stomach-fullness tracking, to predict hunger and advise after heavy meals; storing photos, much later: a photo history for users who like it, or backend analysis |
+| Goals        | Custom goal; keto; per-meal bodyweight usefulness; a workout-rules section on the goals page; imperial units                                                                                                           |
+| AI dietitian | A user-chosen character; a short per-user md file defining how the AI speaks; a recipe book                                                                                                                            |
+| Own models   | Parsing, habits, suggestions and the global meal DB ([§9.5](#95-path-to-own-models))                                                                                                                                   |
+| Screens      | Exercise page (works like the supply page) and exercise advice; menstrual-cycle tracking and advice; hydration entry point; a brief app overview after onboarding                                                      |
+| Support      | Complaint service: chat-like, with requests                                                                                                                                                                            |
 
 ### 10.3 Parked until a prototype exists
 

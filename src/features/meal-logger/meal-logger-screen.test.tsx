@@ -9,7 +9,7 @@ import {
 } from "@/lib/data/meal-log";
 
 import { MealLoggerScreen } from "./meal-logger-screen";
-import { type Hearing, listen } from "./speech";
+import { listen, type SpeechHandlers } from "./speech";
 
 // A factory, so Jest never loads the real module: it needs Supabase's keys.
 jest.mock("@/lib/data/meal-log", () => ({
@@ -21,7 +21,7 @@ jest.mock("@/lib/data/meal-log", () => ({
 jest.mock("./speech", () => ({ listen: jest.fn() }));
 
 const listening = { stop: jest.fn(), cancel: jest.fn() };
-let hearing: Hearing;
+let hearing: SpeechHandlers;
 beforeEach(() => {
   jest.mocked(listen).mockImplementation((given) => {
     hearing = given;
@@ -256,6 +256,19 @@ test.each([
 
   await userEvent.press(screen.getByRole("button", { name: "Speak" }));
   expect(screen.queryByText(message)).not.toBeOnTheScreen();
+});
+
+test("a mic message goes once you type instead", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Speak" }));
+  await act(() => hearing.onEnd("no-speech"));
+  await userEvent.type(field(), "Two eggs");
+
+  expect(
+    screen.queryByText("Didn't catch that. Tap the mic to try again."),
+  ).not.toBeOnTheScreen();
 });
 
 test("leaving the screen while listening stops the mic", async () => {

@@ -41,7 +41,7 @@ export function InputRow({
 
   return (
     <>
-      {dictation.problem ? (
+      {dictation.problem && !text ? (
         <Text style={[styles.error, styles.sendError]}>
           {dictation.problem}
         </Text>

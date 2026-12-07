@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { type Listening, listen, type SpeechProblem } from "./speech";
+import { type SpeechSession, listen, type SpeechProblem } from "./speech";
 
 const messages: Record<SpeechProblem, string> = {
   denied: "Turn on the microphone in Settings, or type instead.",
@@ -9,19 +9,19 @@ const messages: Record<SpeechProblem, string> = {
 };
 
 export function useDictation(onWords: (words: string) => void) {
-  const listening = useRef<Listening | null>(null);
+  const session = useRef<SpeechSession | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [problem, setProblem] = useState<SpeechProblem>();
 
-  useEffect(() => () => listening.current?.cancel(), []);
+  useEffect(() => () => session.current?.cancel(), []);
 
   function start() {
     setProblem(undefined);
     setIsListening(true);
-    listening.current = listen({
+    session.current = listen({
       onWords,
       onEnd: (ending) => {
-        listening.current = null;
+        session.current = null;
         setIsListening(false);
         setProblem(ending);
       },
@@ -32,6 +32,6 @@ export function useDictation(onWords: (words: string) => void) {
     isListening,
     problem: problem && messages[problem],
     start,
-    stop: () => listening.current?.stop(),
+    stop: () => session.current?.stop(),
   };
 }

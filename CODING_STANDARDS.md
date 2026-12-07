@@ -32,7 +32,7 @@ The judgement calls every diff is reviewed against. Mechanical rules live in `np
 
 ## Tests
 
-- **Test through the screen:** find elements by role, label or text, act with `userEvent`, and check what the user sees or what reaches the data module. Mock `src/lib/data/<feature>`, nothing deeper.
+- **Test through the screen:** find elements by role, label or text, act with `userEvent`, and check what the user sees or what reaches the data module. Mock `src/lib/data/<feature>`, nothing deeper, and a native module only through the feature's own wrapper of it (e.g. `speech.ts`).
 - **Every pressable has a role and a label,** so tests find it the way a screen reader does.
 - **Tests sit beside their code** as `*.test.ts(x)`, never in `src/app/`, where every file is a route.
 

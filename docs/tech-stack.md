@@ -47,7 +47,7 @@ sequenceDiagram
     participant DB as Postgres (via Data API)
     participant Fn as Parse function
     participant LLM
-    You->>App: 1. Say it (keyboard dictation)
+    You->>App: 1. Say it (the phone's speech recognizer)
     App->>DB: save thread + words, phone-made IDs
     DB-->>App: saved (status: pending)
     DB->>Fn: webhook: new words
@@ -65,18 +65,18 @@ sequenceDiagram
     App->>You: 5. Result: totals from shared code
 ```
 
-*Open, decided when the log thread is grilled:* who starts the parse (a database webhook, or the app after saving), and live updates or polling. The log thread's spec then replaces this section.
+_Open, decided when the log thread is grilled:_ who starts the parse (a database webhook, or the app after saving), and live updates or polling. The log thread's spec then replaces this section.
 
 ## 3. Keys and access
 
 Grants decide whether a role may touch a table at all; RLS decides which rows. New tables get no grants by default since 2026, so each migration grants explicitly. Constraints check every write, even from functions that bypass RLS.
 
-| Key | Lives | Can do |
-| --- | --- | --- |
-| Publishable (`sb_publishable_…`) | In the app; public by design | Only what grants and RLS allow |
-| Your access token | On the phone, after sign-in | Identifies you to RLS (`auth.uid()`) |
-| Secret (`sb_secret_…`) | Function secrets only | Bypasses RLS, not constraints |
-| LLM API keys | Function secrets only | Spends money per call |
+| Key                              | Lives                        | Can do                               |
+| -------------------------------- | ---------------------------- | ------------------------------------ |
+| Publishable (`sb_publishable_…`) | In the app; public by design | Only what grants and RLS allow       |
+| Your access token                | On the phone, after sign-in  | Identifies you to RLS (`auth.uid()`) |
+| Secret (`sb_secret_…`)           | Function secrets only        | Bypasses RLS, not constraints        |
+| LLM API keys                     | Function secrets only        | Spends money per call                |
 
 The legacy `anon` and `service_role` keys are deprecated by the end of 2026, but agents trained on older examples still reach for them.
 
@@ -97,18 +97,18 @@ flowchart LR
 
 Arrows are imports; lint blocks the rest ([§5](#5-working-with-agents)).
 
-| Path | Holds | Runs on |
-| --- | --- | --- |
-| `src/app/` | Routes and layouts only (Expo Router): one-line files exporting a screen from its feature | Phone |
-| `src/features/<feature>/` | Screens, components, hooks in `api.ts` (TanStack Query), tests | Phone |
-| `src/components/ui/` | UI pieces that two or more features use | Phone |
-| `src/lib/` | `supabase.ts`, the only Supabase client; `data/<feature>.ts`, all reads and writes as plain functions; `auth.ts`, sign-in and the current user; `query-client.ts`, the one TanStack Query cache; `ids.ts`, row IDs made on the phone; `days.ts`, today's date; later `outbox.ts` | Phone |
-| `src/shared/` | Plain TypeScript, free of React and Supabase: scoring, the LLM output schema | Phone, functions, Mac |
-| `supabase/migrations/` | The schema as ordered SQL: tables, grants, RLS, RPC functions | Postgres |
-| `supabase/functions/<name>/` | One Edge Function: a thin `index.ts` around plain modules | Edge Functions (Deno) |
-| `supabase/tests/` | pgTAP tests, at least one per table | Local stack, CI |
-| `evals/` | promptfoo configs and datasets ([plan §9.3](product-plan.md#93-ai-engineering-habits)) | Mac, CI |
-| `.github/workflows/` | CI running the checks | GitHub |
+| Path                         | Holds                                                                                                                                                                                                                                                                            | Runs on               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `src/app/`                   | Routes and layouts only (Expo Router): one-line files exporting a screen from its feature                                                                                                                                                                                        | Phone                 |
+| `src/features/<feature>/`    | Screens, components, hooks in `api.ts` (TanStack Query), tests                                                                                                                                                                                                                   | Phone                 |
+| `src/components/ui/`         | UI pieces that two or more features use                                                                                                                                                                                                                                          | Phone                 |
+| `src/lib/`                   | `supabase.ts`, the only Supabase client; `data/<feature>.ts`, all reads and writes as plain functions; `auth.ts`, sign-in and the current user; `query-client.ts`, the one TanStack Query cache; `ids.ts`, row IDs made on the phone; `days.ts`, today's date; later `outbox.ts` | Phone                 |
+| `src/shared/`                | Plain TypeScript, free of React and Supabase: scoring, the LLM output schema                                                                                                                                                                                                     | Phone, functions, Mac |
+| `supabase/migrations/`       | The schema as ordered SQL: tables, grants, RLS, RPC functions                                                                                                                                                                                                                    | Postgres              |
+| `supabase/functions/<name>/` | One Edge Function: a thin `index.ts` around plain modules                                                                                                                                                                                                                        | Edge Functions (Deno) |
+| `supabase/tests/`            | pgTAP tests, at least one per table                                                                                                                                                                                                                                              | Local stack, CI       |
+| `evals/`                     | promptfoo configs and datasets ([plan §9.3](product-plan.md#93-ai-engineering-habits))                                                                                                                                                                                           | Mac, CI               |
+| `.github/workflows/`         | CI running the checks                                                                                                                                                                                                                                                            | GitHub                |
 
 How code is written in these folders: [CODING_STANDARDS.md](../CODING_STANDARDS.md).
 
@@ -118,11 +118,11 @@ How code is written in these folders: [CODING_STANDARDS.md](../CODING_STANDARDS.
 
 The aim: several agents at work at once, none touching another's files, each proving its work without the phone.
 
-| Check | Runs | When |
-| --- | --- | --- |
-| `npm run check` | TypeScript, ESLint with Prettier, Jest. It first generates Expo's types, which Metro otherwise makes, so links to routes are checked in a fresh worktree and in CI | Before calling any change done; CI on every pull request |
-| `npm run test:db` | pgTAP on the local Supabase stack | When `supabase/` changed; CI |
-| `npm run evals` | promptfoo | When a prompt or model changed; comes with `parse-log` |
+| Check             | Runs                                                                                                                                                               | When                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `npm run check`   | TypeScript, ESLint with Prettier, Jest. It first generates Expo's types, which Metro otherwise makes, so links to routes are checked in a fresh worktree and in CI | Before calling any change done; CI on every pull request |
+| `npm run test:db` | pgTAP on the local Supabase stack                                                                                                                                  | When `supabase/` changed; CI                             |
+| `npm run evals`   | promptfoo                                                                                                                                                          | When a prompt or model changed; comes with `parse-log`   |
 
 - **One owner per file.** Expo Router needs no central route list, so a new screen is a new file. Shared files (`_layout.tsx` files, `src/components/ui/`, `src/lib/supabase.ts`, `package.json`) change in small tickets of their own. No `index.ts` barrels that every feature edits.
 - **Typed edges.** Features meet only through `src/lib/` and `src/shared/`. Lint stops a feature importing another feature, anything but routes importing a feature, `../` imports, and anything outside `src/lib/` importing Supabase.
@@ -135,19 +135,19 @@ The aim: several agents at work at once, none touching another's files, each pro
 
 Check the docs for the installed version before using an API: Expo, React Native and Supabase change with every release.
 
-| Technology | Docs | Start with |
-| --- | --- | --- |
-| TypeScript | [typescriptlang.org](https://www.typescriptlang.org/docs/) | |
-| React Native | [reactnative.dev](https://reactnative.dev/docs/getting-started) | [Core Components and Native Components](https://reactnative.dev/docs/intro-react-native-components) |
-| Expo SDK 58 | [docs.expo.dev](https://docs.expo.dev/versions/v58.0.0/) | [Expo Router core concepts](https://docs.expo.dev/router/basics/core-concepts/) · [Expo Go & development builds](https://www.youtube.com/watch?v=FdjczjkwQKE) (video, 22 min) |
-| Supabase | [supabase.com/docs](https://supabase.com/docs) | [Architecture](https://supabase.com/docs/guides/getting-started/architecture) · [Use Supabase with Expo](https://supabase.com/docs/guides/getting-started/quickstarts/expo-react-native) |
-| TanStack Query | [tanstack.com/query](https://tanstack.com/query/latest/docs/framework/react/overview) | [React Native](https://tanstack.com/query/latest/docs/framework/react/react-native) |
-| Jest, React Native Testing Library | [jestjs.io](https://jestjs.io/docs/getting-started) · [RNTL](https://callstack.github.io/react-native-testing-library/) | [Expo's unit testing guide](https://docs.expo.dev/develop/unit-testing/) |
-| ESLint, Prettier | [eslint.org](https://eslint.org/docs/latest/) · [prettier.io](https://prettier.io/docs/) | [Expo's ESLint guide](https://docs.expo.dev/guides/using-eslint/) |
-| pgTAP | [pgtap.org](https://pgtap.org/documentation.html) | [Supabase's testing overview](https://supabase.com/docs/guides/local-development/testing/overview) |
-| GitHub Actions | [docs.github.com](https://docs.github.com/en/actions) | |
-| Vercel AI SDK | [ai-sdk.dev](https://ai-sdk.dev/docs/introduction) | With the parse function |
-| promptfoo | [promptfoo.dev](https://www.promptfoo.dev/docs/intro/) | With the evals |
+| Technology                         | Docs                                                                                                                    | Start with                                                                                                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript                         | [typescriptlang.org](https://www.typescriptlang.org/docs/)                                                              |                                                                                                                                                                                          |
+| React Native                       | [reactnative.dev](https://reactnative.dev/docs/getting-started)                                                         | [Core Components and Native Components](https://reactnative.dev/docs/intro-react-native-components)                                                                                      |
+| Expo SDK 58                        | [docs.expo.dev](https://docs.expo.dev/versions/v58.0.0/)                                                                | [Expo Router core concepts](https://docs.expo.dev/router/basics/core-concepts/) · [Expo Go & development builds](https://www.youtube.com/watch?v=FdjczjkwQKE) (video, 22 min)            |
+| Supabase                           | [supabase.com/docs](https://supabase.com/docs)                                                                          | [Architecture](https://supabase.com/docs/guides/getting-started/architecture) · [Use Supabase with Expo](https://supabase.com/docs/guides/getting-started/quickstarts/expo-react-native) |
+| TanStack Query                     | [tanstack.com/query](https://tanstack.com/query/latest/docs/framework/react/overview)                                   | [React Native](https://tanstack.com/query/latest/docs/framework/react/react-native)                                                                                                      |
+| Jest, React Native Testing Library | [jestjs.io](https://jestjs.io/docs/getting-started) · [RNTL](https://callstack.github.io/react-native-testing-library/) | [Expo's unit testing guide](https://docs.expo.dev/develop/unit-testing/)                                                                                                                 |
+| ESLint, Prettier                   | [eslint.org](https://eslint.org/docs/latest/) · [prettier.io](https://prettier.io/docs/)                                | [Expo's ESLint guide](https://docs.expo.dev/guides/using-eslint/)                                                                                                                        |
+| pgTAP                              | [pgtap.org](https://pgtap.org/documentation.html)                                                                       | [Supabase's testing overview](https://supabase.com/docs/guides/local-development/testing/overview)                                                                                       |
+| GitHub Actions                     | [docs.github.com](https://docs.github.com/en/actions)                                                                   |                                                                                                                                                                                          |
+| Vercel AI SDK                      | [ai-sdk.dev](https://ai-sdk.dev/docs/introduction)                                                                      | With the parse function                                                                                                                                                                  |
+| promptfoo                          | [promptfoo.dev](https://www.promptfoo.dev/docs/intro/)                                                                  | With the evals                                                                                                                                                                           |
 
 For ideas, not rules: the [Obytes template][obytes] for app structure, and [Supabase's Expo example][sb-example] for Supabase wiring.
 
