@@ -65,6 +65,64 @@ export type Database = {
         };
         Relationships: [];
       };
+      log_messages: {
+        Row: {
+          id: string;
+          sent_at: string;
+          text: string;
+          thread_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id: string;
+          sent_at?: string;
+          text: string;
+          thread_id: string;
+          user_id?: string;
+        };
+        Update: {
+          id?: string;
+          sent_at?: string;
+          text?: string;
+          thread_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "log_messages_thread_fkey";
+            columns: ["user_id", "thread_id"];
+            isOneToOne: false;
+            referencedRelation: "log_threads";
+            referencedColumns: ["user_id", "id"];
+          },
+        ];
+      };
+      log_threads: {
+        Row: {
+          id: string;
+          started_at: string;
+          state: string;
+          timezone: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id: string;
+          started_at?: string;
+          state?: string;
+          timezone: string;
+          user_id?: string;
+        };
+        Update: {
+          id?: string;
+          started_at?: string;
+          state?: string;
+          timezone?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       bodyweights: {
@@ -78,7 +136,15 @@ export type Database = {
       };
     };
     Functions: {
-      [_ in never]: never;
+      send_log_message: {
+        Args: {
+          message_id: string;
+          message_text: string;
+          thread_id: string;
+          timezone: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       [_ in never]: never;

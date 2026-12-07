@@ -19,6 +19,10 @@ The judgement calls every diff is reviewed against. Mechanical rules live in `np
 
 - **Treat user input and LLM output as hostile:** cap their size and count, validate them before saving, and keep keys and quotas server-side.
 
+## Phones
+
+- **Code runs on any Android or iOS phone:** use a platform API only when its docs list both, and say so when only Android has been tested.
+
 ## React
 
 - **Derive, don't sync:** compute values during render. An effect only connects to something outside React, and cleans up after itself.

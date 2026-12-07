@@ -22,6 +22,11 @@ export function addDays(day: string, count: number): string {
   );
 }
 
+// The phone's IANA timezone, e.g. Europe/Athens.
+export function phoneTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 export function longDate(day: string): string {
   return startOfDay(day).toLocaleDateString("en-US", {
     weekday: "long",

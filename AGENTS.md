@@ -35,7 +35,7 @@
 - While his skills run, they decide when and how to commit (`/implement` commits to the current branch). The Git commits rules below cover all other work
 - A feature session, one that runs `/grill-with-docs`, `/implement` or `/implement-spec`, works in its own worktree:
   - First step, unless it already runs in one: EnterWorktree. It branches from `main` on GitHub, so if my local `main` is ahead of it, ask me to push first
-  - Last step, once the work is committed and [the checks](docs/tech-stack.md#5-working-with-agents) are green: push and mark its draft pull request ready for review
+  - Last step, once the work is committed and [the checks](docs/tech-stack.md#5-working-with-agents) are green: push and open its pull request, ready for review
 - Issue tracker: GitHub Issues, through the `gh` CLI. See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)
 - Triage labels: Matt's five defaults. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md)
 - Domain docs: single-context, one `GLOSSARY.md` and `docs/adr/` at the repo root. See [docs/agents/domain.md](docs/agents/domain.md)
@@ -45,7 +45,7 @@
 - A session already in a worktree commits all its work there, side changes included, as commits on its branch
 - Otherwise, new work's size decides where it happens:
   - **One commit:** edit in the main checkout on `main` and leave it uncommitted; I review it in VS Code and commit it myself. Give the message under a `# Proposed commits` heading, with a one-line summary and a ready-to-run `git add … && git commit -m "…"` command
-  - **More than one commit:** its own worktree and branch. Right after the first commit, push and open a draft pull request, so I can follow the work there. Then commit each logical change once it's done and its checks are green, and push
+  - **More than one commit:** its own worktree and branch. Commit each logical change once it's done and its checks are green, and push. Once all of it is done, open its pull request, ready for review: never a draft
 - Message format: `<type>(<scope>)!: <short description>` ([Conventional Commits](https://www.conventionalcommits.org/))
   - Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
   - Scope (optional): the area changed, one lowercase word (e.g. `council`, `billing`). Omit if cross-cutting

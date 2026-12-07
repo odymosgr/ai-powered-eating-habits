@@ -9,6 +9,7 @@ export const colors = {
   backdrop: "rgba(0, 0, 0, 0.3)",
   primary: "#2f6fed",
   fill: "#dce7fd",
+  aiBubble: "#f1f3f7",
   onPrimary: "#ffffff",
   error: "#c62828",
 };
@@ -18,4 +19,6 @@ export const fontSizes = {
   body: 15,
   button: 17,
   title: 20,
+  heading: 26,
+  icon: 18,
 };
