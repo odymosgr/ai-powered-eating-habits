@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getOpenThread, sendLogMessage } from "@/lib/data/meal-log";
+import {
+  getOpenThread,
+  parseLogThread,
+  sendLogMessage,
+} from "@/lib/data/meal-log";
 import { phoneTimezone } from "@/lib/days";
 import { newId } from "@/lib/ids";
 
@@ -14,14 +18,23 @@ export function useOpenThread() {
   return useQuery({ queryKey: mealLogKeys.openThread, queryFn: getOpenThread });
 }
 
-// threadId is the open thread's, or undefined to start a new one.
+// Saves the words, then has the AI read them: save, then call, then wait
+// (spec #10, Flow). threadId is the open thread's, or undefined to start a new one.
 export function useSendLogMessage(threadId: string | undefined) {
   const queryClient = useQueryClient();
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: mealLogKeys.all });
+  const parsing = useMutation({
+    mutationFn: parseLogThread,
+    onSettled: refresh,
+  });
   const mutation = useMutation({
     mutationFn: sendLogMessage,
     // Returning the refetch keeps the send pending until the bubble shows.
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: mealLogKeys.all }),
+    onSuccess: async (_, message) => {
+      parsing.mutate(message.threadId);
+      await refresh();
+    },
   });
 
   function send(text: string, options?: { onSuccess?: () => void }) {
@@ -47,5 +60,6 @@ export function useSendLogMessage(threadId: string | undefined) {
     retry,
     isPending: mutation.isPending,
     isError: mutation.isError,
+    isParsing: parsing.isPending,
   };
 }
