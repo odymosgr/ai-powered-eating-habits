@@ -49,23 +49,25 @@ sequenceDiagram
     participant LLM
     You->>App: 1. Say it (the phone's speech recognizer)
     App->>DB: save thread + words, phone-made IDs
-    DB-->>App: saved (status: pending)
-    DB->>Fn: webhook: new words
-    Fn->>LLM: whole thread + output schema
+    DB-->>App: saved
+    App->>Fn: parse this thread, then wait (wave dots)
+    Fn->>DB: mark pending, read the whole thread
+    Fn->>LLM: thread + output schema
     LLM-->>Fn: guesses, questions, items (JSON)
-    Fn->>DB: save draft (status: parsed)
-    DB-->>App: live update (Realtime)
+    Fn->>DB: checked parse, active (or failed)
+    Fn-->>App: done
+    App->>DB: refetch the thread
     App->>You: 2–3. Guess chips, questions
     You->>App: drop guesses, lock, answer
     App->>DB: save your choices
     You->>App: 4. Add more (back to save) or Done
     App->>DB: Done
-    Note over DB: one transaction: draft → meal event + items
+    Note over DB: one transaction: active parse → meal event + items
     DB-->>App: the new meal event
     App->>You: 5. Result: totals from shared code
 ```
 
-*Open, decided when the log thread is grilled:* who starts the parse (a database webhook, or the app after saving), and live updates or polling. The log thread's spec then replaces this section.
+No Realtime and no polling: the phone waits for the function's reply. A sweeper re-parses threads left pending (spec [#10](https://github.com/odymosgr/ai-powered-eating-habits/issues/10), Flow).
 
 ## 3. Keys and access
 
@@ -112,7 +114,7 @@ Arrows are imports; lint blocks the rest ([§5](#5-working-with-agents)).
 
 How code is written in these folders: [CODING_STANDARDS.md](../CODING_STANDARDS.md).
 
-- **Open risk:** Deno may not resolve imports from `src/shared/`. The first Edge Function, in the log thread, tests it; if it fails, the folder moves to `supabase/functions/_shared/`.
+- **Deno imports `src/shared/`** by relative path with the `.ts` extension; each function's `deno.json` maps the packages shared code imports (`zod`). Checked on the local Edge Runtime; deploying is untested until the first deploy. TypeScript skips `supabase/functions/`, which only Deno runs.
 
 ## 5. Working with agents
 

@@ -1,0 +1,205 @@
+import { z } from "zod";
+
+// The shape the LLM must answer in (spec #10, Parse output shape). Every field
+// is required, some nullable: Anthropic's structured output handles nullable
+// fields, not optional ones. Bounds and references are checked in code, by
+// checkParseOutput, so the schema sent to the LLM stays one it accepts.
+
+export const PORTIONS = ["small", "normal", "large", "xl"] as const;
+export const PARTS_OF_DAY = [
+  "morning",
+  "lunchtime",
+  "afternoon",
+  "evening",
+  "lateNight",
+] as const;
+export const EATEN_AT_KEY = "eaten-at";
+export const MAX_QUESTIONS = 5;
+
+const status = z.enum(["stated", "inferred"]);
+
+export const parseOutputSchema = z.object({
+  mealName: z.string(),
+  occasion: z.enum(["meal", "snack"]),
+  eatenAt: z.object({
+    label: z.string(),
+    status,
+    daysAgo: z.number(),
+    time: z.string().nullable(),
+    partOfDay: z.enum(PARTS_OF_DAY).nullable(),
+  }),
+  items: z.array(
+    z.object({
+      key: z.string(),
+      parentKey: z.string().nullable(),
+      name: z.string(),
+      label: z.string(),
+      status,
+      quantity: z.number(),
+      unit: z.string(),
+      portion: z.enum(PORTIONS).nullable(),
+      kcal: z.number(),
+      proteinG: z.number(),
+      fatG: z.number(),
+      carbsG: z.number(),
+    }),
+  ),
+  context: z.array(z.object({ key: z.string(), label: z.string(), status })),
+  questions: z.array(
+    z.object({
+      key: z.string(),
+      text: z.string(),
+      itemKey: z.string().nullable(),
+      sets: z.enum(["quantity", "portion", "partOfDay"]).nullable(),
+      answers: z.array(z.string()),
+    }),
+  ),
+});
+
+export type ParseOutput = z.infer<typeof parseOutputSchema>;
+
+// LLM output is hostile input (CODING_STANDARDS.md): sizes and counts are capped.
+const name = z.string().trim().min(1).max(80);
+const key = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  .max(40);
+const grams = z.number().min(0).max(500);
+
+const boundedSchema = parseOutputSchema.extend({
+  mealName: name,
+  eatenAt: parseOutputSchema.shape.eatenAt.extend({
+    label: name,
+    daysAgo: z.number().int().min(0).max(30),
+    time: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .nullable(),
+  }),
+  items: z
+    .array(
+      parseOutputSchema.shape.items.element.extend({
+        key,
+        parentKey: key.nullable(),
+        name,
+        label: name,
+        quantity: z.number().gt(0).max(100),
+        unit: name,
+        kcal: z.number().min(0).max(5000),
+        proteinG: grams,
+        fatG: grams,
+        carbsG: grams,
+      }),
+    )
+    .min(1)
+    .max(30),
+  context: z
+    .array(parseOutputSchema.shape.context.element.extend({ key, label: name }))
+    .max(10),
+  questions: z
+    .array(
+      parseOutputSchema.shape.questions.element.extend({
+        key,
+        itemKey: key.nullable(),
+        text: z.string().trim().min(1).max(200),
+        answers: z.array(name).min(1).max(8),
+      }),
+    )
+    .max(20),
+});
+
+export type CheckedParse =
+  { ok: true; output: ParseOutput } | { ok: false; error: string };
+
+// Checks what the schema can't (spec #10), then rounds the numbers and cuts the
+// questions to 5.
+export function checkParseOutput(raw: unknown): CheckedParse {
+  const parsed = boundedSchema.safeParse(raw);
+  if (!parsed.success)
+    return { ok: false, error: z.prettifyError(parsed.error) };
+  const output = parsed.data;
+
+  const error = referenceError(output);
+  if (error) return { ok: false, error };
+
+  return {
+    ok: true,
+    output: {
+      ...output,
+      items: output.items.map((item) => ({
+        ...item,
+        kcal: Math.round(item.kcal),
+        proteinG: roundToTenth(item.proteinG),
+        fatG: roundToTenth(item.fatG),
+        carbsG: roundToTenth(item.carbsG),
+      })),
+      questions: output.questions.slice(0, MAX_QUESTIONS),
+    },
+  };
+}
+
+function referenceError(output: ParseOutput): string | null {
+  const keys = [
+    ...output.items.map((item) => item.key),
+    ...output.context.map((chip) => chip.key),
+    ...output.questions.map((question) => question.key),
+  ];
+  if (keys.includes(EATEN_AT_KEY)) return `"${EATEN_AT_KEY}" is reserved`;
+  const duplicate = keys.find((k, i) => keys.indexOf(k) !== i);
+  if (duplicate) return `duplicate key "${duplicate}"`;
+
+  const items = new Map(output.items.map((item) => [item.key, item]));
+  for (const item of output.items) {
+    if (item.parentKey === null) continue;
+    const parent = items.get(item.parentKey);
+    if (!parent || parent.parentKey !== null || parent === item) {
+      return `item "${item.key}" must name a main item as its parent`;
+    }
+  }
+
+  for (const question of output.questions) {
+    if (question.itemKey !== null && !items.has(question.itemKey)) {
+      return `question "${question.key}" names a missing item`;
+    }
+    const aboutAnItem = question.itemKey !== null;
+    const answersFit = (fits: (answer: string) => boolean) =>
+      question.answers.every(fits);
+    switch (question.sets) {
+      case "quantity":
+        if (!aboutAnItem || !answersFit(isQuantity)) {
+          return `quantity question "${question.key}" needs an item and positive numbers`;
+        }
+        break;
+      case "portion":
+        if (!aboutAnItem || !answersFit(isPortion)) {
+          return `portion question "${question.key}" needs an item and portions`;
+        }
+        break;
+      case "partOfDay":
+        if (aboutAnItem || !answersFit(isPartOfDayAnswer)) {
+          return `part-of-day question "${question.key}" needs no item, and parts of the day or "now"`;
+        }
+        break;
+    }
+  }
+  return null;
+}
+
+function isQuantity(answer: string): boolean {
+  const number = Number(answer);
+  return /^\d+(\.\d+)?$/.test(answer) && number > 0 && number <= 100;
+}
+
+function isPortion(answer: string): boolean {
+  return (PORTIONS as readonly string[]).includes(answer);
+}
+
+function isPartOfDayAnswer(answer: string): boolean {
+  return (
+    answer === "now" || (PARTS_OF_DAY as readonly string[]).includes(answer)
+  );
+}
+
+function roundToTenth(value: number): number {
+  return Math.round(value * 10) / 10;
+}

@@ -3,6 +3,8 @@ import { StyleSheet } from "react-native";
 import { colors, fontSizes } from "@/components/ui/theme";
 
 const ROUND_BUTTON = 44;
+const DOT = 8;
+export const DOT_LIFT = 5;
 
 export const styles = StyleSheet.create({
   // Shared
@@ -49,6 +51,20 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   userText: { fontSize: fontSizes.body, color: colors.onPrimary },
+  dots: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: DOT,
+    paddingHorizontal: 8,
+    paddingTop: DOT_LIFT + 4,
+    paddingBottom: 4,
+  },
+  dot: {
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
+    backgroundColor: colors.muted,
+  },
   sendError: { paddingHorizontal: 16, paddingBottom: 8 },
 
   // Input row

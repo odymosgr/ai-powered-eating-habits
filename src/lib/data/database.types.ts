@@ -101,6 +101,8 @@ export type Database = {
       log_threads: {
         Row: {
           id: string;
+          parse_requested_at: string;
+          parse_status: string;
           started_at: string;
           state: string;
           timezone: string;
@@ -109,6 +111,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           id: string;
+          parse_requested_at?: string;
+          parse_status?: string;
           started_at?: string;
           state?: string;
           timezone: string;
@@ -116,12 +120,72 @@ export type Database = {
         };
         Update: {
           id?: string;
+          parse_requested_at?: string;
+          parse_status?: string;
           started_at?: string;
           state?: string;
           timezone?: string;
           user_id?: string;
         };
         Relationships: [];
+      };
+      thread_parses: {
+        Row: {
+          error: string | null;
+          id: string;
+          is_active: boolean;
+          message_id: string;
+          model: string;
+          outcome: string;
+          output: Json | null;
+          parsed_at: string;
+          prompt_version: string;
+          thread_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          error?: string | null;
+          id: string;
+          is_active?: boolean;
+          message_id: string;
+          model: string;
+          outcome: string;
+          output?: Json | null;
+          parsed_at?: string;
+          prompt_version: string;
+          thread_id: string;
+          user_id?: string;
+        };
+        Update: {
+          error?: string | null;
+          id?: string;
+          is_active?: boolean;
+          message_id?: string;
+          model?: string;
+          outcome?: string;
+          output?: Json | null;
+          parsed_at?: string;
+          prompt_version?: string;
+          thread_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "thread_parses_message_fkey";
+            columns: ["user_id", "thread_id", "message_id"];
+            isOneToOne: false;
+            referencedRelation: "log_messages";
+            referencedColumns: ["user_id", "thread_id", "id"];
+          },
+          {
+            foreignKeyName: "thread_parses_thread_fkey";
+            columns: ["user_id", "thread_id"];
+            isOneToOne: false;
+            referencedRelation: "log_threads";
+            referencedColumns: ["user_id", "id"];
+          },
+        ];
       };
     };
     Views: {
@@ -136,6 +200,20 @@ export type Database = {
       };
     };
     Functions: {
+      save_thread_parse: {
+        Args: {
+          error: string;
+          message_id: string;
+          model: string;
+          outcome: string;
+          output: Json;
+          parse_id: string;
+          prompt_version: string;
+          thread_id: string;
+          user_id: string;
+        };
+        Returns: undefined;
+      };
       send_log_message: {
         Args: {
           message_id: string;
