@@ -26,8 +26,9 @@ export function InputRow({
 }) {
   const [text, setText] = useState("");
   // The field's maxLength doesn't stop words set from code on every phone.
-  const dictation = useDictation((words) =>
-    setText(words.slice(0, MAX_LENGTH)),
+  const dictation = useDictation(
+    (words) => setText(words.slice(0, MAX_LENGTH)),
+    MAX_LENGTH,
   );
   const words = text.trim();
   const clear = { onSuccess: () => setText("") };

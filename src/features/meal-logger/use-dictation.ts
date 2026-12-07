@@ -8,8 +8,13 @@ const messages: Record<SpeechProblem, string> = {
   failed: "Couldn't listen. Try again, or type instead.",
 };
 
-export function useDictation(onWords: (words: string) => void) {
+// Listens until stopped, or until the words reach maxLength.
+export function useDictation(
+  onWords: (words: string) => void,
+  maxLength: number,
+) {
   const session = useRef<SpeechSession | null>(null);
+  const settled = useRef("");
   const [isListening, setIsListening] = useState(false);
   const [problem, setProblem] = useState<SpeechProblem>();
 
@@ -18,8 +23,14 @@ export function useDictation(onWords: (words: string) => void) {
   function start() {
     setProblem(undefined);
     setIsListening(true);
+    settled.current = "";
     session.current = listen({
-      onWords,
+      onWords: (words, isFinal) => {
+        const sentences = [settled.current, words].filter(Boolean).join(" ");
+        if (isFinal) settled.current = sentences;
+        onWords(sentences);
+        if (sentences.length >= maxLength) session.current?.stop();
+      },
       onEnd: (ending) => {
         session.current = null;
         setIsListening(false);
