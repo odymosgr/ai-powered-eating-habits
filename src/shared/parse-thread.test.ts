@@ -231,7 +231,7 @@ test("with no time in the words, the meal was eaten at the log time", async () =
   });
 });
 
-test("a day without a time keeps the log's clock time", async () => {
+test("a day without a time keeps the log's clock time, as a guess", async () => {
   const output = withEatenAt({
     label: "Yesterday",
     status: "stated",
@@ -244,6 +244,7 @@ test("a day without a time keeps the log's clock time", async () => {
 
   expect(result.outcome === "parsed" && result.output.eatenAt).toMatchObject({
     label: "Yesterday, 08:12",
+    status: "inferred",
     daysAgo: 1,
     time: "08:12",
   });

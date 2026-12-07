@@ -71,6 +71,7 @@ AS $$
 DECLARE
   thread_state text;
   latest_message_id uuid;
+  is_latest boolean;
 BEGIN
   -- Serializes saves into one thread, so two at once can't both turn active.
   SELECT t.state INTO thread_state FROM public.log_threads t
@@ -82,17 +83,10 @@ BEGIN
     ORDER BY m.sent_at DESC, m.id DESC
     LIMIT 1;
 
-  IF thread_state IS DISTINCT FROM 'open'
-     OR latest_message_id IS DISTINCT FROM save_thread_parse.message_id THEN
-    INSERT INTO public.thread_parses
-      (id, user_id, thread_id, message_id, outcome, output, error, prompt_version, model)
-      VALUES (parse_id, save_thread_parse.user_id, save_thread_parse.thread_id,
-        save_thread_parse.message_id, save_thread_parse.outcome, save_thread_parse.output,
-        save_thread_parse.error, save_thread_parse.prompt_version, save_thread_parse.model);
-    RETURN;
-  END IF;
+  is_latest := thread_state = 'open'
+    AND latest_message_id = save_thread_parse.message_id;
 
-  IF save_thread_parse.outcome = 'parsed' THEN
+  IF is_latest AND save_thread_parse.outcome = 'parsed' THEN
     UPDATE public.thread_parses p SET is_active = false
       WHERE p.user_id = save_thread_parse.user_id AND p.thread_id = save_thread_parse.thread_id
         AND p.is_active;
@@ -103,10 +97,12 @@ BEGIN
     VALUES (parse_id, save_thread_parse.user_id, save_thread_parse.thread_id,
       save_thread_parse.message_id, save_thread_parse.outcome, save_thread_parse.output,
       save_thread_parse.error, save_thread_parse.prompt_version, save_thread_parse.model,
-      save_thread_parse.outcome = 'parsed');
+      is_latest AND save_thread_parse.outcome = 'parsed');
 
-  UPDATE public.log_threads t SET parse_status = save_thread_parse.outcome
-    WHERE t.user_id = save_thread_parse.user_id AND t.id = save_thread_parse.thread_id;
+  IF is_latest THEN
+    UPDATE public.log_threads t SET parse_status = save_thread_parse.outcome
+      WHERE t.user_id = save_thread_parse.user_id AND t.id = save_thread_parse.thread_id;
+  END IF;
 END;
 $$;
 

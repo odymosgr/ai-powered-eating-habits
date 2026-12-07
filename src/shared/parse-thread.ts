@@ -4,10 +4,9 @@ import { checkParseOutput, type ParseOutput } from "./parse-output.ts";
 import { SYSTEM_PROMPT } from "./parse-prompt.ts";
 
 export type ThreadToParse = {
-  // The thread's IANA timezone, e.g. Europe/Athens.
+  // IANA, e.g. Europe/Athens.
   timezone: string;
   messages: { id: string; text: string; sentAt: string }[];
-  // The thread's active parse, if an earlier one succeeded.
   previousParse: ParseOutput | null;
 };
 
@@ -47,8 +46,8 @@ function promptFor(thread: ThreadToParse): string {
   return `The user's words, oldest first:\n${words}${previous}`;
 }
 
-// Only when nothing gives a time does the meal take the log's clock time
-// (spec #10, When eaten). A part-of-day question leaves it to the answer.
+// Only when nothing gives a time does the meal take the log's clock time, as a
+// guess (spec #10, When eaten). A part-of-day question leaves it to the answer.
 function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
   const { eatenAt } = output;
   const asksWhen = output.questions.some((q) => q.sets === "partOfDay");
@@ -60,6 +59,7 @@ function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
     ...output,
     eatenAt: {
       ...eatenAt,
+      status: "inferred",
       time,
       label: `${dayLabel(eatenAt.daysAgo)}, ${time}`,
     },
