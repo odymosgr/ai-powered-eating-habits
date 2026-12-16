@@ -9,17 +9,14 @@ Restart Metro, because of stale IP
 - Open & Pair Device with Pairing Code. Open the list for the ip and port. Use in in `adb pair` or `adb connect`.
 
 ## ADB: Android Debug Bridge
-1. Kill stale adb server: `adb kill-server`
-1. Open adb server: `adb devices`
-1. `adb pair <ip>:<port>` or `adb connect <ip>:<port>`
-1. In new terminal: `npx expo start` or `npx expo run:android --device` for new build
+```bash
+adb kill-server
+adb devices
+adb pair <ip>:<port>
+adb connect <ip>:<port>
+```
 
 # Useful Commands
-- `adb` Android Debug Bridge
-  - `kill-server`
-  - `devices`
-  - `pair <ip>:<port>`
-  - `connect <ip>:<port>`
 - `npx` Node Package eXecute
   - `expo start`
   - `expo run:android --device`: build the native app, install it on the phone, start Metro
@@ -29,6 +26,7 @@ Restart Metro, because of stale IP
     - `start`
     - `db pull <name>`: save Studio's changes as a migration
     - `db reset`: rebuild the database from the migrations (wipes the data)
+    - `functions serve`: run the Edge Functions locally; saving a file reloads it, secrets come from `supabase/functions/.env`
     - `test new <name>`: a new test file in `supabase/tests/`
 - `npm` Node Package Manager
   - `run check`: type check, then lint, then the app's tests
