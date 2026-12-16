@@ -1,6 +1,8 @@
 // The prompt the parse function sends with every thread. Change PROMPT_VERSION
 // with any change to the text: each parse stores the version it ran on (spec #10).
 export const PROMPT_VERSION = "parse-2026-12-16";
+// The parse function and the evals run the same model.
+export const PARSE_MODEL = "claude-haiku-5-5";
 
 export const SYSTEM_PROMPT = `You read a log thread: the words a user wrote about one meal they ate, in order. Turn them into the meal's data. You extract; code computes totals and scores, so never sum anything.
 

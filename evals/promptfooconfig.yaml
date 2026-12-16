@@ -1,0 +1,12 @@
+# The parse eval set: `npm run evals` after a prompt or model change. Not a CI gate.
+description: Meal Logger parse
+prompts:
+  # The provider builds the real prompt from the case's thread; this only labels the row.
+  - "{{words}}"
+providers:
+  - file://provider.ts
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://grade.ts:assertParse
+tests: file://cases.ts

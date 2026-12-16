@@ -109,7 +109,7 @@ Arrows are imports; lint blocks the rest ([§5](#5-working-with-agents)).
 | `supabase/migrations/` | The schema as ordered SQL: tables, grants, RLS, RPC functions | Postgres |
 | `supabase/functions/<name>/` | One Edge Function: a thin `index.ts` around plain modules | Edge Functions (Deno) |
 | `supabase/tests/` | pgTAP tests, at least one per table | Local stack, CI |
-| `evals/` | promptfoo configs and datasets ([plan §9.3](product-plan.md#93-ai-engineering-habits)) | Mac, CI |
+| `evals/` | promptfoo configs and datasets ([plan §9.3](product-plan.md#93-ai-engineering-habits)) | Mac |
 | `.github/workflows/` | CI running the checks | GitHub |
 
 How code is written in these folders: [CODING_STANDARDS.md](../CODING_STANDARDS.md).

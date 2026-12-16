@@ -37,9 +37,11 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@ai-sdk/anthropic": "4.0.115",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
+    "ai": "7.1.1",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "eslint-config-prettier": "^10.1.8",
@@ -47,6 +49,7 @@
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
     "prettier": "^3.9.10",
+    "promptfoo": "0.128.0",
     "supabase": "3.1.0",
     "typescript": "~6.0.3"
   },
@@ -59,7 +62,8 @@
     "test": "jest",
     "test:db": "supabase test db",
     "gen:types": "supabase gen types typescript > src/lib/data/database.types.ts && prettier --write src/lib/data/database.types.ts",
-    "check": "expo customize tsconfig.json && tsc --noEmit && npm run lint && npm test"
+    "check": "expo customize tsconfig.json && tsc --noEmit && npm run lint && npm test",
+    "evals": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 promptfoo eval -c evals/promptfooconfig.yaml --env-file supabase/functions/.env"
   },
   "jest": {
     "preset": "jest-expo",
