@@ -36,6 +36,7 @@
 - A feature session, one that runs `/grill-with-docs`, `/implement` or `/implement-spec`, works in its own worktree:
   - First step, unless it already runs in one: EnterWorktree. It branches from `main` on GitHub, so if my local `main` is ahead of it, ask me to push first
   - Last step, once the work is committed and [the checks](docs/tech-stack.md#5-working-with-agents) are green: push and open its pull request, ready for review
+- Once a worktree's pull request is merged, remove the worktree from disk (`git worktree remove .claude/worktrees/<name>`) and delete its branch, locally and on GitHub. A session that finds the worktree of a merged pull request still on disk removes it the same way, unless a server still runs from it
 - Issue tracker: GitHub Issues, through the `gh` CLI. See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)
 - Triage labels: Matt's five defaults. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md)
 - Domain docs: single-context, one `GLOSSARY.md` and `docs/adr/` at the repo root. See [docs/agents/domain.md](docs/agents/domain.md)
