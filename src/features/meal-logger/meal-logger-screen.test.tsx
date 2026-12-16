@@ -5,6 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
   getOpenThread,
   type OpenThread,
+  parseLogThread,
   sendLogMessage,
 } from "@/lib/data/meal-log";
 
@@ -15,6 +16,7 @@ import { listen, type SpeechHandlers } from "./speech";
 jest.mock("@/lib/data/meal-log", () => ({
   getOpenThread: jest.fn(),
   sendLogMessage: jest.fn(),
+  parseLogThread: jest.fn(),
 }));
 
 // The phone's speech recognizer is native, so tests play its part.
@@ -23,6 +25,7 @@ jest.mock("./speech", () => ({ listen: jest.fn() }));
 const listening = { stop: jest.fn(), cancel: jest.fn() };
 let hearing: SpeechHandlers;
 beforeEach(() => {
+  jest.mocked(parseLogThread).mockResolvedValue();
   jest.mocked(listen).mockImplementation((given) => {
     hearing = given;
     return listening;
@@ -61,9 +64,12 @@ const sentMessages = () =>
 function threadWith(...texts: string[]): OpenThread {
   return {
     id: "thread-1",
+    parseStatus: "parsed",
     messages: texts.map((text, i) => ({ id: `message-${i}`, text })),
   };
 }
+
+const readingDots = () => screen.queryByLabelText("Reading your words");
 
 async function say(text: string) {
   await userEvent.type(
@@ -87,6 +93,7 @@ test("with no open thread, asks what you ate", async () => {
 test("reopens the open thread with its words", async () => {
   jest.mocked(getOpenThread).mockResolvedValue({
     id: "thread-1",
+    parseStatus: "parsed",
     messages: [
       { id: "message-1", text: "Two eggs and toast" },
       { id: "message-2", text: "and a coffee" },
@@ -161,6 +168,64 @@ test("a send that failed keeps the words, and its retry reuses its IDs", async (
   expect(field()).toBeEnabled();
   const [first, retry] = sentMessages();
   expect(retry).toEqual(first);
+});
+
+test("after the words are saved, shows dots while the AI reads them, then asks to confirm", async () => {
+  let finishParse = () => {};
+  jest
+    .mocked(parseLogThread)
+    .mockReturnValue(new Promise((resolve) => (finishParse = () => resolve())));
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({
+      ...threadWith("Two eggs and toast"),
+      parseStatus: "pending",
+    })
+    .mockResolvedValue(threadWith("Two eggs and toast"));
+  await renderScreen();
+
+  await say("Two eggs and toast");
+
+  expect(await screen.findByLabelText("Reading your words")).toBeOnTheScreen();
+  expect(field()).toBeDisabled();
+  const [sent] = sentMessages();
+  expect(jest.mocked(parseLogThread).mock.calls[0][0]).toBe(sent.threadId);
+
+  finishParse();
+
+  expect(
+    await screen.findByText("Everything important recorded for the meal?"),
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByText("Type or speak below to add more."),
+  ).toBeOnTheScreen();
+  expect(readingDots()).not.toBeOnTheScreen();
+  expect(field()).toBeEnabled();
+});
+
+test("reopens a parsed thread at the confirm step", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(threadWith("Two eggs"));
+  await renderScreen();
+
+  expect(
+    await screen.findByText("Everything important recorded for the meal?"),
+  ).toBeOnTheScreen();
+  expect(readingDots()).not.toBeOnTheScreen();
+  expect(parseLogThread).not.toHaveBeenCalled();
+});
+
+test("says so when the AI couldn't read the words", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue({
+    ...threadWith("asdfgh"),
+    parseStatus: "failed",
+  });
+  await renderScreen();
+
+  expect(await screen.findByText("Couldn't read that.")).toBeOnTheScreen();
+  expect(
+    screen.queryByText("Everything important recorded for the meal?"),
+  ).not.toBeOnTheScreen();
 });
 
 test("says so when the open thread can't load", async () => {

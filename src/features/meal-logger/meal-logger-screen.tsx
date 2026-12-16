@@ -6,6 +6,7 @@ import { useOpenThread, useSendLogMessage } from "./api";
 import { InputRow } from "./input-row";
 import { styles } from "./styles";
 import { useKeyboardOverlap } from "./use-keyboard-overlap";
+import { WaveDots } from "./wave-dots";
 
 export function MealLoggerScreen() {
   const { data: thread, isError } = useOpenThread();
@@ -63,6 +64,26 @@ export function MealLoggerScreen() {
               <Text style={styles.userText}>{message.text}</Text>
             </View>
           ))}
+          {sending.isParsing || thread.parseStatus === "pending" ? (
+            <View
+              accessible
+              accessibilityLabel="Reading your words"
+              style={styles.aiBubble}
+            >
+              <WaveDots />
+            </View>
+          ) : thread.parseStatus === "failed" ? (
+            <View style={styles.aiBubble}>
+              <Text style={styles.error}>Couldn&apos;t read that.</Text>
+            </View>
+          ) : (
+            <View style={styles.aiBubble}>
+              <Text style={styles.body}>
+                Everything important recorded for the meal?
+              </Text>
+              <Text style={styles.small}>Type or speak below to add more.</Text>
+            </View>
+          )}
         </ScrollView>
       )}
       {sending.isError ? (
@@ -73,7 +94,7 @@ export function MealLoggerScreen() {
       <InputRow
         onSend={sending.send}
         onRetry={sending.retry}
-        isPending={sending.isPending}
+        isPending={sending.isPending || sending.isParsing}
         isFailed={sending.isError}
       />
     </View>
