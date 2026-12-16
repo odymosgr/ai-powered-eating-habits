@@ -3,7 +3,10 @@ import { act, render, screen, userEvent } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
+  finishLogThread,
+  getLoggedMeal,
   getOpenThread,
+  type LoggedMeal,
   type OpenThread,
   parseLogThread,
   sendLogMessage,
@@ -17,15 +20,52 @@ jest.mock("@/lib/data/meal-log", () => ({
   getOpenThread: jest.fn(),
   sendLogMessage: jest.fn(),
   parseLogThread: jest.fn(),
+  finishLogThread: jest.fn(),
+  getLoggedMeal: jest.fn(),
 }));
 
 // The phone's speech recognizer is native, so tests play its part.
 jest.mock("./speech", () => ({ listen: jest.fn() }));
 
+// Toast with butter, and a coffee: 189 kcal, protein 6.3 g, carbs 30 g, fat 5.075 g.
+const breakfast: LoggedMeal = {
+  id: "meal-1",
+  name: "Breakfast",
+  items: [
+    {
+      key: "toast",
+      parentKey: null,
+      label: "2 slices of toast",
+      quantity: 2,
+      portion: null,
+      nutrition: { kcal: 80, proteinG: 3, carbsG: 15, fatG: 1 },
+    },
+    {
+      key: "coffee",
+      parentKey: null,
+      label: "A coffee",
+      quantity: 1,
+      portion: "normal",
+      nutrition: { kcal: 2, proteinG: 0.3, carbsG: 0, fatG: 0 },
+    },
+    {
+      key: "butter",
+      parentKey: "toast",
+      label: "Butter",
+      quantity: 1,
+      portion: "small",
+      nutrition: { kcal: 36, proteinG: 0, carbsG: 0, fatG: 4.1 },
+    },
+  ],
+  context: ["Today, 08:30", "At home"],
+};
+
 const listening = { stop: jest.fn(), cancel: jest.fn() };
 let hearing: SpeechHandlers;
 beforeEach(() => {
   jest.mocked(parseLogThread).mockResolvedValue();
+  jest.mocked(finishLogThread).mockResolvedValue();
+  jest.mocked(getLoggedMeal).mockResolvedValue(breakfast);
   jest.mocked(listen).mockImplementation((given) => {
     hearing = given;
     return listening;
@@ -379,4 +419,147 @@ test("leaving the screen while listening stops the mic", async () => {
   await screen.unmount();
 
   expect(listening.cancel).toHaveBeenCalled();
+});
+
+const doneButton = () => screen.getByRole("button", { name: "Done" });
+const finishedThreads = () =>
+  jest.mocked(finishLogThread).mock.calls.map(([done]) => done);
+
+test("Done finishes the log, then shows the meal in place of the thread", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(
+    await screen.findByRole("header", { name: "Breakfast" }),
+  ).toBeOnTheScreen();
+  const [done] = finishedThreads();
+  expect(done).toEqual({
+    threadId: "thread-1",
+    mealEventId: expect.any(String),
+  });
+  expect(getLoggedMeal).toHaveBeenCalledWith(done.mealEventId);
+  expect(screen.queryByText("Toast and coffee")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Today · new meal")).not.toBeOnTheScreen();
+  expect(
+    screen.queryByPlaceholderText("Two eggs and toast…"),
+  ).not.toBeOnTheScreen();
+});
+
+test("while Done finishes the log, its button shows dots and can't be tapped again", async () => {
+  let finish = () => {};
+  jest
+    .mocked(finishLogThread)
+    .mockReturnValue(new Promise((resolve) => (finish = () => resolve())));
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(doneButton()).toBeBusy();
+  expect(doneButton()).toBeDisabled();
+  expect(field()).toBeDisabled();
+  expect(screen.queryByText("Done ✓")).not.toBeOnTheScreen();
+
+  await act(async () => finish());
+
+  expect(
+    await screen.findByRole("header", { name: "Breakfast" }),
+  ).toBeOnTheScreen();
+  expect(finishLogThread).toHaveBeenCalledTimes(1);
+});
+
+test("the meal card groups each meal item with its extras, then the context", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  // Each section reads as one: the item, then its extras.
+  expect(
+    await screen.findByLabelText("2 slices of toast, Butter"),
+  ).toBeOnTheScreen();
+  expect(screen.getByLabelText("A coffee")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Today, 08:30, At home")).toBeOnTheScreen();
+});
+
+test("the meal card shows the scaled totals as a rough estimate", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(await screen.findByText("≈ 189 kcal")).toBeOnTheScreen();
+  expect(
+    screen.getByText("Protein 6 g · Carbs 30 g · Fat 5 g"),
+  ).toBeOnTheScreen();
+  expect(screen.getByText("Rough estimate")).toBeOnTheScreen();
+});
+
+test("Log another meal starts afresh", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+  await userEvent.press(
+    await screen.findByRole("button", { name: "Log another meal" }),
+  );
+
+  expect(
+    screen.getByText("Tap the mic and say it in one sentence"),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText("Breakfast")).not.toBeOnTheScreen();
+});
+
+test("a Done that failed says so, and tapping Done again reuses the meal event's ID", async () => {
+  jest
+    .mocked(finishLogThread)
+    .mockRejectedValueOnce(new Error("Network request failed"))
+    .mockResolvedValue();
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(threadWith("Toast and coffee"));
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(
+    await screen.findByText("Couldn't finish the log. Tap Done to try again."),
+  ).toBeOnTheScreen();
+
+  await userEvent.press(doneButton());
+
+  expect(
+    await screen.findByRole("header", { name: "Breakfast" }),
+  ).toBeOnTheScreen();
+  const [first, retry] = finishedThreads();
+  expect(retry).toEqual(first);
+});
+
+test("Done isn't offered until the AI has read the words", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue({
+    ...threadWith("Toast"),
+    parseStatus: "pending",
+  });
+  await renderScreen();
+
+  expect(await screen.findByLabelText("Reading your words")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
 });
