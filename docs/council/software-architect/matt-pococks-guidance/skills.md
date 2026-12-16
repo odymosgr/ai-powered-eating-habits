@@ -89,7 +89,7 @@ Other skills load these; you rarely call them yourself.
      - 🟥 a dropped table, with no columns
      - 🟦 each new or changed RPC function, its inputs as rows and its links named for what it writes ("inserts 1", "sets done")
    - Up to about 10 rows a box: leave out `id` and `user_id`, and fold similar columns into one named row. Each row's comment gives the rule behind the column (a check, a uniqueness, what it means).
-   - Below it: the emoji legend, then up to 4 bullets on what the diagram can't show: the write path, one-way doors, what could fail on existing data. Skip RLS, which every table has.
+   - Below it: the emoji legend, then each RPC function's signature with a numbered list of what it does, step by step, then up to 4 bullets on what the diagram can't show: the write path, one-way doors, what could fail on existing data. Skip RLS, which every table has.
 
 ## Install and update
 
