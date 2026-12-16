@@ -18,9 +18,8 @@ What I did, week by week. Start date: 6 Oct 2026.
 - **Week 5:** Supabase w/ Docker setup. More learning react-native & supabase. Basic sign-in screen.
 - **Week 6:** Matt Pocock's Skills: Introduction, Set-Up. TanStack Query setup for server state cache in client.
 - **Week 7:** CI set-up through GitHub. Worktrees hands-on. First screen with Matt's skills and workflow.
-- **Week 8:** Weight Room shipped. Repo ready for worktrees, one session and PR per feature.
-- **Week 9:** Agents can see the phone and prototype screens. Coding standards. Meal Logger spec, then its first slices: words saved to a log thread, voice input, and the AI reading the words with Claude Haiku.
-- **Weeks 10–11:** My Mac was stolen. Set up a new one from scratch and wrote the setup down below. Haiku parsing for real, its output regrouped for the eye, and every meal now asks where and with whom.
+- **Week 8:** Weight Room shipped. Worktrees setup. Coding standards. Meal Logger spec.
+- **Weeks 9:** My Mac was stolen. And wrote the setup down below. Voice input, saved to a log thread Haiku parsing it.
 
 # Decision Log
 
