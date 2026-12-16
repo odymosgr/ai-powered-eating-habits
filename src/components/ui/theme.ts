@@ -21,6 +21,6 @@ export const fontSizes = {
   button: 17,
   title: 20,
   heading: 26,
-  result: 36,
+  display: 36,
   icon: 18,
 };

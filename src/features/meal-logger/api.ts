@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
-  type FinishedThread,
+  type ThreadToFinish,
   finishLogThread,
   getLoggedMeal,
   getOpenThread,
@@ -84,7 +84,7 @@ export function useLoggedMeal(id: string) {
 export function useFinishLogThread(threadId: string | undefined) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: async (done: FinishedThread) => {
+    mutationFn: async (done: ThreadToFinish) => {
       await finishLogThread(done);
       await queryClient.fetchQuery(loggedMealQuery(done.mealEventId));
     },

@@ -59,12 +59,12 @@ export async function parseLogThread(threadId: string): Promise<void> {
   if (error) throw error;
 }
 
-export type FinishedThread = { threadId: string; mealEventId: string };
+export type ThreadToFinish = { threadId: string; mealEventId: string };
 
 // Done: writes the meal event and its meal items from the active parse, and
 // marks the thread done, in one transaction. A retry reuses the meal event's
 // ID, so one whose first try landed writes nothing twice.
-export async function finishLogThread(done: FinishedThread): Promise<void> {
+export async function finishLogThread(done: ThreadToFinish): Promise<void> {
   const { error } = await supabase.rpc("finish_log_thread", {
     thread_id: done.threadId,
     meal_event_id: done.mealEventId,
@@ -105,8 +105,11 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
     .single();
 
   if (error) throw error;
-  // Done writes a meal only from an active parse, which holds a checked parse output.
-  const parse = data.log_threads?.thread_parses[0]?.output as ParseOutput;
+  // Done writes a meal only from an active parse, which holds a checked parse
+  // output, and a done thread's active parse never changes.
+  const output = data.log_threads?.thread_parses[0]?.output;
+  if (!output) throw new Error(`meal event ${id} has no active parse`);
+  const parse = output as ParseOutput;
   const order = parse.items.map((item) => item.key);
   const labels = new Map(parse.items.map((item) => [item.key, item.label]));
   return {

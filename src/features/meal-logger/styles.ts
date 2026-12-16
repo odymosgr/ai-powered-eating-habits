@@ -133,7 +133,7 @@ export const styles = StyleSheet.create({
   mealName: {
     paddingVertical: 18,
     textAlign: "center",
-    fontSize: fontSizes.result,
+    fontSize: fontSizes.display,
     fontWeight: "700",
     color: colors.text,
   },
@@ -154,7 +154,7 @@ export const styles = StyleSheet.create({
   chipText: { fontSize: fontSizes.body, color: colors.primary },
   totals: { alignItems: "center", gap: 4 },
   kcal: {
-    fontSize: fontSizes.result,
+    fontSize: fontSizes.display,
     fontWeight: "700",
     color: colors.text,
   },
