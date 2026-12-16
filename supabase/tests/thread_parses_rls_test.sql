@@ -14,7 +14,8 @@ insert into public.log_messages (id, user_id, thread_id, text, sent_at) values
    '01900000-0000-7000-8000-0000000000a1', 'and a coffee', '2026-12-07 08:01+02');
 
 select is(
-  (select parse_status from public.log_threads), 'pending',
+  (select parse_status from public.log_threads
+   where id = '01900000-0000-7000-8000-0000000000a1'), 'pending',
   'a new thread waits for its parse'
 );
 
