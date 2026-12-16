@@ -32,13 +32,8 @@ function breakfast(): ParseOutput {
         name: "Egg",
         label: "2 eggs",
         status: "stated",
-        quantity: 2,
-        unit: "egg",
-        portion: null,
-        kcal: 78,
-        proteinG: 6.3,
-        fatG: 5.3,
-        carbsG: 0.6,
+        amount: { quantity: 2, unit: "egg", portion: null },
+        nutrition: { kcal: 78, proteinG: 6.3, carbsG: 0.6, fatG: 5.3 },
       },
       {
         key: "toast",
@@ -46,13 +41,8 @@ function breakfast(): ParseOutput {
         name: "Toast",
         label: "2 slices of toast",
         status: "stated",
-        quantity: 2,
-        unit: "slice",
-        portion: null,
-        kcal: 80,
-        proteinG: 3,
-        fatG: 1,
-        carbsG: 15,
+        amount: { quantity: 2, unit: "slice", portion: null },
+        nutrition: { kcal: 80, proteinG: 3, carbsG: 15, fatG: 1 },
       },
       {
         key: "butter",
@@ -60,16 +50,13 @@ function breakfast(): ParseOutput {
         name: "Butter",
         label: "Butter",
         status: "inferred",
-        quantity: 1,
-        unit: "pat",
-        portion: "normal",
-        kcal: 36,
-        proteinG: 0,
-        fatG: 4.1,
-        carbsG: 0,
+        amount: { quantity: 1, unit: "pat", portion: "normal" },
+        nutrition: { kcal: 36, proteinG: 0, carbsG: 0, fatG: 4.1 },
       },
     ],
-    context: [{ key: "home", label: "At home", status: "inferred" }],
+    context: [
+      { key: "home", kind: "place", label: "At home", status: "stated" },
+    ],
     questions: [
       {
         key: "bread",
@@ -84,6 +71,13 @@ function breakfast(): ParseOutput {
         itemKey: "eggs",
         sets: "quantity",
         answers: ["1", "2", "3", "4"],
+      },
+      {
+        key: "company",
+        text: "Who were you with?",
+        itemKey: null,
+        sets: "company",
+        answers: ["alone", "family", "friends"],
       },
     ],
   };
@@ -108,22 +102,18 @@ test("saves the LLM's parse of the thread", async () => {
 
 test("rounds kcal to whole numbers and grams to one decimal", async () => {
   const output = breakfast();
-  output.items[0] = {
-    ...output.items[0],
+  output.items[0].nutrition = {
     kcal: 77.6,
     proteinG: 6.28,
-    fatG: 5.34,
     carbsG: 0.55,
+    fatG: 5.34,
   };
 
   const result = await parseThread(thread, replying(output));
 
-  expect(result.outcome === "parsed" && result.output.items[0]).toMatchObject({
-    kcal: 78,
-    proteinG: 6.3,
-    fatG: 5.3,
-    carbsG: 0.6,
-  });
+  expect(
+    result.outcome === "parsed" && result.output.items[0].nutrition,
+  ).toEqual({ kcal: 78, proteinG: 6.3, carbsG: 0.6, fatG: 5.3 });
 });
 
 test("an LLM call that throws becomes a failed parse", async () => {
@@ -141,8 +131,17 @@ test.each([
   ["not an object", "Breakfast"],
   ["a missing field", { ...breakfast(), occasion: undefined }],
   ["an unknown occasion", { ...breakfast(), occasion: "brunch" }],
-  ["a negative calorie count", withItem(0, { kcal: -5 })],
-  ["a quantity over 100", withItem(0, { quantity: 500 })],
+  [
+    "a negative calorie count",
+    withItem(0, {
+      nutrition: { kcal: -5, proteinG: 6.3, carbsG: 0.6, fatG: 5.3 },
+    }),
+  ],
+  [
+    "a quantity over 100",
+    withItem(0, { amount: { quantity: 500, unit: "egg", portion: null } }),
+  ],
+  ["an unknown context kind", withContext(0, { kind: "mood" as "other" })],
   ["a clock time that isn't one", withEatenAt({ time: "25:99" })],
 ])("off-schema output (%s) becomes a failed parse", async (_, reply) => {
   expect(await parseThread(thread, replying(reply))).toEqual({
@@ -182,6 +181,11 @@ test.each([
     "a portion answer that isn't a portion",
     withQuestion(1, { sets: "portion", answers: ["small", "huge"] }),
   ],
+  [
+    "a place answer that isn't on the list",
+    withQuestion(2, { sets: "place", answers: ["home", "the moon"] }),
+  ],
+  ["a company question about an item", withQuestion(2, { itemKey: "eggs" })],
 ])("broken references (%s) become a failed parse", async (_, reply) => {
   expect(await parseThread(thread, replying(reply))).toEqual({
     outcome: "failed",
@@ -201,6 +205,7 @@ test("more than 5 questions are cut to 5", async () => {
 
   const result = await parseThread(thread, replying(output));
 
+  // The company question code adds takes the fifth place.
   expect(
     result.outcome === "parsed" && result.output.questions.map((q) => q.key),
   ).toEqual([
@@ -208,8 +213,70 @@ test("more than 5 questions are cut to 5", async () => {
     "question-2",
     "question-3",
     "question-4",
-    "question-5",
+    "with-whom",
   ]);
+});
+
+test("asks where and with whom when the words don't say", async () => {
+  const output = breakfast();
+  output.context = [];
+  output.questions = output.questions.filter((q) => q.sets !== "company");
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(
+    result.outcome === "parsed" &&
+      result.output.questions.map((q) => [q.key, q.sets, q.answers]),
+  ).toEqual([
+    ["bread", null, ["White", "Whole-grain", "Sourdough"]],
+    ["egg-count", "quantity", ["1", "2", "3", "4"]],
+    ["where", "place", ["home", "work", "restaurant", "onTheGo", "elsewhere"]],
+    [
+      "with-whom",
+      "company",
+      ["alone", "family", "friends", "colleagues", "others"],
+    ],
+  ]);
+});
+
+test("a stated place or company needs no question", async () => {
+  const output = breakfast();
+  output.context.push({
+    key: "friends",
+    kind: "company",
+    label: "With friends",
+    status: "stated",
+  });
+  output.questions = output.questions.filter((q) => q.sets !== "company");
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(
+    result.outcome === "parsed" && result.output.questions.map((q) => q.key),
+  ).toEqual(["bread", "egg-count"]);
+});
+
+test("a guessed place is still asked about", async () => {
+  const output = withContext(0, { status: "inferred" });
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(
+    result.outcome === "parsed" && result.output.questions.map((q) => q.sets),
+  ).toEqual([null, "quantity", "company", "place"]);
+});
+
+test("an added question takes a free key", async () => {
+  const output = breakfast();
+  output.context = [];
+  output.items[2] = { ...output.items[2], key: "where" };
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(
+    result.outcome === "parsed" &&
+      result.output.questions.find((q) => q.sets === "place")?.key,
+  ).toBe("where-2");
 });
 
 test("with no time in the words, the meal was eaten at the log time", async () => {
@@ -285,6 +352,15 @@ function withQuestion(
 ): ParseOutput {
   const output = breakfast();
   output.questions[index] = { ...output.questions[index], ...change };
+  return output;
+}
+
+function withContext(
+  index: number,
+  change: Partial<ParseOutput["context"][number]>,
+): ParseOutput {
+  const output = breakfast();
+  output.context[index] = { ...output.context[index], ...change };
   return output;
 }
 

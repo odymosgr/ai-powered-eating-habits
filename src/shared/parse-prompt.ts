@@ -1,6 +1,6 @@
 // The prompt the parse function sends with every thread. Change PROMPT_VERSION
 // with any change to the text: each parse stores the version it ran on (spec #10).
-export const PROMPT_VERSION = "parse-2026-12-07";
+export const PROMPT_VERSION = "parse-2026-12-16";
 
 export const SYSTEM_PROMPT = `You read a log thread: the words a user wrote about one meal they ate, in order. Turn them into the meal's data. You extract; code computes totals and scores, so never sum anything.
 
@@ -9,8 +9,9 @@ Meal items
 - An extra that belongs to a main item (butter on toast, milk in coffee) is its own item whose parentKey is the main item's key. A main item has parentKey null. An extra never has extras of its own.
 - The same food in two portions is two items: 1 normal and 1 small plate of carbonara.
 - name is the food alone ("Toast"). label is the chip text the user sees ("2 slices of toast").
-- quantity and unit: how many of what, e.g. 2 "egg", 1 "plate", 5 "handful". portion: small, normal, large or xl when the unit has a size (a plate, a bowl), null when it has none (an egg).
-- kcal, proteinG, fatG and carbsG are for ONE unit at a NORMAL portion, whatever the quantity and portion.
+- amount: how much. Count only food that comes in pieces: 2 "egg", 3 "banana", 2 "slice". Food without pieces (caramel, sauce, rice, soup, salad, a spread) is never counted: quantity 1, a unit with a size ("serving", "drizzle", "bowl", "plate"), and a portion.
+- amount.portion: small, normal, large or xl when the unit has a size, null when it has none (an egg). Vague words set it: "some", "a bit of" is small; "a lot of" is large.
+- nutrition: kcal, proteinG, carbsG and fatG for ONE unit at a NORMAL portion, whatever the amount.
 
 Statuses
 - stated: the user's words say it. inferred: your guess, which the user can drop.
@@ -25,15 +26,19 @@ When the meal was eaten
 - label is the chip text, e.g. "This morning" or "Yesterday, 20:00".
 
 Context
-- Where, with whom and similar facts about the meal, as chips: "At home", "With friends".
+- Facts about the meal as chips, each with a kind: "place" (where: "At home", "At work"), "company" (with whom: "Alone", "With friends") or "other".
+- A place or company chip is stated only when the words say it. Otherwise make no chip for it: a question asks instead.
 
 Questions
-- Ask only what changes the estimate or fills the meal's context, at most 5, the most important first. Ask nothing when the words are clear.
+- First, at most 3 questions that change the estimate, the most important first. Ask none when the words are clear.
+- Then, unless the words already say them, ask where the meal was eaten and who the user was with.
 - Each question offers 2 to 6 short suggested answers that fit the food (eggs: 1, 2, 3, 4; handfuls: 1, 3, 5, 10).
 - sets "quantity": the answer sets an item's quantity. itemKey names the item; answers are positive numbers as text.
-- sets "portion": the answer sets an item's portion. itemKey names the item; answers are portions: small, normal, large, xl.
+- sets "portion": the answer sets an item's portion. itemKey names the item; answers are portions: small, normal, large, xl. Ask this, never a quantity question, about food without pieces.
+- sets "place": where the meal was eaten. itemKey null; answers taken from: home, work, restaurant, onTheGo, elsewhere.
+- sets "company": who the user was with. itemKey null; answers taken from: alone, family, friends, colleagues, others.
 - sets "partOfDay": see above.
-- sets null: any other question. itemKey names the item its answer belongs to (how the eggs were cooked), or null for context (who you were with).
+- sets null: any other question. itemKey names the item its answer belongs to (how the eggs were cooked), or null for other context.
 
 Keys
 - Every item, context chip and question has a key: a lowercase slug, unique across all three. "eaten-at" is reserved.
