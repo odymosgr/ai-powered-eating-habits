@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  type ThreadToFinish,
+  finishLogThread,
+  getLoggedMeal,
   getOpenThread,
   parseLogThread,
   sendLogMessage,
@@ -12,7 +15,15 @@ import { newId } from "@/lib/ids";
 const mealLogKeys = {
   all: ["mealLog"] as const,
   openThread: ["mealLog", "openThread"] as const,
+  loggedMeal: (id: string) => ["mealLog", "loggedMeal", id] as const,
 };
+
+// A meal is written once, by Done, and never changes.
+const loggedMealQuery = (id: string) => ({
+  queryKey: mealLogKeys.loggedMeal(id),
+  queryFn: () => getLoggedMeal(id),
+  staleTime: Infinity,
+});
 
 export function useOpenThread() {
   return useQuery({ queryKey: mealLogKeys.openThread, queryFn: getOpenThread });
@@ -61,5 +72,45 @@ export function useSendLogMessage(threadId: string | undefined) {
     isPending: mutation.isPending,
     isError: mutation.isError,
     isParsing: parsing.isPending,
+  };
+}
+
+export function useLoggedMeal(id: string) {
+  return useQuery(loggedMealQuery(id));
+}
+
+// Done: finishes the open thread into a meal event, then fetches the meal, so
+// Done stays busy until the meal can show (spec #10, UI).
+export function useFinishLogThread(threadId: string | undefined) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: async (done: ThreadToFinish) => {
+      await finishLogThread(done);
+      await queryClient.fetchQuery(loggedMealQuery(done.mealEventId));
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: mealLogKeys.openThread }),
+  });
+
+  function finish() {
+    if (!threadId) return;
+    // A retry reuses the meal event's ID: the first try may have landed, with
+    // only its reply lost.
+    const retry =
+      mutation.isError && mutation.variables?.threadId === threadId
+        ? mutation.variables
+        : undefined;
+    mutation.mutate(retry ?? { threadId, mealEventId: newId() });
+  }
+
+  return {
+    finish,
+    // Back to a new meal.
+    reset: mutation.reset,
+    isFinishing: mutation.isPending,
+    isError: mutation.isError,
+    mealEventId: mutation.isSuccess
+      ? mutation.variables.mealEventId
+      : undefined,
   };
 }

@@ -101,4 +101,67 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   roundButtonText: { fontSize: fontSizes.icon, color: colors.onPrimary },
+
+  // Buttons
+  primaryButton: {
+    height: 52,
+    borderRadius: 12,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primary,
+  },
+  // Done while the log is finalized: soft blue, with blue dots.
+  primaryButtonBusy: { backgroundColor: colors.fill },
+  primaryButtonText: {
+    fontSize: fontSizes.button,
+    fontWeight: "600",
+    color: colors.onPrimary,
+  },
+
+  // Result
+  result: { flex: 1, backgroundColor: colors.canvas },
+  resultContent: { padding: 16 },
+  card: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.background,
+    paddingHorizontal: 18,
+  },
+  // The meal's name, at the calories' size.
+  mealName: {
+    paddingVertical: 18,
+    textAlign: "center",
+    fontSize: fontSizes.display,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  section: {
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderColor: colors.border,
+  },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.background,
+  },
+  chipText: { fontSize: fontSizes.body, color: colors.primary },
+  totals: { alignItems: "center", gap: 4 },
+  kcal: {
+    fontSize: fontSizes.display,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  footer: {
+    padding: 16,
+    borderTopWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
 });

@@ -7,7 +7,7 @@ import { DOT_LIFT, styles } from "./styles";
 const STEP_MS = 160;
 const RISE_MS = 320;
 
-export function WaveDots() {
+export function WaveDots({ color }: { color?: string }) {
   const [heights] = useState(() => [0, 1, 2].map(() => new Animated.Value(0)));
 
   useEffect(() => {
@@ -39,6 +39,7 @@ export function WaveDots() {
           key={i}
           style={[
             styles.dot,
+            color !== undefined && { backgroundColor: color },
             {
               transform: [
                 {

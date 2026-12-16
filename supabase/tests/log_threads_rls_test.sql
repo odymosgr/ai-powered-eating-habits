@@ -6,8 +6,8 @@ insert into auth.users (id, email) values
   ('22222222-2222-2222-2222-222222222222', 'other@test.local');
 
 -- A finished thread of the owner's, inserted before switching role: clients can't set the state.
-insert into public.log_threads (id, user_id, timezone, state) values
-  ('01900000-0000-7000-8000-0000000000a9', '11111111-1111-1111-1111-111111111111', 'Europe/Athens', 'done');
+insert into public.log_threads (id, user_id, timezone, state, done_at) values
+  ('01900000-0000-7000-8000-0000000000a9', '11111111-1111-1111-1111-111111111111', 'Europe/Athens', 'done', now());
 
 -- Act as the owner.
 set local role authenticated;

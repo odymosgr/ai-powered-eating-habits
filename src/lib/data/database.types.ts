@@ -100,6 +100,7 @@ export type Database = {
       };
       log_threads: {
         Row: {
+          done_at: string | null;
           id: string;
           parse_requested_at: string;
           parse_status: string;
@@ -110,6 +111,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          done_at?: string | null;
           id: string;
           parse_requested_at?: string;
           parse_status?: string;
@@ -119,6 +121,7 @@ export type Database = {
           user_id?: string;
         };
         Update: {
+          done_at?: string | null;
           id?: string;
           parse_requested_at?: string;
           parse_status?: string;
@@ -128,6 +131,118 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [];
+      };
+      meal_events: {
+        Row: {
+          eaten_at: string;
+          id: string;
+          logged_at: string;
+          name: string;
+          occasion: string;
+          part_of_day: string | null;
+          thread_id: string;
+          timezone: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          eaten_at: string;
+          id: string;
+          logged_at?: string;
+          name: string;
+          occasion: string;
+          part_of_day?: string | null;
+          thread_id: string;
+          timezone: string;
+          user_id?: string;
+        };
+        Update: {
+          eaten_at?: string;
+          id?: string;
+          logged_at?: string;
+          name?: string;
+          occasion?: string;
+          part_of_day?: string | null;
+          thread_id?: string;
+          timezone?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meal_events_thread_fkey";
+            columns: ["user_id", "thread_id"];
+            isOneToOne: true;
+            referencedRelation: "log_threads";
+            referencedColumns: ["user_id", "id"];
+          },
+        ];
+      };
+      meal_items: {
+        Row: {
+          carbs_g: number;
+          fat_g: number;
+          id: string;
+          kcal: number;
+          key: string;
+          meal_event_id: string;
+          name: string;
+          parent_key: string | null;
+          portion: string | null;
+          protein_g: number;
+          quantity: number;
+          status: string;
+          unit: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          carbs_g: number;
+          fat_g: number;
+          id: string;
+          kcal: number;
+          key: string;
+          meal_event_id: string;
+          name: string;
+          parent_key?: string | null;
+          portion?: string | null;
+          protein_g: number;
+          quantity: number;
+          status: string;
+          unit: string;
+          user_id?: string;
+        };
+        Update: {
+          carbs_g?: number;
+          fat_g?: number;
+          id?: string;
+          kcal?: number;
+          key?: string;
+          meal_event_id?: string;
+          name?: string;
+          parent_key?: string | null;
+          portion?: string | null;
+          protein_g?: number;
+          quantity?: number;
+          status?: string;
+          unit?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meal_items_meal_event_fkey";
+            columns: ["user_id", "meal_event_id"];
+            isOneToOne: false;
+            referencedRelation: "meal_events";
+            referencedColumns: ["user_id", "id"];
+          },
+          {
+            foreignKeyName: "meal_items_parent_fkey";
+            columns: ["user_id", "meal_event_id", "parent_key"];
+            isOneToOne: false;
+            referencedRelation: "meal_items";
+            referencedColumns: ["user_id", "meal_event_id", "key"];
+          },
+        ];
       };
       thread_parses: {
         Row: {
@@ -200,6 +315,10 @@ export type Database = {
       };
     };
     Functions: {
+      finish_log_thread: {
+        Args: { meal_event_id: string; thread_id: string };
+        Returns: undefined;
+      };
       save_thread_parse: {
         Args: {
           error: string;

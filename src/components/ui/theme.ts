@@ -10,6 +10,7 @@ export const colors = {
   primary: "#2f6fed",
   fill: "#dce7fd",
   aiBubble: "#f1f3f7",
+  canvas: "#f6f7fa",
   onPrimary: "#ffffff",
   error: "#c62828",
 };
@@ -20,5 +21,6 @@ export const fontSizes = {
   button: 17,
   title: 20,
   heading: 26,
+  display: 36,
   icon: 18,
 };

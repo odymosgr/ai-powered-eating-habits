@@ -82,6 +82,14 @@ Other skills load these; you rarely call them yourself.
 2. **New to you.** A PR description ends with up to 3 concepts the diff uses that I haven't met yet, each linked to its line and explained in one sentence.
 3. **The glossary starts from the product plan.** `domain-modeling` drafts a new term from [product-plan.md](../../../product-plan.md)'s wording; the plan then links to the glossary instead of defining the term again.
 4. **A new or reshaped screen is prototyped before the spec.** After `/grill-with-docs`, `prototype` builds its UI variants, which I flip through on my phone. The winner's layout and copy go into `/to-spec`.
+5. **A pull request with a migration has a "Database changes" section,** after Summary. Example: [PR #28](https://github.com/odymosgr/ai-powered-eating-habits/pull/28).
+   - One Mermaid `erDiagram` for all its migrations. The colour is an emoji in each box's name (`meal_events["🟩 meal_events"]`), since GitHub may run a Mermaid too old for `classDef` in ER diagrams:
+     - 🟩 a new table, with all its columns
+     - 🟨 an altered table, with only its added or changed columns, plus "removed" rows
+     - 🟥 a dropped table, with no columns
+     - 🟦 each new or changed RPC function, its inputs as rows and its links named for what it writes ("inserts 1", "sets done")
+   - Up to about 10 rows a box: leave out `id` and `user_id`, and fold similar columns into one named row. Each row's comment gives the rule behind the column (a check, a uniqueness, what it means).
+   - Below it: the emoji legend, then each RPC function's signature with a numbered list of what it does, step by step, then up to 4 bullets on what the diagram can't show: the write path, one-way doors, what could fail on existing data. Skip RLS, which every table has.
 
 ## Install and update
 
