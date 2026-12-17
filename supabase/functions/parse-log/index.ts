@@ -5,17 +5,19 @@ import { withSupabase } from "@supabase/server";
 import { generateText, Output } from "ai";
 
 import { parseOutputSchema } from "../../../src/shared/parse-output.ts";
-import { PROMPT_VERSION } from "../../../src/shared/parse-prompt.ts";
+import {
+  PARSE_MODEL,
+  PROMPT_VERSION,
+} from "../../../src/shared/parse-prompt.ts";
 import { type Llm, parseThread } from "../../../src/shared/parse-thread.ts";
 import { uuidV7 } from "../../../src/shared/uuid-v7.ts";
 
-const MODEL = "claude-haiku-5-5";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // The key comes from ANTHROPIC_API_KEY in the function's secrets.
 const llm: Llm = async ({ system, prompt }) => {
   const { output } = await generateText({
-    model: anthropic(MODEL),
+    model: anthropic(PARSE_MODEL),
     system,
     prompt,
     output: Output.object({ schema: parseOutputSchema }),
@@ -100,7 +102,7 @@ export default {
       output: result.outcome === "parsed" ? result.output : null,
       error: result.outcome === "failed" ? result.error.slice(0, 2000) : null,
       prompt_version: PROMPT_VERSION,
-      model: MODEL,
+      model: PARSE_MODEL,
     });
     if (saved.error) throw saved.error;
 
