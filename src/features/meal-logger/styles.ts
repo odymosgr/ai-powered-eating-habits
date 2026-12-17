@@ -214,7 +214,7 @@ export const styles = StyleSheet.create({
     color: colors.text,
   },
   comment: {
-    // 12 at the sides keeps each comment line whole on a 360-wide phone.
+    // 12 at the sides keeps each bold comment line whole on a 360-wide phone.
     paddingVertical: 16,
     paddingHorizontal: 12,
     borderRadius: 16,
@@ -223,7 +223,8 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.successFill,
   },
   commentText: {
-    fontSize: fontSizes.button,
+    fontSize: fontSizes.body,
+    fontWeight: "700",
     color: colors.text,
     textAlign: "center",
   },

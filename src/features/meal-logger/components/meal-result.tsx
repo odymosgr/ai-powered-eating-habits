@@ -23,6 +23,8 @@ const DROP_MS = 650;
 // The card grows from halfway through the drop, landing just after the comment.
 const GROW_DELAY_MS = DROP_MS * 0.5;
 const GROW_MS = DROP_MS * 0.65;
+// The comment starts popping in as "Success!" is nearly gone.
+const SAY_DELAY_MS = DROP_MS * 0.75;
 
 // The meal after Done, fading in where the thread was. A "Success!" box pops in
 // under confetti where the card will be, holds, then drops below it, its text
@@ -57,11 +59,11 @@ export function MealResult({
 
   useEffect(() => {
     if (cardHeight === 0) return;
-    const spring = (value: Animated.Value) =>
+    const spring = (value: Animated.Value, tension = 120) =>
       Animated.spring(value, {
         toValue: 1,
         friction: 5,
-        tension: 120,
+        tension,
         useNativeDriver: true,
       });
     const reveal = Animated.sequence([
@@ -82,8 +84,8 @@ export function MealResult({
             useNativeDriver: true,
           }),
         ]),
+        Animated.sequence([Animated.delay(SAY_DELAY_MS), spring(say, 180)]),
       ]),
-      spring(say),
     ]);
     reveal.start();
     return () => reveal.stop();
