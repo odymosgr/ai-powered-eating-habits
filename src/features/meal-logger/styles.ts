@@ -148,6 +148,9 @@ export const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 1.5,
+    // Set, not left to the default: Android keeps a dashed border once the
+    // dashed style is removed, as when a guess is kept.
+    borderStyle: "solid",
     borderColor: colors.primary,
     backgroundColor: colors.background,
   },
