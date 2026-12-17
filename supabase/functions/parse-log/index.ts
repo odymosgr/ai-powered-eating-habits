@@ -1,5 +1,7 @@
 // The parse function (spec #10, Flow): marks the thread pending, reads it,
-// has the LLM parse it, and saves the checked parse before replying.
+// has the LLM parse it, and saves the checked parse before replying. The phone
+// calls it with the user's JWT; the sweeper with the secret key, naming only
+// the thread.
 import { anthropic } from "@ai-sdk/anthropic";
 import { withSupabase } from "@supabase/server";
 import { generateText, Output } from "ai";
@@ -27,7 +29,7 @@ const llm: Llm = async ({ system, prompt }) => {
 };
 
 export default {
-  fetch: withSupabase({ auth: "user" }, async (req, ctx) => {
+  fetch: withSupabase({ auth: ["user", "secret"] }, async (req, ctx) => {
     const body = await req.json().catch(() => null);
     const threadId = body?.threadId;
     if (typeof threadId !== "string" || !UUID.test(threadId)) {
@@ -36,7 +38,27 @@ export default {
         { status: 400 },
       );
     }
-    const userId = ctx.userClaims!.id;
+    const isUser = ctx.authMode === "user";
+    let userId: string;
+    if (isUser) {
+      userId = ctx.userClaims!.id;
+    } else {
+      // The sweeper names only the thread. Thread IDs are made on the phone,
+      // so two users' open threads could share one: then neither is swept.
+      const owner = await ctx.supabaseAdmin
+        .from("log_threads")
+        .select("user_id")
+        .eq("id", threadId)
+        .eq("state", "open")
+        .limit(2);
+      if (owner.error) throw owner.error;
+      if (owner.data.length !== 1) {
+        return Response.json({ error: "no such open thread" }, { status: 404 });
+      }
+      userId = owner.data[0].user_id;
+    }
+    // A user's reads go through their own client, so RLS checks them too.
+    const reader = isUser ? ctx.supabase : ctx.supabaseAdmin;
 
     // The secret-key client bypasses RLS, so every query names the user.
     const marked = await ctx.supabaseAdmin
@@ -54,22 +76,24 @@ export default {
       return Response.json({ error: "no such open thread" }, { status: 404 });
     }
 
-    // Reads go through the user's own client, so RLS checks them too.
     const [thread, messages, active] = await Promise.all([
-      ctx.supabase
+      reader
         .from("log_threads")
         .select("timezone")
+        .eq("user_id", userId)
         .eq("id", threadId)
         .single(),
-      ctx.supabase
+      reader
         .from("log_messages")
         .select("id, text, sent_at")
+        .eq("user_id", userId)
         .eq("thread_id", threadId)
         .order("sent_at")
         .order("id"),
-      ctx.supabase
+      reader
         .from("thread_parses")
         .select("output")
+        .eq("user_id", userId)
         .eq("thread_id", threadId)
         .eq("is_active", true)
         .maybeSingle(),

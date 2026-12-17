@@ -11,10 +11,12 @@ create function pg_temp.parsed_thread(thread uuid)
   returns void
   language sql
 as $$
-  insert into public.log_threads (id, user_id, timezone, started_at, parse_status)
-    values (thread, '11111111-1111-1111-1111-111111111111', 'Europe/Athens', '2026-12-07 10:00+02', 'parsed');
+  insert into public.log_threads (id, user_id, timezone, started_at)
+    values (thread, '11111111-1111-1111-1111-111111111111', 'Europe/Athens', '2026-12-07 10:00+02');
   insert into public.log_messages (id, user_id, thread_id, text)
     values (thread, '11111111-1111-1111-1111-111111111111', thread, 'Breakfast and a coffee');
+  -- Saving words marks the thread pending; the parse below reads them.
+  update public.log_threads set parse_status = 'parsed' where id = thread;
   insert into public.thread_parses
       (id, user_id, thread_id, message_id, outcome, output, prompt_version, model, is_active)
     values (thread, '11111111-1111-1111-1111-111111111111', thread, thread, 'parsed',
