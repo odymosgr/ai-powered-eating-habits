@@ -373,20 +373,48 @@ test("coming back while the AI still reads the words doesn't ask it again", asyn
   expect(parseLogThread).toHaveBeenCalledTimes(1);
 });
 
-test("Done waits while added words are unread, even once the call has broken", async () => {
+// What the server holds after "and a coffee" is saved: the thread still reads
+// "parsed", since only the parse function marks it pending.
+function withUnreadAddMore(): OpenThread {
+  const read = threadWith("Two eggs");
+  return {
+    ...read,
+    messages: [...read.messages, { id: "message-1", text: "and a coffee" }],
+  };
+}
+
+test("an Add more whose parse call breaks shows Retry, and Done waits", async () => {
   jest
     .mocked(parseLogThread)
     .mockRejectedValue(new Error("Network request failed"));
-  const read = threadWith("Two eggs");
-  jest.mocked(getOpenThread).mockResolvedValue({
-    ...read,
-    parseStatus: "pending",
-    messages: [...read.messages, { id: "message-1", text: "and a coffee" }],
-  });
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Two eggs"))
+    .mockResolvedValue(withUnreadAddMore());
   await renderScreen();
 
+  await say("and a coffee");
+
   expect(await screen.findByText("Couldn't read that.")).toBeOnTheScreen();
+  expect(retryReading()).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
+  expect(parseLogThread).toHaveBeenCalledTimes(2);
+});
+
+test("opening on added words no parse has read has the AI read them", async () => {
+  const read = threadWith("Two eggs");
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(withUnreadAddMore())
+    .mockResolvedValue({
+      ...withUnreadAddMore(),
+      parses: [{ ...read.parses[0], messageId: "message-1" }],
+    });
+  await renderScreen();
+
+  expect(await screen.findByRole("button", { name: "Done" })).toBeOnTheScreen();
+  expect(parseLogThread).toHaveBeenCalledTimes(1);
+  expect(parseLogThread).toHaveBeenCalledWith("thread-1");
 });
 
 test("a failed parse and a failed send each keep their own Retry", async () => {

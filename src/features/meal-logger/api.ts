@@ -14,6 +14,7 @@ import {
   finishLogThread,
   getLoggedMeal,
   getOpenThread,
+  type OpenThread,
   parseLogThread,
   saveThreadChoices,
   sendLogMessage,
@@ -65,13 +66,13 @@ export function useParseLogThread() {
     predicate: (call) => call.state.variables === thread?.id,
   });
 
-  const isPending = thread?.parseStatus === "pending";
-  // A pending thread with no call in flight, that this screen hasn't asked
+  const isUnread = !!thread && hasUnreadWords(thread);
+  // An unread thread with no call in flight, that this screen hasn't asked
   // about, was left mid-parse (the app closed, or the call died): it's read
   // again on opening. Once asked, only Retry asks again, or a failing call
   // would keep the dots up forever. A cached status waits for the refetch.
   const stalledId =
-    isPending &&
+    isUnread &&
     isFetchedAfterMount &&
     callsInFlight === 0 &&
     mutation.variables !== thread.id
@@ -87,13 +88,25 @@ export function useParseLogThread() {
     mutation.isPending ||
     callsInFlight > 0 ||
     stalledId !== undefined ||
-    (isPending && !isFetchedAfterMount);
+    (isUnread && !isFetchedAfterMount);
   return {
     parse: mutate,
     retry: () => thread && mutate(thread.id),
     isParsing,
-    canRetry: !isParsing && (isPending || thread?.parseStatus === "failed"),
+    canRetry: !isParsing && (isUnread || thread?.parseStatus === "failed"),
   };
+}
+
+// Words no parse has read yet: a thread marked pending, or added words saved
+// while the thread still reads "parsed", since only the parse function marks
+// it pending (spec #10, Flow).
+function hasUnreadWords(thread: OpenThread) {
+  if (thread.parseStatus === "pending") return true;
+  const active = thread.parses.find((parse) => parse.isActive);
+  return (
+    thread.parseStatus === "parsed" &&
+    active?.messageId !== thread.messages.at(-1)?.id
+  );
 }
 
 // Saves the words, then has the AI read them: save, then call, then wait
