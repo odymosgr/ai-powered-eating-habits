@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'owner@test.local'),
@@ -88,6 +88,14 @@ select results_eq(
        ('coffee', null, 'Coffee', 1::numeric, 'cup', 'normal', 2, 0.3::numeric, 0::numeric, 0::numeric, 'stated'),
        ('toast', null, 'Toast', 2::numeric, 'slice', null, 80, 3::numeric, 15::numeric, 1::numeric, 'stated') $$,
   'Done writes the meal items, the extra linked to its main item, and a kept guess as confirmed'
+);
+select ok(
+  (select comment in (
+     'Good job on logging your meal!',
+     'Logged! Every meal you log teaches us more about your habits.',
+     'Nice, that''s one more meal on the map. Keep it up!')
+   from public.meal_events where id = '01900000-0000-7000-8000-0000000000e1'),
+  'Done saves a dietitian comment from the fixed list'
 );
 select is(
   (select count(distinct meal_event_id) from public.meal_items

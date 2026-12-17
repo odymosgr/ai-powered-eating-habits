@@ -72,6 +72,7 @@ const breakfast: LoggedMeal = {
   ],
   questions: [],
   replies: [],
+  comment: "Good job on logging your meal!",
 };
 
 const listening = { stop: jest.fn(), cancel: jest.fn() };
@@ -712,6 +713,20 @@ test("the meal card shows the scaled totals as a rough estimate", async () => {
     screen.getByText("Protein 6 g · Carbs 30 g · Fat 5 g"),
   ).toBeOnTheScreen();
   expect(screen.getByText("Rough estimate")).toBeOnTheScreen();
+});
+
+test("the meal comes with the dietitian's comment saved on it", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(
+    await screen.findByText("Good job on logging your meal!"),
+  ).toBeOnTheScreen();
 });
 
 test("Log another meal starts afresh", async () => {

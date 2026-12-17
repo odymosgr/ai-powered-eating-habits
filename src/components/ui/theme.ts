@@ -13,6 +13,8 @@ export const colors = {
   canvas: "#f6f7fa",
   onPrimary: "#ffffff",
   error: "#c62828",
+  success: "#2e9d5b",
+  successFill: "#effaf3",
 };
 
 export const fontSizes = {

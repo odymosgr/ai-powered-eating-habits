@@ -134,6 +134,7 @@ export type Database = {
       };
       meal_events: {
         Row: {
+          comment: string;
           eaten_at: string;
           id: string;
           logged_at: string;
@@ -146,6 +147,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          comment?: string;
           eaten_at: string;
           id: string;
           logged_at?: string;
@@ -157,6 +159,7 @@ export type Database = {
           user_id?: string;
         };
         Update: {
+          comment?: string;
           eaten_at?: string;
           id?: string;
           logged_at?: string;

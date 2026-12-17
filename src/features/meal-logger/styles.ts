@@ -5,6 +5,8 @@ import { colors, fontSizes } from "@/components/ui/theme";
 const ROUND_BUTTON = 44;
 const DOT = 8;
 export const DOT_LIFT = 5;
+// Between the meal card and the comment below it.
+export const RESULT_GAP = 20;
 
 export const styles = StyleSheet.create({
   // Shared
@@ -165,7 +167,7 @@ export const styles = StyleSheet.create({
 
   // Result
   result: { flex: 1, backgroundColor: colors.canvas },
-  resultContent: { padding: 16 },
+  resultContent: { padding: 16, gap: RESULT_GAP },
   card: {
     borderRadius: 18,
     borderWidth: 1.5,
@@ -211,6 +213,28 @@ export const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.text,
   },
+  comment: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.success,
+    backgroundColor: colors.successFill,
+  },
+  commentText: {
+    fontSize: fontSizes.button,
+    color: colors.text,
+    textAlign: "center",
+  },
+  // Over the whole result, from its top edge.
+  confetti: { position: "absolute", top: 0, left: 0, right: 0 },
+  confettiPiece: {
+    position: "absolute",
+    top: 0,
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+  },
+  confettiLongPiece: { width: 6, height: 12 },
   footer: {
     padding: 16,
     borderTopWidth: 1,

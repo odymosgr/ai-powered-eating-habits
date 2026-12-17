@@ -167,6 +167,8 @@ export type LoggedMeal = {
   // them and to earlier ones, oldest first: the latest per question wins.
   questions: ParseOutput["questions"];
   replies: { targetKey: string; value: string | null }[];
+  // The dietitian's comment, saved by Done so it never changes.
+  comment: string;
 };
 
 // A meal event with its meal items. Context stays in the thread's active
@@ -175,7 +177,7 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   const { data, error } = await supabase
     .from("meal_events")
     .select(
-      "id, name, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output), thread_choices(target_key, value))",
+      "id, name, comment, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output), thread_choices(target_key, value))",
     )
     .eq("id", id)
     .eq("log_threads.thread_parses.is_active", true)
@@ -223,5 +225,6 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
       targetKey: choice.target_key,
       value: choice.value,
     })),
+    comment: data.comment,
   };
 }
