@@ -100,7 +100,6 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.primary,
   },
-  roundButtonText: { fontSize: fontSizes.icon, color: colors.onPrimary },
 
   // Buttons
   primaryButton: {

@@ -3,6 +3,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 
 import { colors } from "@/components/ui/theme";
 
+import { InputIcon } from "./input-icons";
 import { styles } from "./styles";
 import { useDictation } from "./use-dictation";
 
@@ -33,12 +34,20 @@ export function InputRow({
   const words = text.trim();
   const clear = { onSuccess: () => setText("") };
   const button = isFailed
-    ? { label: "Retry", icon: "↻", onPress: () => onRetry(clear) }
+    ? { label: "Retry", icon: "retry" as const, onPress: () => onRetry(clear) }
     : dictation.isListening
-      ? { label: "Stop listening", icon: "■", onPress: dictation.stop }
+      ? {
+          label: "Stop listening",
+          icon: "stop" as const,
+          onPress: dictation.stop,
+        }
       : words
-        ? { label: "Send", icon: "↑", onPress: () => onSend(words, clear) }
-        : { label: "Speak", icon: "🎤", onPress: dictation.start };
+        ? {
+            label: "Send",
+            icon: "send" as const,
+            onPress: () => onSend(words, clear),
+          }
+        : { label: "Speak", icon: "speak" as const, onPress: dictation.start };
 
   return (
     <>
@@ -65,7 +74,7 @@ export function InputRow({
           onPress={button.onPress}
           style={styles.roundButton}
         >
-          <Text style={styles.roundButtonText}>{button.icon}</Text>
+          <InputIcon icon={button.icon} />
         </Pressable>
       </View>
     </>
