@@ -17,8 +17,9 @@ Run it from the main checkout. Feature worktrees sit under `.claude/worktrees/<n
    - `npx supabase status`
    - `ps aux | grep -E "functions serve|expo (start|run)" | grep -v grep`, with the folder each process runs from
    - `git worktree list`
-2. Report it to Odysseas as a table: what runs, from which folder, in which tab. Flag any server running from a worktree whose pull request is merged.
-3. Then wait for requests.
+2. Open the ADB shell tab if it isn't there.
+3. Report it to Odysseas as a table: what runs, from which folder, in which tab. Flag any server running from a worktree whose pull request is merged.
+4. Then wait for requests.
 
 ## The serving set
 
@@ -30,10 +31,11 @@ What runs where, and the one-at-a-time limits no config states:
 | Edge Functions | `npx supabase functions serve`, run in the worktree  | One at a time. It serves the functions of the folder it starts in, and stopping it takes them offline                                         |
 | Metro          | `npx expo start`, run in the worktree                | One at a time, port 8081. The phone's dev build loads JavaScript from it                                                                      |
 | Native build   | `npx expo run:android --device`, run in the worktree | Only when native code changed: a native package added or upgraded in `package.json`, or `app.json` plugins changed. Otherwise Metro is enough |
+| ADB shell      | `adb devices -l`, run in the main checkout           | One, opened on start. Odysseas types `adb pair` / `adb connect` in it himself; leave it open                                                  |
 
 Phone pairing and ADB steps: [docs/terminal-cheatsheet.md](../../../docs/terminal-cheatsheet.md). A new Wi-Fi network means restarting Metro.
 
-Title each tab `<worktree>: functions` or `<worktree>: metro`. Use `main: …` for the main checkout.
+Title each tab `<worktree>: functions` or `<worktree>: metro`. Use `main: …` for the main checkout, and `main: adb` for the ADB shell.
 
 ## Requests
 
