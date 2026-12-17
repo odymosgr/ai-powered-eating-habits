@@ -63,6 +63,7 @@
 ## Code
 
 - Before writing or reviewing code, read [CODING_STANDARDS.md](CODING_STANDARDS.md), and [tech-stack.md §4–5](docs/tech-stack.md#4-folders) for the folders and checks
+- Never run `npm run evals` yourself: it spends API credits. When a change needs it, say so and I run it
 
 ## Database
 
