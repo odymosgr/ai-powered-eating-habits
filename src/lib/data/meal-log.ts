@@ -11,12 +11,20 @@ export type ThreadChoice = {
   kind: ChoiceKind;
   targetKey: string;
 };
+export type ThreadParse = {
+  id: string;
+  // The latest words it read.
+  messageId: string;
+  output: ParseOutput;
+  // What Done reads; a re-read of the latest words replaces it.
+  isActive: boolean;
+};
 export type OpenThread = {
   id: string;
   parseStatus: ParseStatus;
   messages: LogMessage[];
-  // The active parse; null until one is saved.
-  parse: { id: string; output: ParseOutput } | null;
+  // The parses that read the words, oldest first; failed ones are left out.
+  parses: ThreadParse[];
   // Oldest first: the latest choice per target key wins.
   choices: ThreadChoice[];
 };
@@ -25,11 +33,12 @@ export async function getOpenThread(): Promise<OpenThread | null> {
   const { data, error } = await supabase
     .from("log_threads")
     .select(
-      "id, parse_status, log_messages(id, text), thread_parses(id, output), thread_choices(parse_id, kind, target_key)",
+      "id, parse_status, log_messages(id, text), thread_parses(id, message_id, output, is_active), thread_choices(parse_id, kind, target_key)",
     )
     .eq("state", "open")
-    .eq("thread_parses.is_active", true)
+    .eq("thread_parses.outcome", "parsed")
     .order("sent_at", { referencedTable: "log_messages" })
+    .order("parsed_at", { referencedTable: "thread_parses" })
     // Choices of one save share made_at, so their UUIDv7 IDs order them.
     .order("made_at", { referencedTable: "thread_choices" })
     .order("id", { referencedTable: "thread_choices" })
@@ -37,14 +46,18 @@ export async function getOpenThread(): Promise<OpenThread | null> {
 
   if (error) throw error;
   if (!data) return null;
-  const parse = data.thread_parses[0];
   return {
     id: data.id,
     // The database's check constraints allow only these.
     parseStatus: data.parse_status as ParseStatus,
     messages: data.log_messages,
-    // An active parse holds a checked parse output.
-    parse: parse ? { id: parse.id, output: parse.output as ParseOutput } : null,
+    parses: data.thread_parses.map((parse) => ({
+      id: parse.id,
+      messageId: parse.message_id,
+      // A parsed parse holds a checked parse output.
+      output: parse.output as ParseOutput,
+      isActive: parse.is_active,
+    })),
     choices: data.thread_choices.map((choice) => ({
       parseId: choice.parse_id,
       kind: choice.kind as ChoiceKind,

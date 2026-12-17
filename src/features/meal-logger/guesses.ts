@@ -19,22 +19,74 @@ export type Chip = {
 const GUESS_CHOICE_KINDS: ThreadChoice["kind"][] = ["drop", "restore", "lock"];
 const STATE_AFTER = { drop: "dropped", lock: "kept", restore: "new" } as const;
 
-// The guesses step of the thread's active parse: skipped when the AI made no
-// new guesses, and once locked, its bubble stays in the thread, read-only.
-export function guessesStep(thread: OpenThread) {
-  if (!thread.parse) return { chips: [], isCurrent: false, isShown: false };
-  const parseId = thread.parse.id;
+// What the thread shows after each of the user's words, as the user saw it
+// (spec #10, UI): the guesses bubble and the confirm step of the parse that
+// read them. A guesses bubble shows only chips no earlier bubble showed.
+// Only the latest step is interactive; the screen adds the reading dots.
+export type ThreadEntry =
+  | { kind: "words"; id: string; text: string }
+  | { kind: "guesses"; parseId: string; chips: Chip[]; isLatest: boolean }
+  | { kind: "confirm"; parseId: string; isLatest: boolean };
+
+export function threadEntries(thread: OpenThread): ThreadEntry[] {
   const choices = thread.choices.filter((choice) =>
     GUESS_CHOICE_KINDS.includes(choice.kind),
   );
-  const chips = chipsOf(thread.parse.output, choices);
-  const isCurrent = chips.some((chip) => chip.state === "new");
-  return {
-    chips,
-    isCurrent,
-    isShown: isCurrent || choices.some((choice) => choice.parseId === parseId),
-  };
+  const entries: ThreadEntry[] = [];
+  const shown = new Set<string>();
+  const earlierParses = new Set<string>();
+
+  thread.messages.forEach((message, i) => {
+    entries.push({ kind: "words", id: message.id, text: message.text });
+    const isLast = i === thread.messages.length - 1;
+    const parse = parseAfter(thread, message.id, isLast);
+    if (!parse) return;
+
+    const before = choices.filter((c) => earlierParses.has(c.parseId));
+    const upTo = choices.filter(
+      (c) => earlierParses.has(c.parseId) || c.parseId === parse.id,
+    );
+    const hadNewGuesses = chipsOf(parse.output, before).some(isNew);
+    const chips = chipsOf(parse.output, upTo);
+    const isCurrent = chips.some(isNew);
+
+    if (hadNewGuesses) {
+      entries.push({
+        kind: "guesses",
+        parseId: parse.id,
+        chips: chips.filter((chip) => isNew(chip) || !shown.has(seen(chip))),
+        isLatest: isLast && isCurrent,
+      });
+      chips.forEach((chip) => shown.add(seen(chip)));
+    }
+    // Locked or skipped. Words added before Lock info skip it.
+    if (!isCurrent) {
+      entries.push({ kind: "confirm", parseId: parse.id, isLatest: isLast });
+    }
+    earlierParses.add(parse.id);
+  });
+  return entries;
 }
+
+// The latest words show their step only once read; earlier words show the
+// parse the user chose against, else the last one that read them.
+function parseAfter(thread: OpenThread, messageId: string, isLast: boolean) {
+  if (isLast) {
+    return thread.parseStatus === "parsed"
+      ? thread.parses.find((parse) => parse.isActive)
+      : undefined;
+  }
+  const read = thread.parses.filter((parse) => parse.messageId === messageId);
+  return (
+    read.findLast((parse) =>
+      thread.choices.some((choice) => choice.parseId === parse.id),
+    ) ?? read.at(-1)
+  );
+}
+
+const isNew = (chip: Chip) => chip.state === "new";
+// A chip changed by later words ("3 slices" for "2 slices") shows again.
+const seen = (chip: Chip) => `${chip.key}:${chip.label}`;
 
 // The items, then when, then the context, as the result card groups them.
 function chipsOf(output: ParseOutput, choices: ThreadChoice[]): Chip[] {

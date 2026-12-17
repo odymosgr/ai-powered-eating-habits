@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useFinishLogThread, useOpenThread, useSendLogMessage } from "./api";
 import { DoneButton } from "./done-button";
-import { guessesStep } from "./guesses";
+import { threadEntries } from "./guesses";
 import { GuessesBubble } from "./guesses-bubble";
 import { InputRow } from "./input-row";
 import { MealResult } from "./meal-result";
@@ -32,8 +32,6 @@ export function MealLoggerScreen() {
       </View>
     );
   }
-
-  const guesses = thread ? guessesStep(thread) : undefined;
 
   // Undefined until it loads; null when there's no open thread. Sending
   // before then could start a second thread beside an open one.
@@ -78,11 +76,46 @@ export function MealLoggerScreen() {
           <View style={styles.aiBubble}>
             <Text style={styles.body}>What did you eat?</Text>
           </View>
-          {thread.messages.map((message) => (
-            <View key={message.id} style={styles.userBubble}>
-              <Text style={styles.userText}>{message.text}</Text>
-            </View>
-          ))}
+          {threadEntries(thread).map((entry) =>
+            entry.kind === "words" ? (
+              <View key={entry.id} style={styles.userBubble}>
+                <Text style={styles.userText}>{entry.text}</Text>
+              </View>
+            ) : entry.kind === "guesses" ? (
+              <GuessesBubble
+                // Keyed by parse: a new parse starts its step afresh.
+                key={`guesses-${entry.parseId}`}
+                threadId={thread.id}
+                parseId={entry.parseId}
+                chips={entry.chips}
+                isLatest={entry.isLatest && !sending.isParsing}
+              />
+            ) : (
+              <View key={`confirm-${entry.parseId}`} style={styles.aiBubble}>
+                <Text style={styles.body}>
+                  Everything important recorded for the meal?
+                </Text>
+                {entry.isLatest && !sending.isParsing ? (
+                  <>
+                    {finishing.isFinishing ? null : (
+                      <Text style={styles.small}>
+                        Type or speak below to add more.
+                      </Text>
+                    )}
+                    <DoneButton
+                      isFinishing={finishing.isFinishing}
+                      onPress={finishing.finish}
+                    />
+                    {finishing.isError ? (
+                      <Text style={styles.error}>
+                        Couldn&apos;t finish the log. Tap Done to try again.
+                      </Text>
+                    ) : null}
+                  </>
+                ) : null}
+              </View>
+            ),
+          )}
           {sending.isParsing || thread.parseStatus === "pending" ? (
             <View
               accessible
@@ -95,41 +128,7 @@ export function MealLoggerScreen() {
             <View style={styles.aiBubble}>
               <Text style={styles.error}>Couldn&apos;t read that.</Text>
             </View>
-          ) : (
-            <>
-              {thread.parse && guesses?.isShown ? (
-                <GuessesBubble
-                  // A new parse starts the step afresh, its drops unmade.
-                  key={thread.parse.id}
-                  threadId={thread.id}
-                  parseId={thread.parse.id}
-                  chips={guesses.chips}
-                  isLatest={guesses.isCurrent}
-                />
-              ) : null}
-              {guesses?.isCurrent ? null : (
-                <View style={styles.aiBubble}>
-                  <Text style={styles.body}>
-                    Everything important recorded for the meal?
-                  </Text>
-                  {finishing.isFinishing ? null : (
-                    <Text style={styles.small}>
-                      Type or speak below to add more.
-                    </Text>
-                  )}
-                  <DoneButton
-                    isFinishing={finishing.isFinishing}
-                    onPress={finishing.finish}
-                  />
-                  {finishing.isError ? (
-                    <Text style={styles.error}>
-                      Couldn&apos;t finish the log. Tap Done to try again.
-                    </Text>
-                  ) : null}
-                </View>
-              )}
-            </>
-          )}
+          ) : null}
         </ScrollView>
       )}
       {sending.isError ? (
