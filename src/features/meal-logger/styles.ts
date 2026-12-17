@@ -214,7 +214,9 @@ export const styles = StyleSheet.create({
     color: colors.text,
   },
   comment: {
-    padding: 16,
+    // 12 at the sides keeps each comment line whole on a 360-wide phone.
+    paddingVertical: 16,
+    paddingHorizontal: 12,
     borderRadius: 16,
     borderWidth: 2,
     borderColor: colors.success,
@@ -224,6 +226,16 @@ export const styles = StyleSheet.create({
     fontSize: fontSizes.button,
     color: colors.text,
     textAlign: "center",
+  },
+  success: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  successText: {
+    fontSize: fontSizes.heading,
+    fontWeight: "700",
+    color: colors.success,
   },
   confetti: { position: "absolute", top: 0, left: 0, right: 0 },
   confettiPiece: {

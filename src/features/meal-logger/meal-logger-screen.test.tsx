@@ -715,7 +715,7 @@ test("the meal card shows the scaled totals as a rough estimate", async () => {
   expect(screen.getByText("Rough estimate")).toBeOnTheScreen();
 });
 
-test("the meal comes with the dietitian's comment saved on it", async () => {
+test("the meal comes with Success!, then the dietitian's comment saved on it", async () => {
   jest
     .mocked(getOpenThread)
     .mockResolvedValueOnce(threadWith("Toast and coffee"))
@@ -724,9 +724,8 @@ test("the meal comes with the dietitian's comment saved on it", async () => {
 
   await userEvent.press(await screen.findByRole("button", { name: "Done" }));
 
-  expect(
-    await screen.findByText("Good job on logging your meal!"),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText("Success!")).toBeOnTheScreen();
+  expect(screen.getByText("Good job on logging your meal!")).toBeOnTheScreen();
 });
 
 test("Log another meal starts afresh", async () => {

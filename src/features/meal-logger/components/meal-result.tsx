@@ -17,15 +17,17 @@ import { RESULT_GAP, styles } from "../styles";
 import { Confetti } from "./confetti";
 
 const FADE_MS = 350;
-const COMMENT_ALONE_MS = 1000;
+// From the pop's start: the spring settles within it.
+const SUCCESS_MS = 1200;
 const DROP_MS = 650;
 // The card grows from halfway through the drop, landing just after the comment.
 const GROW_DELAY_MS = DROP_MS * 0.5;
 const GROW_MS = DROP_MS * 0.65;
 
-// The meal after Done, fading in where the thread was. The dietitian's comment
-// pops in under confetti where the card will be, holds, then drops below it as
-// the card grows from a dot (spec #10, UI).
+// The meal after Done, fading in where the thread was. A "Success!" box pops in
+// under confetti where the card will be, holds, then drops below it, its text
+// shrinking to nothing, as the card grows from a dot. The dietitian's comment
+// then pops in inside the box (spec #10, UI; #21).
 export function MealResult({
   mealEventId,
   onLogAnother,
@@ -41,6 +43,7 @@ export function MealResult({
   const [pop] = useState(() => new Animated.Value(0));
   const [drop] = useState(() => new Animated.Value(0));
   const [grow] = useState(() => new Animated.Value(0));
+  const [say] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const fadeIn = Animated.timing(opacity, {
@@ -54,14 +57,15 @@ export function MealResult({
 
   useEffect(() => {
     if (cardHeight === 0) return;
-    const reveal = Animated.sequence([
-      Animated.spring(pop, {
+    const spring = (value: Animated.Value) =>
+      Animated.spring(value, {
         toValue: 1,
         friction: 5,
         tension: 120,
         useNativeDriver: true,
-      }),
-      Animated.delay(COMMENT_ALONE_MS),
+      });
+    const reveal = Animated.sequence([
+      Animated.parallel([spring(pop), Animated.delay(SUCCESS_MS)]),
       Animated.parallel([
         Animated.timing(drop, {
           toValue: 1,
@@ -79,10 +83,11 @@ export function MealResult({
           }),
         ]),
       ]),
+      spring(say),
     ]);
     reveal.start();
     return () => reveal.stop();
-  }, [cardHeight, pop, drop, grow]);
+  }, [cardHeight, pop, drop, grow, say]);
 
   return (
     <Animated.View style={[styles.result, { opacity }]}>
@@ -133,7 +138,49 @@ export function MealResult({
                 },
               ]}
             >
-              <Text style={styles.commentText}>{meal.comment}</Text>
+              <Animated.Text
+                style={[
+                  styles.commentText,
+                  {
+                    opacity: say.interpolate({
+                      inputRange: [0, 0.4, 1],
+                      outputRange: [0, 1, 1],
+                    }),
+                    transform: [
+                      {
+                        scale: say.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0.6, 1],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {meal.comment}
+              </Animated.Text>
+              {/* Over the comment, so the box keeps the comment's size. */}
+              <Animated.View
+                style={[
+                  styles.success,
+                  {
+                    opacity: drop.interpolate({
+                      inputRange: [0, 0.8, 1],
+                      outputRange: [1, 1, 0],
+                    }),
+                    transform: [
+                      {
+                        scale: drop.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [1, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                <Text style={styles.successText}>Success!</Text>
+              </Animated.View>
             </Animated.View>
           </>
         ) : null}
