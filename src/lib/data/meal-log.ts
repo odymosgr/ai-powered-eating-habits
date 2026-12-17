@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { ParseOutput } from "@/shared/parse-output";
+import { EATEN_AT_KEY, type ParseOutput } from "@/shared/parse-output";
 import type { Nutrition, Portion } from "@/shared/meal-nutrition";
 
 export type LogMessage = { id: string; text: string };
@@ -160,6 +160,7 @@ export type LoggedMeal = {
   items: LoggedMealItem[];
   // When, then where and with whom: chip texts from the parse.
   context: {
+    key: string;
     kind: "eatenAt" | ParseOutput["context"][number]["kind"];
     label: string;
   }[];
@@ -167,6 +168,10 @@ export type LoggedMeal = {
   // them and to earlier ones, oldest first: the latest per question wins.
   questions: ParseOutput["questions"];
   replies: { targetKey: string; value: string | null }[];
+  // The drops, restores and locks of guesses, oldest first.
+  guessChoices: { kind: "drop" | "restore" | "lock"; targetKey: string }[];
+  // The dietitian's comment, saved by Done so it never changes.
+  comment: string;
 };
 
 // A meal event with its meal items. Context stays in the thread's active
@@ -175,11 +180,10 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   const { data, error } = await supabase
     .from("meal_events")
     .select(
-      "id, name, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output), thread_choices(target_key, value))",
+      "id, name, comment, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output), thread_choices(kind, target_key, value))",
     )
     .eq("id", id)
     .eq("log_threads.thread_parses.is_active", true)
-    .in("log_threads.thread_choices.kind", ["answer", "skip"])
     // Choices of one save share made_at, so their UUIDv7 IDs order them.
     .order("made_at", { referencedTable: "log_threads.thread_choices" })
     .order("id", { referencedTable: "log_threads.thread_choices" })
@@ -191,6 +195,7 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   const output = data.log_threads?.thread_parses[0]?.output;
   if (!output) throw new Error(`meal event ${id} has no active parse`);
   const parse = output as ParseOutput;
+  const choices = data.log_threads?.thread_choices ?? [];
   const order = parse.items.map((item) => item.key);
   const labels = new Map(parse.items.map((item) => [item.key, item.label]));
   return {
@@ -215,13 +220,20 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
       }))
       .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)),
     context: [
-      { kind: "eatenAt", label: parse.eatenAt.label },
-      ...parse.context.map(({ kind, label }) => ({ kind, label })),
+      { key: EATEN_AT_KEY, kind: "eatenAt", label: parse.eatenAt.label },
+      ...parse.context.map(({ key, kind, label }) => ({ key, kind, label })),
     ],
     questions: parse.questions,
-    replies: (data.log_threads?.thread_choices ?? []).map((choice) => ({
-      targetKey: choice.target_key,
-      value: choice.value,
-    })),
+    replies: choices
+      .filter((choice) => choice.kind === "answer" || choice.kind === "skip")
+      .map((choice) => ({ targetKey: choice.target_key, value: choice.value })),
+    guessChoices: choices.flatMap((choice) =>
+      choice.kind === "drop" ||
+      choice.kind === "restore" ||
+      choice.kind === "lock"
+        ? [{ kind: choice.kind, targetKey: choice.target_key }]
+        : [],
+    ),
+    comment: data.comment,
   };
 }

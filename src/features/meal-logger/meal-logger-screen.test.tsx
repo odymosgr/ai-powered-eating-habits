@@ -67,11 +67,13 @@ const breakfast: LoggedMeal = {
     },
   ],
   context: [
-    { kind: "eatenAt", label: "Today, 08:30" },
-    { kind: "place", label: "At home" },
+    { key: "eaten-at", kind: "eatenAt", label: "Today, 08:30" },
+    { key: "home", kind: "place", label: "At home" },
   ],
   questions: [],
   replies: [],
+  guessChoices: [],
+  comment: "Good job on logging your meal!",
 };
 
 const listening = { stop: jest.fn(), cancel: jest.fn() };
@@ -714,6 +716,19 @@ test("the meal card shows the scaled totals as a rough estimate", async () => {
   expect(screen.getByText("Rough estimate")).toBeOnTheScreen();
 });
 
+test("the meal comes with Success!, then the dietitian's comment saved on it", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(await screen.findByText("Success!")).toBeOnTheScreen();
+  expect(screen.getByText("Good job on logging your meal!")).toBeOnTheScreen();
+});
+
 test("Log another meal starts afresh", async () => {
   jest
     .mocked(getOpenThread)
@@ -776,7 +791,7 @@ const toastAndCoffee: ParseOutput = {
   mealName: "Breakfast",
   occasion: "meal",
   eatenAt: {
-    label: "Today, 08:30",
+    label: "Just now",
     status: "inferred",
     daysAgo: 0,
     time: "08:30",
@@ -863,16 +878,17 @@ test("shows what the AI understood, its guesses droppable, before the confirm st
   expect(
     screen.queryByRole("button", { name: "Drop 2 slices of toast" }),
   ).not.toBeOnTheScreen();
-  for (const guess of ["Butter", "A coffee", "With milk", "At home"]) {
+  for (const guess of [
+    "Butter",
+    "A coffee",
+    "With milk",
+    "Just now",
+    "At home",
+  ]) {
     expect(
       screen.getByRole("button", { name: `Drop ${guess}` }),
     ).toBeOnTheScreen();
   }
-  // When it was eaten is corrected by adding more, never dropped.
-  expect(screen.getByText("Today, 08:30")).toBeOnTheScreen();
-  expect(
-    screen.queryByRole("button", { name: "Drop Today, 08:30" }),
-  ).not.toBeOnTheScreen();
   expect(
     screen.queryByText("Everything important recorded for the meal?"),
   ).not.toBeOnTheScreen();
@@ -1299,6 +1315,74 @@ test("Skip saves a skip, shown as my bubble", async () => {
   expect(screen.getByText("Skipped")).toBeOnTheScreen();
 });
 
+// Code's question about when, asked only once the guessed time is dropped.
+const whenQuestion: ParseOutput["questions"][number] = {
+  key: "eaten-at-when",
+  text: "When did you eat this?",
+  itemKey: null,
+  sets: "partOfDay",
+  answers: ["now", "morning", "lunchtime", "afternoon", "evening", "lateNight"],
+};
+const guessedTime: ParseOutput = {
+  ...toastAndCoffee,
+  questions: [whenQuestion],
+};
+const locked = (...keys: string[]): OpenThread["choices"] =>
+  keys.map((targetKey) => ({
+    parseId: "parse-1",
+    kind: "lock",
+    targetKey,
+    value: null,
+  }));
+
+test("a kept guessed time asks nothing about when", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValue(
+      guessingThread(
+        locked("butter", "coffee", "milk", "eaten-at", "home"),
+        guessedTime,
+      ),
+    );
+  await renderScreen();
+
+  expect(await screen.findByRole("button", { name: "Done" })).toBeOnTheScreen();
+  expect(screen.queryByText("When did you eat this?")).not.toBeOnTheScreen();
+});
+
+test("a dropped guessed time asks when, first", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(
+    guessingThread(
+      [
+        ...locked("butter", "coffee", "milk", "home"),
+        {
+          parseId: "parse-1",
+          kind: "drop",
+          targetKey: "eaten-at",
+          value: null,
+        },
+      ],
+      { ...guessedTime, questions: [breadQuestion, whenQuestion] },
+    ),
+  );
+  await renderScreen();
+
+  expect(await screen.findByText("When did you eat this?")).toBeOnTheScreen();
+  for (const answer of [
+    "Just now",
+    "Morning",
+    "Lunchtime",
+    "Afternoon",
+    "Evening",
+    "Late night",
+  ]) {
+    expect(screen.getByRole("button", { name: answer })).toBeOnTheScreen();
+  }
+  expect(screen.getByRole("button", { name: "Skip" })).toBeOnTheScreen();
+  expect(screen.queryByText("What bread was the toast?")).not.toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
+});
+
 test("once every question is answered or skipped, asks to confirm", async () => {
   jest
     .mocked(getOpenThread)
@@ -1489,6 +1573,39 @@ test("on the meal card, a place or company answer replaces the guess about it", 
   await userEvent.press(await screen.findByRole("button", { name: "Done" }));
 
   expect(await screen.findByLabelText("Today, 08:30, Work")).toBeOnTheScreen();
+  expect(screen.queryByText("At home")).not.toBeOnTheScreen();
+});
+
+test("on the meal card, dropped guesses about the context are left off, and a when answer joins it", async () => {
+  jest.mocked(getLoggedMeal).mockResolvedValue({
+    ...breakfast,
+    context: [
+      { key: "eaten-at", kind: "eatenAt", label: "Just now" },
+      { key: "home", kind: "place", label: "At home" },
+      { key: "friends", kind: "company", label: "With friends" },
+    ],
+    questions: [whenQuestion],
+    replies: [{ targetKey: "eaten-at-when", value: "morning" }],
+    guessChoices: [
+      { kind: "drop", targetKey: "eaten-at" },
+      { kind: "drop", targetKey: "home" },
+      { kind: "drop", targetKey: "friends" },
+      // The latest choice wins.
+      { kind: "restore", targetKey: "friends" },
+    ],
+  });
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(
+    await screen.findByLabelText("With friends, Morning"),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText("Just now")).not.toBeOnTheScreen();
   expect(screen.queryByText("At home")).not.toBeOnTheScreen();
 });
 

@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(28);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'owner@test.local'),
@@ -89,6 +89,14 @@ select results_eq(
        ('toast', null, 'Toast', 2::numeric, 'slice', null, 80, 3::numeric, 15::numeric, 1::numeric, 'stated') $$,
   'Done writes the meal items, the extra linked to its main item, and a kept guess as confirmed'
 );
+select ok(
+  (select comment in (
+     'Good job on logging your meal!',
+     E'Logged! Every meal you log\nteaches us more about your habits.',
+     E'Nice, that''s one more meal on the map.\nKeep it up!')
+   from public.meal_events where id = '01900000-0000-7000-8000-0000000000e1'),
+  'Done saves a dietitian comment from the fixed list'
+);
 select is(
   (select count(distinct meal_event_id) from public.meal_items
    where meal_event_id = '01900000-0000-7000-8000-0000000000e1')::int, 1,
@@ -100,9 +108,16 @@ select results_eq(
   $$ values ('done', true) $$,
   'Done marks the thread done'
 );
+create temp table first_comment as
+  select comment from public.meal_events where id = '01900000-0000-7000-8000-0000000000e1';
 select lives_ok(
   $$ select pg_temp.done('01900000-0000-7000-8000-0000000000a1', '01900000-0000-7000-8000-0000000000e1') $$,
   'a retried Done succeeds'
+);
+select is(
+  (select comment from public.meal_events where id = '01900000-0000-7000-8000-0000000000e1'),
+  (select comment from first_comment),
+  'a retried Done keeps the comment'
 );
 select results_eq(
   $$ select (select count(*) from public.meal_events)::int, (select count(*) from public.meal_items)::int $$,

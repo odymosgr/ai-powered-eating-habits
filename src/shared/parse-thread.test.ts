@@ -290,12 +290,40 @@ test("with no time in the words, the meal was eaten at the log time", async () =
   const result = await parseThread(thread, replying(output));
 
   expect(result.outcome === "parsed" && result.output.eatenAt).toEqual({
-    label: "Today, 08:12",
+    label: "Just now",
     status: "inferred",
     daysAgo: 0,
     time: "08:12",
     partOfDay: null,
   });
+});
+
+test("a guessed time comes with a question about when, last, for if it's dropped", async () => {
+  const output = withEatenAt({
+    label: "Today",
+    status: "inferred",
+    time: null,
+    partOfDay: null,
+  });
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(result.outcome === "parsed" && result.output.questions.at(-1)).toEqual(
+    {
+      key: "eaten-at-when",
+      text: "When did you eat this?",
+      itemKey: null,
+      sets: "partOfDay",
+      answers: [
+        "now",
+        "morning",
+        "lunchtime",
+        "afternoon",
+        "evening",
+        "lateNight",
+      ],
+    },
+  );
 });
 
 test("a day without a time keeps the log's clock time, as a guess", async () => {
@@ -335,6 +363,110 @@ test("a question about when leaves the time to its answer", async () => {
     time: null,
     partOfDay: null,
   });
+});
+
+test("a day without a time asks when without just now", async () => {
+  const output = withEatenAt({
+    label: "Yesterday",
+    status: "stated",
+    daysAgo: 1,
+    time: null,
+    partOfDay: null,
+  });
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(
+    result.outcome === "parsed" && result.output.questions.at(-1)?.answers,
+  ).toEqual(["morning", "lunchtime", "afternoon", "evening", "lateNight"]);
+});
+
+test("the AI's own question about when is the only one", async () => {
+  const output = withEatenAt({ time: null, partOfDay: null });
+  output.questions = [
+    {
+      key: "when",
+      text: "When did you eat this?",
+      itemKey: null,
+      sets: "partOfDay",
+      answers: ["now", "morning", "lunchtime"],
+    },
+  ];
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(
+    result.outcome === "parsed" &&
+      result.output.questions.filter((q) => q.sets === "partOfDay"),
+  ).toHaveLength(1);
+});
+
+test("code's question about when isn't cut by the 5 limit, being asked only after a drop", async () => {
+  const output = withEatenAt({
+    status: "inferred",
+    time: null,
+    partOfDay: null,
+  });
+  output.questions = Array.from({ length: 7 }, (_, i) => ({
+    key: `question-${i + 1}`,
+    text: `Question ${i + 1}?`,
+    itemKey: null,
+    sets: null,
+    answers: ["Yes", "No"],
+  }));
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(
+    result.outcome === "parsed" && result.output.questions.map((q) => q.key),
+  ).toEqual([
+    "question-1",
+    "question-2",
+    "question-3",
+    "question-4",
+    "with-whom",
+    "eaten-at-when",
+  ]);
+});
+
+test("the AI can't use code's question key", async () => {
+  const output = breakfast();
+  output.questions[0] = { ...output.questions[0], key: "eaten-at-when" };
+
+  expect(await parseThread(thread, replying(output))).toEqual({
+    outcome: "failed",
+    error: expect.stringContaining("reserved"),
+  });
+});
+
+test("a re-parse sends the previous parse without code's question about when", async () => {
+  const first = await parseThread(
+    thread,
+    replying(withEatenAt({ status: "inferred", time: null, partOfDay: null })),
+  );
+  const previousParse = first.outcome === "parsed" ? first.output : null;
+  const llm = jest.fn(replying(breakfast()));
+
+  await parseThread({ ...thread, previousParse }, llm);
+
+  const [[request]] = llm.mock.calls;
+  expect(request.prompt).toContain('"Just now"');
+  expect(request.prompt).not.toContain("eaten-at-when");
+});
+
+test("a re-parse that copies the guessed time keeps the question about when", async () => {
+  const output = withEatenAt({
+    label: "Just now",
+    status: "inferred",
+    time: "08:12",
+    partOfDay: null,
+  });
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(
+    result.outcome === "parsed" && result.output.questions.at(-1)?.key,
+  ).toBe("eaten-at-when");
 });
 
 function withItem(

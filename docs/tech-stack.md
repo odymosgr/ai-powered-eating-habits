@@ -124,7 +124,7 @@ The aim: several agents at work at once, none touching another's files, each pro
 | --- | --- | --- |
 | `npm run check` | TypeScript, ESLint with Prettier, Jest. It first generates Expo's types, which Metro otherwise makes, so links to routes are checked in a fresh worktree and in CI | Before calling any change done; CI on every pull request |
 | `npm run test:db` | pgTAP on the local Supabase stack | When `supabase/` changed; CI |
-| `npm run evals` | promptfoo | When a prompt or model changed; comes with `parse-log` |
+| `npm run evals` | promptfoo | When a prompt or model changed; Odysseas runs it, never an agent ([AGENTS.md](../AGENTS.md#code)) |
 
 - **One owner per file.** Expo Router needs no central route list, so a new screen is a new file. Shared files (`_layout.tsx` files, `src/components/ui/`, `src/lib/supabase.ts`, `package.json`) change in small tickets of their own. No `index.ts` barrels that every feature edits.
 - **Typed edges.** Features meet only through `src/lib/` and `src/shared/`. Lint stops a feature importing another feature, anything but routes importing a feature, `../` imports (except a `components/` file reaching its own feature), and anything outside `src/lib/` importing Supabase.

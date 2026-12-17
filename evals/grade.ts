@@ -1,7 +1,10 @@
 import type { GradingResult } from "promptfoo";
 
 import { mealTotals } from "../src/shared/meal-nutrition.ts";
-import type { ParseOutput } from "../src/shared/parse-output.ts";
+import {
+  EATEN_AT_QUESTION_KEY,
+  type ParseOutput,
+} from "../src/shared/parse-output.ts";
 import type { ParseResult } from "../src/shared/parse-thread.ts";
 import { partOfDay, type PartOfDay } from "../src/shared/part-of-day.ts";
 
@@ -123,9 +126,12 @@ function amountsCheck(output: ParseOutput, words: string[]): GradingResult {
 }
 
 // Where the parse puts the meal: its part of the day, the band of its clock
-// time, or a question asking when.
+// time, or the AI's question asking when (code's is asked only after a drop).
 function partOfDayOf(output: ParseOutput): PartOfDay | "asked" | null {
-  if (output.questions.some((q) => q.sets === "partOfDay")) return "asked";
+  const asksWhen = output.questions.some(
+    (q) => q.sets === "partOfDay" && q.key !== EATEN_AT_QUESTION_KEY,
+  );
+  if (asksWhen) return "asked";
   const { eatenAt } = output;
   if (eatenAt.partOfDay !== null) return eatenAt.partOfDay;
   if (eatenAt.time === null) return null;

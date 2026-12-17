@@ -13,7 +13,19 @@ export const colors = {
   canvas: "#f6f7fa",
   onPrimary: "#ffffff",
   error: "#c62828",
+  success: "#2e9d5b",
+  successFill: "#effaf3",
 };
+
+// Celebration pieces, e.g. the confetti after a meal is logged.
+export const confettiColors = [
+  colors.success,
+  colors.primary,
+  "#f5b700",
+  "#ef5b5b",
+  "#8e6cef",
+  "#2bb3c0",
+];
 
 export const fontSizes = {
   small: 12,

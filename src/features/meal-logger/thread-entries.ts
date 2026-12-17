@@ -1,6 +1,7 @@
 import type { OpenThread, ThreadChoice } from "@/lib/data/meal-log";
 import {
   EATEN_AT_KEY,
+  EATEN_AT_QUESTION_KEY,
   MAX_QUESTIONS,
   type ParseOutput,
 } from "@/shared/parse-output";
@@ -16,8 +17,6 @@ export type Chip = {
   // What the user said is "stated"; the AI's guess is "new" until the user
   // keeps or drops it, then "kept" or "dropped".
   state: "stated" | "new" | "kept" | "dropped";
-  // When it was eaten is corrected through Add more, never dropped.
-  canDrop: boolean;
 };
 
 // The choices about guesses; answers and skips are about questions. Done reads
@@ -85,7 +84,10 @@ export function threadEntries(thread: OpenThread): ThreadEntry[] {
     // them; words added before a reply leave the question unanswered.
     if (!isCurrent) {
       const asked = replies.filter((c) => earlierParses.has(c.parseId));
-      const questions = questionsToAsk(parse.output, asked);
+      const timeDropped = chips.some(
+        (chip) => chip.key === EATEN_AT_KEY && chip.state === "dropped",
+      );
+      const questions = questionsToAsk(parse.output, asked, timeDropped);
       const repliesHere = replies.filter((c) => c.parseId === parse.id);
       const waiting = questions.findIndex(
         (question) => !latestReply(repliesHere, question.key),
@@ -114,12 +116,22 @@ export function threadEntries(thread: OpenThread): ThreadEntry[] {
 // A parse's questions not answered or skipped against an earlier parse, up to
 // MAX_QUESTIONS per response (spec #10, Questions): keys are stable, so the
 // same question keeps its key. The parse is cut to that already; the cap
-// holds even if one isn't.
-function questionsToAsk(output: ParseOutput, asked: ThreadChoice[]) {
+// holds even if one isn't. Code's question about when is asked only once the
+// guessed time is dropped, then first, on top of the cap.
+function questionsToAsk(
+  output: ParseOutput,
+  asked: ThreadChoice[],
+  timeDropped: boolean,
+) {
   const askedKeys = new Set(asked.map((choice) => choice.targetKey));
-  return output.questions
-    .filter((question) => !askedKeys.has(question.key))
-    .slice(0, MAX_QUESTIONS);
+  const toAsk = output.questions.filter(
+    (question) => !askedKeys.has(question.key),
+  );
+  const isWhen = (question: Question) => question.key === EATEN_AT_QUESTION_KEY;
+  return [
+    ...(timeDropped ? toAsk.filter(isWhen) : []),
+    ...toAsk.filter((question) => !isWhen(question)).slice(0, MAX_QUESTIONS),
+  ];
 }
 
 // The latest words show their step only once read: just after they're
@@ -167,7 +179,6 @@ function chipsOf(output: ParseOutput, choices: ThreadChoice[]): Chip[] {
       parentKey,
       state:
         status === "stated" ? "stated" : chosen ? STATE_AFTER[chosen] : "new",
-      canDrop: key !== EATEN_AT_KEY,
     };
   };
 

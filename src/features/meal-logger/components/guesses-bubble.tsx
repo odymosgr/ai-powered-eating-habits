@@ -49,7 +49,6 @@ export function GuessesBubble({
             isLatest &&
             !locking.isLocking &&
             chip.state === "new" &&
-            chip.canDrop &&
             !isParentDropped(chip, isDroppedKey);
           const look = [
             styles.chip,
