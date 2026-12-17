@@ -86,11 +86,15 @@ export async function sendLogMessage(message: NewLogMessage): Promise<void> {
   if (error) throw error;
 }
 
+// The function gives the LLM 60 s; past this the call counts as timed out.
+const PARSE_TIMEOUT_MS = 75_000;
+
 // Has the parse function read the thread and save a parse, or mark it failed,
 // before it replies (spec #10, Flow).
 export async function parseLogThread(threadId: string): Promise<void> {
   const { error } = await supabase.functions.invoke("parse-log", {
     body: { threadId },
+    timeout: PARSE_TIMEOUT_MS,
   });
 
   if (error) throw error;

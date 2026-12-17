@@ -83,14 +83,16 @@ const phone = {
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
 
-async function renderScreen() {
+// Pass the last render's client to come back to the screen within the same app run.
+async function renderScreen(
   // With gcTime Infinity, TanStack schedules no cleanup timer to outlive the test.
-  const queryClient = new QueryClient({
+  queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: Infinity },
       mutations: { gcTime: Infinity },
     },
-  });
+  }),
+) {
   await render(
     <SafeAreaProvider initialMetrics={phone}>
       <QueryClientProvider client={queryClient}>
@@ -98,6 +100,7 @@ async function renderScreen() {
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
+  return queryClient;
 }
 
 const field = () => screen.getByPlaceholderText("Two eggs and toast…");
@@ -260,6 +263,150 @@ test("after the words are saved, shows dots while the AI reads them, then asks t
   expect(field()).toBeEnabled();
 });
 
+const retryReading = () =>
+  screen.getByRole("button", { name: "Retry reading" });
+
+test("a parse call that breaks is retried once at once, then shows Retry", async () => {
+  jest
+    .mocked(parseLogThread)
+    .mockRejectedValue(new Error("Network request failed"));
+  // The thread the words started, still pending.
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(null)
+    .mockImplementation(async () => ({
+      ...threadWith("Two eggs and toast"),
+      id: sentMessages()[0].threadId,
+      parseStatus: "pending",
+    }));
+  await renderScreen();
+
+  await say("Two eggs and toast");
+
+  expect(await screen.findByText("Couldn't read that.")).toBeOnTheScreen();
+  expect(retryReading()).toBeOnTheScreen();
+  expect(readingDots()).not.toBeOnTheScreen();
+  expect(parseLogThread).toHaveBeenCalledTimes(2);
+  expect(field()).toBeEnabled();
+});
+
+test("a parse call that breaks once costs nothing", async () => {
+  jest
+    .mocked(parseLogThread)
+    .mockRejectedValueOnce(new Error("Network request failed"))
+    .mockResolvedValue();
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(null)
+    .mockResolvedValue(threadWith("Two eggs and toast"));
+  await renderScreen();
+
+  await say("Two eggs and toast");
+
+  expect(
+    await screen.findByText("Everything important recorded for the meal?"),
+  ).toBeOnTheScreen();
+  expect(parseLogThread).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText("Couldn't read that.")).not.toBeOnTheScreen();
+});
+
+test("Retry has the AI read the words again", async () => {
+  let finishParse = () => {};
+  jest
+    .mocked(parseLogThread)
+    .mockReturnValue(new Promise((resolve) => (finishParse = () => resolve())));
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce({ ...threadWith("asdfgh"), parseStatus: "failed" })
+    .mockResolvedValue(threadWith("asdfgh"));
+  await renderScreen();
+
+  await screen.findByText("Couldn't read that.");
+  await userEvent.press(retryReading());
+
+  expect(await screen.findByLabelText("Reading your words")).toBeOnTheScreen();
+  expect(parseLogThread).toHaveBeenCalledWith("thread-1");
+
+  finishParse();
+
+  expect(
+    await screen.findByText("Everything important recorded for the meal?"),
+  ).toBeOnTheScreen();
+  expect(parseLogThread).toHaveBeenCalledTimes(1);
+});
+
+test("opening on a pending thread with no call in flight has the AI read it again", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce({
+      ...threadWith("Two eggs"),
+      parseStatus: "pending",
+    })
+    .mockResolvedValue(threadWith("Two eggs"));
+  await renderScreen();
+
+  expect(
+    await screen.findByText("Everything important recorded for the meal?"),
+  ).toBeOnTheScreen();
+  expect(parseLogThread).toHaveBeenCalledTimes(1);
+  expect(parseLogThread).toHaveBeenCalledWith("thread-1");
+});
+
+test("coming back while the AI still reads the words doesn't ask it again", async () => {
+  jest.mocked(parseLogThread).mockReturnValue(new Promise(() => {}));
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(null)
+    .mockImplementation(async () => ({
+      ...threadWith("Two eggs and toast"),
+      id: sentMessages()[0].threadId,
+      parseStatus: "pending",
+    }));
+  const queryClient = await renderScreen();
+  await say("Two eggs and toast");
+  await screen.findByLabelText("Reading your words");
+
+  await screen.unmount();
+  await renderScreen(queryClient);
+
+  expect(await screen.findByLabelText("Reading your words")).toBeOnTheScreen();
+  expect(parseLogThread).toHaveBeenCalledTimes(1);
+});
+
+test("Done waits while added words are unread, even once the call has broken", async () => {
+  jest
+    .mocked(parseLogThread)
+    .mockRejectedValue(new Error("Network request failed"));
+  const read = threadWith("Two eggs");
+  jest.mocked(getOpenThread).mockResolvedValue({
+    ...read,
+    parseStatus: "pending",
+    messages: [...read.messages, { id: "message-1", text: "and a coffee" }],
+  });
+  await renderScreen();
+
+  expect(await screen.findByText("Couldn't read that.")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
+});
+
+test("a failed parse and a failed send each keep their own Retry", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValue({ ...threadWith("asdfgh"), parseStatus: "failed" });
+  jest
+    .mocked(sendLogMessage)
+    .mockRejectedValueOnce(new Error("Network request failed"));
+  await renderScreen();
+
+  await say("two eggs");
+
+  expect(
+    await screen.findByText("Couldn't save that. Tap Retry."),
+  ).toBeOnTheScreen();
+  expect(retryReading()).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeOnTheScreen();
+});
+
 test("reopens a parsed thread at the confirm step", async () => {
   jest.mocked(getOpenThread).mockResolvedValue(threadWith("Two eggs"));
   await renderScreen();
@@ -279,9 +426,12 @@ test("says so when the AI couldn't read the words", async () => {
   await renderScreen();
 
   expect(await screen.findByText("Couldn't read that.")).toBeOnTheScreen();
+  expect(retryReading()).toBeOnTheScreen();
   expect(
     screen.queryByText("Everything important recorded for the meal?"),
   ).not.toBeOnTheScreen();
+  // A failed parse is the AI's answer: only Retry asks again.
+  expect(parseLogThread).not.toHaveBeenCalled();
 });
 
 test("says so when the open thread can't load", async () => {
@@ -570,6 +720,7 @@ test("a Done that failed says so, and tapping Done again reuses the meal event's
 });
 
 test("Done isn't offered until the AI has read the words", async () => {
+  jest.mocked(parseLogThread).mockReturnValue(new Promise(() => {}));
   jest.mocked(getOpenThread).mockResolvedValue({
     ...threadWith("Toast"),
     parseStatus: "pending",
@@ -945,6 +1096,7 @@ test("after adding more, earlier steps stay where they were and the new guesses 
 });
 
 test("while added words are read, the earlier steps stay in the thread", async () => {
+  jest.mocked(parseLogThread).mockReturnValue(new Promise(() => {}));
   jest.mocked(getOpenThread).mockResolvedValue({
     ...toastThenCoffee,
     parseStatus: "pending",

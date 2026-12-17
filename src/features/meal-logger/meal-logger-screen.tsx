@@ -1,8 +1,13 @@
 import { type ComponentRef, useRef } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useFinishLogThread, useOpenThread, useSendLogMessage } from "./api";
+import {
+  useFinishLogThread,
+  useOpenThread,
+  useParseLogThread,
+  useSendLogMessage,
+} from "./api";
 import { DoneButton } from "./components/done-button";
 import { threadEntries } from "./guesses";
 import { GuessesBubble } from "./components/guesses-bubble";
@@ -14,7 +19,8 @@ import { WaveDots } from "./components/wave-dots";
 
 export function MealLoggerScreen() {
   const { data: thread, isError } = useOpenThread();
-  const sending = useSendLogMessage(thread?.id);
+  const parsing = useParseLogThread();
+  const sending = useSendLogMessage(thread?.id, parsing.parse);
   const finishing = useFinishLogThread(thread?.id);
   const insets = useSafeAreaInsets();
   const root = useRef<ComponentRef<typeof View>>(null);
@@ -88,14 +94,14 @@ export function MealLoggerScreen() {
                 threadId={thread.id}
                 parseId={entry.parseId}
                 chips={entry.chips}
-                isLatest={entry.isLatest && !sending.isParsing}
+                isLatest={entry.isLatest && !parsing.isParsing}
               />
             ) : (
               <View key={`confirm-${entry.parseId}`} style={styles.aiBubble}>
                 <Text style={styles.body}>
                   Everything important recorded for the meal?
                 </Text>
-                {entry.isLatest && !sending.isParsing ? (
+                {entry.isLatest && !parsing.isParsing ? (
                   <>
                     {finishing.isFinishing ? null : (
                       <Text style={styles.small}>
@@ -116,7 +122,7 @@ export function MealLoggerScreen() {
               </View>
             ),
           )}
-          {sending.isParsing || thread.parseStatus === "pending" ? (
+          {parsing.isParsing ? (
             <View
               accessible
               accessibilityLabel="Reading your words"
@@ -124,9 +130,17 @@ export function MealLoggerScreen() {
             >
               <WaveDots />
             </View>
-          ) : thread.parseStatus === "failed" ? (
+          ) : parsing.canRetry ? (
             <View style={styles.aiBubble}>
               <Text style={styles.error}>Couldn&apos;t read that.</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Retry reading"
+                onPress={parsing.retry}
+                style={styles.secondaryButton}
+              >
+                <Text style={styles.secondaryButtonText}>↻ Retry</Text>
+              </Pressable>
             </View>
           ) : null}
         </ScrollView>
@@ -140,7 +154,7 @@ export function MealLoggerScreen() {
         onSend={sending.send}
         onRetry={sending.retry}
         isPending={
-          sending.isPending || sending.isParsing || finishing.isFinishing
+          sending.isPending || parsing.isParsing || finishing.isFinishing
         }
         isFailed={sending.isError}
       />
