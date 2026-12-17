@@ -117,7 +117,7 @@ export function threadEntries(thread: OpenThread): ThreadEntry[] {
 // MAX_QUESTIONS per response (spec #10, Questions): keys are stable, so the
 // same question keeps its key. The parse is cut to that already; the cap
 // holds even if one isn't. Code's question about when is asked only once the
-// guessed time is dropped, and comes on top of the cap.
+// guessed time is dropped, then first, on top of the cap.
 function questionsToAsk(
   output: ParseOutput,
   asked: ThreadChoice[],
@@ -129,8 +129,8 @@ function questionsToAsk(
   );
   const isWhen = (question: Question) => question.key === EATEN_AT_QUESTION_KEY;
   return [
-    ...toAsk.filter((question) => !isWhen(question)).slice(0, MAX_QUESTIONS),
     ...(timeDropped ? toAsk.filter(isWhen) : []),
+    ...toAsk.filter((question) => !isWhen(question)).slice(0, MAX_QUESTIONS),
   ];
 }
 

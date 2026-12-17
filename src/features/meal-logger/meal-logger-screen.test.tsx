@@ -1350,7 +1350,7 @@ test("a kept guessed time asks nothing about when", async () => {
   expect(screen.queryByText("When did you eat this?")).not.toBeOnTheScreen();
 });
 
-test("a dropped guessed time asks when, and Skip leaves it at the log time", async () => {
+test("a dropped guessed time asks when, first", async () => {
   jest.mocked(getOpenThread).mockResolvedValue(
     guessingThread(
       [
@@ -1362,7 +1362,7 @@ test("a dropped guessed time asks when, and Skip leaves it at the log time", asy
           value: null,
         },
       ],
-      guessedTime,
+      { ...guessedTime, questions: [breadQuestion, whenQuestion] },
     ),
   );
   await renderScreen();
@@ -1379,6 +1379,7 @@ test("a dropped guessed time asks when, and Skip leaves it at the log time", asy
     expect(screen.getByRole("button", { name: answer })).toBeOnTheScreen();
   }
   expect(screen.getByRole("button", { name: "Skip" })).toBeOnTheScreen();
+  expect(screen.queryByText("What bread was the toast?")).not.toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
 });
 
