@@ -1,5 +1,11 @@
 import type { OpenThread, ThreadChoice } from "@/lib/data/meal-log";
-import { EATEN_AT_KEY, type ParseOutput } from "@/shared/parse-output";
+import {
+  EATEN_AT_KEY,
+  MAX_QUESTIONS,
+  type ParseOutput,
+} from "@/shared/parse-output";
+
+import { latestReply } from "./answers";
 
 // A chip of the guesses bubble: what the AI understood (spec #10, Guesses).
 export type Chip = {
@@ -19,18 +25,34 @@ export type Chip = {
 const GUESS_CHOICE_KINDS: ThreadChoice["kind"][] = ["drop", "restore", "lock"];
 const STATE_AFTER = { drop: "dropped", lock: "kept", restore: "new" } as const;
 
+export type Question = ParseOutput["questions"][number];
+// The user's answer to a question, or null for a skip.
+export type Reply = { value: string | null };
+
 // What the thread shows after each of the user's words, as the user saw it
-// (spec #10, UI): the guesses bubble and the confirm step of the parse that
-// read them. A guesses bubble shows only chips no earlier bubble showed.
+// (spec #10, UI): the guesses bubble, the questions one at a time, and the
+// confirm step of the parse that read them. A guesses bubble shows only chips
+// no earlier bubble showed; a question answered earlier isn't asked again.
 // Only the latest step is interactive; the screen adds the reading dots.
 export type ThreadEntry =
   | { kind: "words"; id: string; text: string }
   | { kind: "guesses"; parseId: string; chips: Chip[]; isLatest: boolean }
+  | {
+      kind: "question";
+      parseId: string;
+      question: Question;
+      // Null until answered or skipped.
+      reply: Reply | null;
+      isLatest: boolean;
+    }
   | { kind: "confirm"; parseId: string; isLatest: boolean };
 
 export function threadEntries(thread: OpenThread): ThreadEntry[] {
   const choices = thread.choices.filter((choice) =>
     GUESS_CHOICE_KINDS.includes(choice.kind),
+  );
+  const replies = thread.choices.filter(
+    (choice) => !GUESS_CHOICE_KINDS.includes(choice.kind),
   );
   const entries: ThreadEntry[] = [];
   const shown = new Set<string>();
@@ -59,13 +81,45 @@ export function threadEntries(thread: OpenThread): ThreadEntry[] {
       });
       chips.forEach((chip) => shown.add(seen(chip)));
     }
-    // Locked or skipped. Words added before Lock info skip it.
+    // Locked or skipped, then the questions. Words added before Lock info skip
+    // them; words added before a reply leave the question unanswered.
     if (!isCurrent) {
-      entries.push({ kind: "confirm", parseId: parse.id, isLatest: isLast });
+      const asked = replies.filter((c) => earlierParses.has(c.parseId));
+      const questions = questionsToAsk(parse.output, asked);
+      const repliesHere = replies.filter((c) => c.parseId === parse.id);
+      const waiting = questions.findIndex(
+        (question) => !latestReply(repliesHere, question.key),
+      );
+      const questionsShown =
+        waiting === -1 ? questions : questions.slice(0, waiting + 1);
+      for (const question of questionsShown) {
+        const reply = latestReply(repliesHere, question.key);
+        entries.push({
+          kind: "question",
+          parseId: parse.id,
+          question,
+          reply: reply ? { value: reply.value } : null,
+          isLatest: isLast && !reply,
+        });
+      }
+      if (waiting === -1) {
+        entries.push({ kind: "confirm", parseId: parse.id, isLatest: isLast });
+      }
     }
     earlierParses.add(parse.id);
   });
   return entries;
+}
+
+// A parse's questions not answered or skipped against an earlier parse, up to
+// MAX_QUESTIONS per response (spec #10, Questions): keys are stable, so the
+// same question keeps its key. The parse is cut to that already; the cap
+// holds even if one isn't.
+function questionsToAsk(output: ParseOutput, asked: ThreadChoice[]) {
+  const askedKeys = new Set(asked.map((choice) => choice.targetKey));
+  return output.questions
+    .filter((question) => !askedKeys.has(question.key))
+    .slice(0, MAX_QUESTIONS);
 }
 
 // The latest words show their step only once read: just after they're

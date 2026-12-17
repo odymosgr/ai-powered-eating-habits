@@ -198,6 +198,35 @@ export function useLockInfo(threadId: string, parseId: string) {
   };
 }
 
+// The questions step: one tap answers or skips, saved at once against the
+// parse the user saw (spec #10, Schema). A retried tap is a new choice: the
+// latest one wins, so one whose first try landed changes nothing.
+export function useAnswerQuestion(threadId: string, parseId: string) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: saveThreadChoices,
+    // Returning the refetch keeps the answers busy until the next step shows.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: mealLogKeys.openThread }),
+  });
+
+  // A null value skips the question.
+  function reply(questionKey: string, value: string | null) {
+    mutation.mutate([
+      {
+        id: newId(),
+        threadId,
+        parseId,
+        kind: value === null ? "skip" : "answer",
+        targetKey: questionKey,
+        value,
+      },
+    ]);
+  }
+
+  return { reply, isSaving: mutation.isPending, isError: mutation.isError };
+}
+
 export function useLoggedMeal(id: string) {
   return useQuery(loggedMealQuery(id));
 }

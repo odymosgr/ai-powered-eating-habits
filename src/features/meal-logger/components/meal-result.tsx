@@ -5,6 +5,7 @@ import type { LoggedMeal } from "@/lib/data/meal-log";
 import { mealTotals } from "@/shared/meal-nutrition";
 
 import { useLoggedMeal } from "../api";
+import { mealAnswers } from "../answers";
 import { styles } from "../styles";
 
 const FADE_MS = 350;
@@ -52,7 +53,16 @@ export function MealResult({
 
 function MealCard({ meal }: { meal: LoggedMeal }) {
   const totals = mealTotals(meal.items);
-  // One section per main item, its extras beside it, then the context.
+  const answers = mealAnswers(meal);
+  // An extra's answers join its main item's.
+  const sectionOf = (itemKey: string | null) =>
+    meal.items.find((item) => item.key === itemKey)?.parentKey ?? itemKey;
+  const answersFor = (sectionKey: string | null) =>
+    answers
+      .filter((answer) => sectionOf(answer.itemKey) === sectionKey)
+      .map((answer) => answer.chip);
+  // One section per main item, its extras and answers beside it, then the
+  // context with its answers.
   const sections = [
     ...meal.items
       .filter((item) => item.parentKey === null)
@@ -63,10 +73,22 @@ function MealCard({ meal }: { meal: LoggedMeal }) {
           ...meal.items
             .filter((item) => item.parentKey === main.key)
             .map((extra) => extra.label),
+          ...answersFor(main.key),
         ],
       })),
     // Item keys are slugs, so this one can't clash.
-    { key: "Context", chips: meal.context },
+    {
+      key: "Context",
+      chips: [
+        // A place or company answer replaces the guess about it.
+        ...meal.context
+          .filter(
+            (chip) => !answers.some((answer) => answer.sets === chip.kind),
+          )
+          .map((chip) => chip.label),
+        ...answersFor(null),
+      ],
+    },
   ];
 
   return (

@@ -122,7 +122,7 @@ Each log is a [log thread](../GLOSSARY.md#meals). Its review steps exist to comp
 
 1. **Say it:** voice or text, later a photo. The words are saved at once.
 2. **Guesses,** only if the AI made new ones: chips show what it understood. What the user said is solid; guesses are dashed, each with an × to drop it. One **Lock info ✓** button keeps the remaining guesses.
-3. **Questions,** only if needed: skippable, with suggested answers as buttons; a tap locks the answer. At most 5 per log.
+3. **Questions,** only if needed: skippable, with suggested answers as buttons; a tap locks the answer. At most 5 per AI response.
 4. **"Everything important recorded for the meal?"** **Add more** sends another voice message: the AI re-parses the thread, keeping locked info and answers. The new words complement the earlier ones and win where they contradict. **Done** finalizes the log.
 5. **Result,** only after Done: calories and macros marked as a rough estimate, and the AI dietitian's comment ([§6.1](#61-comment-on-every-log)). Then the log is done. Hiding the numbers until this point keeps users from dropping guesses just to see a smaller number, which is also why the result has no edit button: corrections happen from the day page ([§3.3](#33-days)).
 

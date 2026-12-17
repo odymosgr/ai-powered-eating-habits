@@ -165,6 +165,16 @@ const cases: Case[] = [
     { items: [2, 3], partOfDay: "afternoon", kcal: [250, 750] },
   ),
   athens(
+    "An amount the words don't give is asked, not shown",
+    [{ text: "Some eggs and rice", at: "12:30" }],
+    {
+      items: [2, 3],
+      partOfDay: "lunchtime",
+      kcal: [200, 700],
+      asksAmountOf: ["egg"],
+    },
+  ),
+  athens(
     "Add more keeps the previous keys",
     [eggsAndToast, { text: "Also a cappuccino", at: "08:14" }],
     {

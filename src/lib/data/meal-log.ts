@@ -10,6 +10,8 @@ export type ThreadChoice = {
   parseId: string;
   kind: ChoiceKind;
   targetKey: string;
+  // The answer picked; only an answer has one.
+  value: string | null;
 };
 export type ThreadParse = {
   id: string;
@@ -33,7 +35,7 @@ export async function getOpenThread(): Promise<OpenThread | null> {
   const { data, error } = await supabase
     .from("log_threads")
     .select(
-      "id, parse_status, log_messages(id, text), thread_parses(id, message_id, output, is_active), thread_choices(parse_id, kind, target_key)",
+      "id, parse_status, log_messages(id, text), thread_parses(id, message_id, output, is_active), thread_choices(parse_id, kind, target_key, value)",
     )
     .eq("state", "open")
     .eq("thread_parses.outcome", "parsed")
@@ -62,6 +64,7 @@ export async function getOpenThread(): Promise<OpenThread | null> {
       parseId: choice.parse_id,
       kind: choice.kind as ChoiceKind,
       targetKey: choice.target_key,
+      value: choice.value,
     })),
   };
 }
@@ -100,12 +103,7 @@ export async function parseLogThread(threadId: string): Promise<void> {
   if (error) throw error;
 }
 
-export type NewThreadChoice = ThreadChoice & {
-  id: string;
-  threadId: string;
-  // The answer picked; only an answer has one.
-  value: string | null;
-};
+export type NewThreadChoice = ThreadChoice & { id: string; threadId: string };
 
 // One insert, so a save lands whole or not at all.
 export async function saveThreadChoices(
@@ -144,9 +142,13 @@ export async function finishLogThread(done: ThreadToFinish): Promise<void> {
 export type LoggedMealItem = {
   key: string;
   parentKey: string | null;
+  // The food alone, e.g. "Toast".
+  name: string;
   // The chip text from the parse, e.g. "2 slices of toast".
   label: string;
   quantity: number;
+  // What one counts, e.g. "slice".
+  unit: string;
   portion: Portion | null;
   // For one unit at a normal portion.
   nutrition: Nutrition;
@@ -157,19 +159,30 @@ export type LoggedMeal = {
   // In the parse's order.
   items: LoggedMealItem[];
   // When, then where and with whom: chip texts from the parse.
-  context: string[];
+  context: {
+    kind: "eatenAt" | ParseOutput["context"][number]["kind"];
+    label: string;
+  }[];
+  // The active parse's questions, and the answers (or null for a skip) to
+  // them and to earlier ones, oldest first: the latest per question wins.
+  questions: ParseOutput["questions"];
+  replies: { targetKey: string; value: string | null }[];
 };
 
 // A meal event with its meal items. Context stays in the thread's active
-// parse, as do the chip texts (spec #10, Schema).
+// parse, as do the chip texts, and the answers in the choices (spec #10, Schema).
 export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   const { data, error } = await supabase
     .from("meal_events")
     .select(
-      "id, name, meal_items(key, parent_key, name, quantity, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output))",
+      "id, name, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output), thread_choices(target_key, value))",
     )
     .eq("id", id)
     .eq("log_threads.thread_parses.is_active", true)
+    .in("log_threads.thread_choices.kind", ["answer", "skip"])
+    // Choices of one save share made_at, so their UUIDv7 IDs order them.
+    .order("made_at", { referencedTable: "log_threads.thread_choices" })
+    .order("id", { referencedTable: "log_threads.thread_choices" })
     .single();
 
   if (error) throw error;
@@ -187,8 +200,10 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
       .map((item) => ({
         key: item.key,
         parentKey: item.parent_key,
+        name: item.name,
         label: labels.get(item.key) ?? item.name,
         quantity: item.quantity,
+        unit: item.unit,
         // The database's check constraint allows only these.
         portion: item.portion as Portion | null,
         nutrition: {
@@ -199,6 +214,14 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
         },
       }))
       .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)),
-    context: [parse.eatenAt.label, ...parse.context.map((chip) => chip.label)],
+    context: [
+      { kind: "eatenAt", label: parse.eatenAt.label },
+      ...parse.context.map(({ kind, label }) => ({ kind, label })),
+    ],
+    questions: parse.questions,
+    replies: (data.log_threads?.thread_choices ?? []).map((choice) => ({
+      targetKey: choice.target_key,
+      value: choice.value,
+    })),
   };
 }
