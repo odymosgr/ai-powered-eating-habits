@@ -1318,7 +1318,7 @@ test("once every question is answered or skipped, asks to confirm", async () => 
   expect(screen.queryByRole("button", { name: "Skip" })).not.toBeOnTheScreen();
 });
 
-test("asks at most 5 questions per log", async () => {
+test("asks at most 5 questions per response", async () => {
   const questions = [1, 2, 3, 4, 5, 6].map((n) => ({
     ...breadQuestion,
     key: `question-${n}`,
@@ -1335,6 +1335,45 @@ test("asks at most 5 questions per log", async () => {
   expect(await screen.findByRole("button", { name: "Done" })).toBeOnTheScreen();
   expect(screen.getByText("Question 5?")).toBeOnTheScreen();
   expect(screen.queryByText("Question 6?")).not.toBeOnTheScreen();
+});
+
+test("the limit of 5 is per response: words added later get their own questions", async () => {
+  const firstFive = [1, 2, 3, 4, 5].map((n) => ({
+    ...breadQuestion,
+    key: `question-${n}`,
+    text: `Question ${n}?`,
+  }));
+  const coffeeQuestion = {
+    ...breadQuestion,
+    key: "milk",
+    text: "Any milk in the coffee?",
+    itemKey: "coffee",
+    answers: ["Yes", "No"],
+  };
+  jest.mocked(getOpenThread).mockResolvedValue({
+    ...threadWith("Toast", "and a coffee"),
+    parses: [
+      {
+        id: "parse-1",
+        messageId: "message-0",
+        output: { ...allStated, questions: firstFive },
+        isActive: false,
+      },
+      {
+        id: "parse-2",
+        messageId: "message-1",
+        output: { ...allStated, questions: [...firstFive, coffeeQuestion] },
+        isActive: true,
+      },
+    ],
+    choices: firstFive.map((q) => answered(q.key, "White")),
+  });
+  await renderScreen();
+
+  expect(await screen.findByText("Any milk in the coffee?")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Yes" })).toBeOnTheScreen();
+  // Answered in the first response, so not asked again.
+  expect(screen.getAllByText("Question 1?")).toHaveLength(1);
 });
 
 test("the questions wait for the guesses to be locked", async () => {

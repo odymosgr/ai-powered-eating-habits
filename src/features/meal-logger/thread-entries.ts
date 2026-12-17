@@ -112,13 +112,14 @@ export function threadEntries(thread: OpenThread): ThreadEntry[] {
 }
 
 // A parse's questions not answered or skipped against an earlier parse, up to
-// MAX_QUESTIONS per log (spec #10, Questions): keys are stable, so the same question keeps
-// its key.
+// MAX_QUESTIONS per response (spec #10, Questions): keys are stable, so the
+// same question keeps its key. The parse is cut to that already; the cap
+// holds even if one isn't.
 function questionsToAsk(output: ParseOutput, asked: ThreadChoice[]) {
   const askedKeys = new Set(asked.map((choice) => choice.targetKey));
   return output.questions
     .filter((question) => !askedKeys.has(question.key))
-    .slice(0, Math.max(0, MAX_QUESTIONS - askedKeys.size));
+    .slice(0, MAX_QUESTIONS);
 }
 
 // The latest words show their step only once read: just after they're

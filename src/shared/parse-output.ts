@@ -29,6 +29,7 @@ export const COMPANY = [
   "others",
 ] as const;
 export const EATEN_AT_KEY = "eaten-at";
+// Per response: each parse asks at most this many.
 export const MAX_QUESTIONS = 5;
 
 const status = z.enum(["stated", "inferred"]);
