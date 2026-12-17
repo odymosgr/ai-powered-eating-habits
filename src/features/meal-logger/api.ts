@@ -6,6 +6,7 @@ import {
   getLoggedMeal,
   getOpenThread,
   parseLogThread,
+  saveThreadChoices,
   sendLogMessage,
 } from "@/lib/data/meal-log";
 import { phoneTimezone } from "@/lib/days";
@@ -73,6 +74,37 @@ export function useSendLogMessage(threadId: string | undefined) {
     isError: mutation.isError,
     isParsing: parsing.isPending,
   };
+}
+
+// Lock info: drops the guesses the user dropped and keeps the rest, each as a
+// choice against the parse they saw (spec #10, Schema).
+export function useLockInfo(threadId: string, parseId: string) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: saveThreadChoices,
+    // Returning the refetch keeps Lock info busy until the next step shows.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: mealLogKeys.openThread }),
+  });
+
+  // Fresh IDs on a retry too: a second copy of the same choices changes
+  // nothing, since the latest choice per guess wins.
+  function lock({ dropped, kept }: { dropped: string[]; kept: string[] }) {
+    const choice = (kind: "drop" | "lock") => (targetKey: string) => ({
+      id: newId(),
+      threadId,
+      parseId,
+      kind,
+      targetKey,
+      value: null,
+    });
+    mutation.mutate([
+      ...dropped.map(choice("drop")),
+      ...kept.map(choice("lock")),
+    ]);
+  }
+
+  return { lock, isLocking: mutation.isPending, isError: mutation.isError };
 }
 
 export function useLoggedMeal(id: string) {

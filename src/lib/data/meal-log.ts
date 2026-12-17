@@ -4,29 +4,53 @@ import type { Nutrition, Portion } from "@/shared/meal-nutrition";
 
 export type LogMessage = { id: string; text: string };
 export type ParseStatus = "pending" | "parsed" | "failed";
+export type ChoiceKind = "drop" | "restore" | "lock" | "answer" | "skip";
+export type ThreadChoice = {
+  // The parse the user saw when they chose.
+  parseId: string;
+  kind: ChoiceKind;
+  targetKey: string;
+};
 export type OpenThread = {
   id: string;
   parseStatus: ParseStatus;
   messages: LogMessage[];
+  // The active parse; null until one is saved.
+  parse: { id: string; output: ParseOutput } | null;
+  // Oldest first: the latest choice per target key wins.
+  choices: ThreadChoice[];
 };
 
 export async function getOpenThread(): Promise<OpenThread | null> {
   const { data, error } = await supabase
     .from("log_threads")
-    .select("id, parse_status, log_messages(id, text)")
+    .select(
+      "id, parse_status, log_messages(id, text), thread_parses(id, output), thread_choices(parse_id, kind, target_key)",
+    )
     .eq("state", "open")
+    .eq("thread_parses.is_active", true)
     .order("sent_at", { referencedTable: "log_messages" })
+    // Choices of one save share made_at, so their UUIDv7 IDs order them.
+    .order("made_at", { referencedTable: "thread_choices" })
+    .order("id", { referencedTable: "thread_choices" })
     .maybeSingle();
 
   if (error) throw error;
-  return (
-    data && {
-      id: data.id,
-      // The database's check constraint allows only these.
-      parseStatus: data.parse_status as ParseStatus,
-      messages: data.log_messages,
-    }
-  );
+  if (!data) return null;
+  const parse = data.thread_parses[0];
+  return {
+    id: data.id,
+    // The database's check constraints allow only these.
+    parseStatus: data.parse_status as ParseStatus,
+    messages: data.log_messages,
+    // An active parse holds a checked parse output.
+    parse: parse ? { id: parse.id, output: parse.output as ParseOutput } : null,
+    choices: data.thread_choices.map((choice) => ({
+      parseId: choice.parse_id,
+      kind: choice.kind as ChoiceKind,
+      targetKey: choice.target_key,
+    })),
+  };
 }
 
 export type NewLogMessage = {
@@ -57,6 +81,33 @@ export async function parseLogThread(threadId: string): Promise<void> {
   });
 
   if (error) throw error;
+}
+
+export type NewThreadChoice = ThreadChoice & {
+  id: string;
+  threadId: string;
+  // The answer picked; only an answer has one.
+  value: string | null;
+};
+
+// One insert, so a save lands whole or not at all.
+export async function saveThreadChoices(
+  choices: NewThreadChoice[],
+): Promise<void> {
+  const { error } = await supabase.from("thread_choices").insert(
+    choices.map((choice) => ({
+      id: choice.id,
+      thread_id: choice.threadId,
+      parse_id: choice.parseId,
+      kind: choice.kind,
+      target_key: choice.targetKey,
+      value: choice.value,
+    })),
+  );
+
+  // A retry whose first try already landed (only the reply was lost) hits the
+  // duplicate key error 23505: it's saved.
+  if (error && error.code !== "23505") throw error;
 }
 
 export type ThreadToFinish = { threadId: string; mealEventId: string };
