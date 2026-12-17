@@ -8,7 +8,7 @@ function breakfast(): ParseOutput {
     mealName: "Breakfast",
     occasion: "meal",
     eatenAt: {
-      label: "Today, 08:12",
+      label: "Just now",
       status: "inferred",
       daysAgo: 0,
       time: "08:12",
@@ -62,6 +62,23 @@ test("a parse that meets every expectation passes", () => {
 
   expect(grade.pass).toBe(true);
   expect(grade.score).toBe(1);
+});
+
+test("code's question about a guessed time doesn't count as asking when", () => {
+  const output = breakfast();
+  output.questions = [
+    {
+      key: "eaten-at-when",
+      text: "When did you eat this?",
+      itemKey: null,
+      sets: "partOfDay",
+      answers: ["now", "morning", "lunchtime"],
+    },
+  ];
+
+  const grade = gradeParse({ outcome: "parsed", output }, expected);
+
+  expect(grade.pass).toBe(true);
 });
 
 test("a failed parse fails, with its error as the reason", () => {

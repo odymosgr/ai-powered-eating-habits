@@ -1,6 +1,6 @@
 // The prompt the parse function sends with every thread. Change PROMPT_VERSION
 // with any change to the text: each parse stores the version it ran on (spec #10).
-export const PROMPT_VERSION = "parse-2026-12-17-2";
+export const PROMPT_VERSION = "parse-2026-12-17-3";
 // The parse function and the evals run the same model.
 export const PARSE_MODEL = "claude-haiku-5-5";
 
@@ -27,7 +27,7 @@ When the meal was eaten
 - time: local "HH:MM" only when the words give a clock time ("at 8:30", or "two hours ago" from the time the words were sent). Otherwise null.
 - partOfDay: only when the words give a part of the day and no clock time ("this morning", "yesterday's dinner"). Otherwise null.
 - When the words hint at another time without giving one ("earlier", "for lunch" sent at night), ask a question with sets "partOfDay", itemKey null, and answers taken from: now, morning, lunchtime, afternoon, evening, lateNight.
-- When nothing hints at a time, leave time and partOfDay null and ask nothing: code uses the time the meal was logged.
+- When nothing hints at a time, leave time and partOfDay null and ask no question about when: code uses the time the meal was logged, and asks the user itself if they reject that guess.
 - label is the chip text, e.g. "This morning" or "Yesterday, 20:00".
 
 Context
@@ -47,7 +47,7 @@ Questions
 - sets null: any other question. itemKey names the item its answer belongs to (how the eggs were cooked), or null for other context.
 
 Keys
-- Every item, context chip and question has a key: a lowercase slug, unique across all three. "eaten-at" is reserved.
+- Every item, context chip and question has a key: a lowercase slug, unique across all three. "eaten-at" and "eaten-at-when" are reserved.
 - When a previous parse is given, the same thing keeps its key; a new thing gets a new key; a key is never reused for something else.
 - When the user's later words contradict earlier ones or the previous parse, the later words win.
 

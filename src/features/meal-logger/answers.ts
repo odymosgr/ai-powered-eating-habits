@@ -65,6 +65,24 @@ export function latestReply<Reply extends { targetKey: string }>(
   return replies.findLast((reply) => reply.targetKey === questionKey);
 }
 
+// The meal card's context chips: a dropped guess is left off, as is a guess an
+// answer replaces (a place or company, or when it was eaten).
+export function mealContext(
+  meal: LoggedMeal,
+  answers: ReturnType<typeof mealAnswers>,
+): string[] {
+  const latest = new Map(
+    meal.guessChoices.map((choice) => [choice.targetKey, choice.kind]),
+  );
+  const answered = (kind: LoggedMeal["context"][number]["kind"]) =>
+    answers.some(
+      (answer) => answer.sets === (kind === "eatenAt" ? "partOfDay" : kind),
+    );
+  return meal.context
+    .filter((chip) => latest.get(chip.key) !== "drop" && !answered(chip.kind))
+    .map((chip) => chip.label);
+}
+
 // The meal card's answers, in the order asked: a skip leaves its question off,
 // and an answer the parse didn't offer is ignored, as Done does
 // (supabase/migrations/20261217160000_finish_log_thread_applies_answers.sql).

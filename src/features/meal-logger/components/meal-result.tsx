@@ -12,7 +12,7 @@ import type { LoggedMeal } from "@/lib/data/meal-log";
 import { mealTotals } from "@/shared/meal-nutrition";
 
 import { useLoggedMeal } from "../api";
-import { mealAnswers } from "../answers";
+import { mealAnswers, mealContext } from "../answers";
 import { RESULT_GAP, styles } from "../styles";
 import { Confetti } from "./confetti";
 
@@ -228,15 +228,7 @@ function MealCard({ meal }: { meal: LoggedMeal }) {
     // Item keys are slugs, so this one can't clash.
     {
       key: "Context",
-      chips: [
-        // A place or company answer replaces the guess about it.
-        ...meal.context
-          .filter(
-            (chip) => !answers.some((answer) => answer.sets === chip.kind),
-          )
-          .map((chip) => chip.label),
-        ...answersFor(null),
-      ],
+      chips: [...mealContext(meal, answers), ...answersFor(null)],
     },
   ];
 

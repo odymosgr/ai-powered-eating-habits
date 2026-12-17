@@ -29,6 +29,8 @@ export const COMPANY = [
   "others",
 ] as const;
 export const EATEN_AT_KEY = "eaten-at";
+// Code's own question about when, asked only if the guessed time is dropped.
+export const EATEN_AT_QUESTION_KEY = "eaten-at-when";
 // Per response: each parse asks at most this many.
 export const MAX_QUESTIONS = 5;
 
@@ -230,7 +232,10 @@ function referenceError(output: ParseOutput): string | null {
     ...output.context.map((chip) => chip.key),
     ...output.questions.map((question) => question.key),
   ];
-  if (keys.includes(EATEN_AT_KEY)) return `"${EATEN_AT_KEY}" is reserved`;
+  const reserved = keys.find(
+    (k) => k === EATEN_AT_KEY || k === EATEN_AT_QUESTION_KEY,
+  );
+  if (reserved) return `"${reserved}" is reserved`;
   const duplicate = keys.find((k, i) => keys.indexOf(k) !== i);
   if (duplicate) return `duplicate key "${duplicate}"`;
 
