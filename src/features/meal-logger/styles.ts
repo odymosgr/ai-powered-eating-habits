@@ -152,7 +152,6 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   chipText: { fontSize: fontSizes.body, color: colors.primary },
-  // The AI's guess, until the user keeps or drops it.
   guessChip: { borderStyle: "dashed" },
   droppedChip: { borderColor: colors.border },
   droppedChipText: {

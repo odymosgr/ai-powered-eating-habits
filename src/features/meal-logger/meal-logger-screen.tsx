@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useFinishLogThread, useOpenThread, useSendLogMessage } from "./api";
 import { DoneButton } from "./done-button";
-import { chipsOf } from "./guesses";
+import { guessesStep } from "./guesses";
 import { GuessesBubble } from "./guesses-bubble";
 import { InputRow } from "./input-row";
 import { MealResult } from "./meal-result";
@@ -33,15 +33,7 @@ export function MealLoggerScreen() {
     );
   }
 
-  const chips = thread?.parse
-    ? chipsOf(thread.parse.output, thread.choices)
-    : [];
-  // The guesses step, skipped when the AI made no new guesses (spec #10). Once
-  // locked, its bubble stays in the thread, read-only.
-  const hasNewGuesses = chips.some((chip) => chip.state === "new");
-  const showsGuesses =
-    hasNewGuesses ||
-    thread?.choices.some((choice) => choice.parseId === thread.parse?.id);
+  const guesses = thread ? guessesStep(thread) : undefined;
 
   // Undefined until it loads; null when there's no open thread. Sending
   // before then could start a second thread beside an open one.
@@ -105,17 +97,17 @@ export function MealLoggerScreen() {
             </View>
           ) : (
             <>
-              {thread.parse && showsGuesses ? (
+              {thread.parse && guesses?.isShown ? (
                 <GuessesBubble
                   // A new parse starts the step afresh, its drops unmade.
                   key={thread.parse.id}
                   threadId={thread.id}
                   parseId={thread.parse.id}
-                  chips={chips}
-                  isLatest={hasNewGuesses}
+                  chips={guesses.chips}
+                  isLatest={guesses.isCurrent}
                 />
               ) : null}
-              {hasNewGuesses ? null : (
+              {guesses?.isCurrent ? null : (
                 <View style={styles.aiBubble}>
                   <Text style={styles.body}>
                     Everything important recorded for the meal?

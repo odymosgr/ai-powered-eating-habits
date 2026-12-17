@@ -1,4 +1,4 @@
-import type { ThreadChoice } from "@/lib/data/meal-log";
+import type { OpenThread, ThreadChoice } from "@/lib/data/meal-log";
 import { EATEN_AT_KEY, type ParseOutput } from "@/shared/parse-output";
 
 // A chip of the guesses bubble: what the AI understood (spec #10, Guesses).
@@ -14,36 +14,55 @@ export type Chip = {
   canDrop: boolean;
 };
 
+// The choices about guesses; answers and skips are about questions. Done reads
+// the same kinds (supabase/migrations/20261217120000_create_thread_choices.sql).
+const GUESS_CHOICE_KINDS: ThreadChoice["kind"][] = ["drop", "restore", "lock"];
+const STATE_AFTER = { drop: "dropped", lock: "kept", restore: "new" } as const;
+
+// The guesses step of the thread's active parse: skipped when the AI made no
+// new guesses, and once locked, its bubble stays in the thread, read-only.
+export function guessesStep(thread: OpenThread) {
+  if (!thread.parse) return { chips: [], isCurrent: false, isShown: false };
+  const parseId = thread.parse.id;
+  const choices = thread.choices.filter((choice) =>
+    GUESS_CHOICE_KINDS.includes(choice.kind),
+  );
+  const chips = chipsOf(thread.parse.output, choices);
+  const isCurrent = chips.some((chip) => chip.state === "new");
+  return {
+    chips,
+    isCurrent,
+    isShown: isCurrent || choices.some((choice) => choice.parseId === parseId),
+  };
+}
+
 // The items, then when, then the context, as the result card groups them.
-export function chipsOf(output: ParseOutput, choices: ThreadChoice[]): Chip[] {
-  // The latest drop, restore or lock per key wins; answers and skips are
-  // about questions.
+function chipsOf(output: ParseOutput, choices: ThreadChoice[]): Chip[] {
+  // The latest choice per key wins.
   const latest = new Map(
-    choices
-      .filter((choice) => ["drop", "restore", "lock"].includes(choice.kind))
-      .map((choice) => [choice.targetKey, choice.kind]),
+    choices.map((choice) => [
+      choice.targetKey,
+      choice.kind as keyof typeof STATE_AFTER,
+    ]),
   );
   const chip = (
     key: string,
     label: string,
     status: "stated" | "inferred",
     parentKey: string | null = null,
-  ): Chip => ({
-    key,
-    label,
-    parentKey,
-    state:
-      status === "stated"
-        ? "stated"
-        : latest.get(key) === "drop"
-          ? "dropped"
-          : latest.get(key) === "lock"
-            ? "kept"
-            : "new",
-    canDrop: key !== EATEN_AT_KEY,
-  });
+  ): Chip => {
+    const chosen = latest.get(key);
+    return {
+      key,
+      label,
+      parentKey,
+      state:
+        status === "stated" ? "stated" : chosen ? STATE_AFTER[chosen] : "new",
+      canDrop: key !== EATEN_AT_KEY,
+    };
+  };
 
-  return [
+  const chips = [
     ...output.items.map((item) =>
       chip(item.key, item.label, item.status, item.parentKey),
     ),
@@ -52,12 +71,20 @@ export function chipsOf(output: ParseOutput, choices: ThreadChoice[]): Chip[] {
       chip(context.key, context.label, context.status),
     ),
   ];
+  // An extra of a dropped main item goes with it, as Done leaves it out: it's
+  // no longer a guess to keep or drop.
+  const isDroppedKey = (key: string) =>
+    chips.some((c) => c.key === key && c.state === "dropped");
+  return chips.map((c) =>
+    c.state === "new" && isParentDropped(c, isDroppedKey)
+      ? { ...c, state: "dropped" }
+      : c,
+  );
 }
 
-// Shown as dropped: dropped itself, or an extra of a dropped main item, which
-// Done leaves out with it.
-export function isDropped(chip: Chip, dropped: (key: string) => boolean) {
-  return (
-    dropped(chip.key) || (chip.parentKey !== null && dropped(chip.parentKey))
-  );
+export function isParentDropped(
+  chip: Chip,
+  isDroppedKey: (key: string) => boolean,
+) {
+  return chip.parentKey !== null && isDroppedKey(chip.parentKey);
 }

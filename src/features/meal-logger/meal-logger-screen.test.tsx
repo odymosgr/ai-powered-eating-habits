@@ -693,6 +693,15 @@ test("a dropped guess is restored with a tap", async () => {
     screen.getByRole("button", { name: "Drop At home" }),
   ).toBeOnTheScreen();
   expect(saveThreadChoices).not.toHaveBeenCalled();
+  // Lock info saves each tap, in order, and keeps the restored guess.
+  await userEvent.press(lockInfo());
+
+  const [saved] = savedChoices();
+  expect(
+    saved
+      .filter((choice) => choice.targetKey === "home")
+      .map((choice) => choice.kind),
+  ).toEqual(["drop", "restore", "lock"]);
 });
 
 test("dropping a main item drops its extras with it", async () => {
@@ -707,6 +716,10 @@ test("dropping a main item drops its extras with it", async () => {
   expect(
     screen.queryByRole("button", { name: "Drop With milk" }),
   ).not.toBeOnTheScreen();
+  // Neither kept nor dropped by the user: Done leaves it out with its item.
+  await userEvent.press(lockInfo());
+  const [saved] = savedChoices();
+  expect(saved.filter((choice) => choice.targetKey === "milk")).toEqual([]);
 });
 
 test("Lock info saves the drops and keeps the rest, then asks to confirm", async () => {

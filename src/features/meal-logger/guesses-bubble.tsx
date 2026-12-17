@@ -1,10 +1,9 @@
-import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { colors } from "@/components/ui/theme";
 
 import { useLockInfo } from "./api";
-import { type Chip, isDropped } from "./guesses";
+import { type Chip, isParentDropped } from "./guesses";
 import { styles } from "./styles";
 import { WaveDots } from "./wave-dots";
 
@@ -21,29 +20,22 @@ export function GuessesBubble({
   chips: Chip[];
   isLatest: boolean;
 }) {
-  // Drops stay on the phone until Lock info saves them all as one.
-  const [droppedNow, setDroppedNow] = useState<ReadonlySet<string>>(new Set());
   const locking = useLockInfo(threadId, parseId);
   const stateOf = new Map(chips.map((chip) => [chip.key, chip.state]));
-  const dropped = (key: string) =>
-    droppedNow.has(key) || stateOf.get(key) === "dropped";
-  const newGuesses = chips.filter((chip) => chip.state === "new");
-
-  function toggle(key: string) {
-    const next = new Set(droppedNow);
-    if (!next.delete(key)) next.add(key);
-    setDroppedNow(next);
-  }
+  const isDroppedKey = (key: string) =>
+    locking.isDroppedNow(key) || stateOf.get(key) === "dropped";
 
   function lockInfo() {
-    locking.lock({
-      dropped: newGuesses
-        .filter((chip) => droppedNow.has(chip.key))
+    locking.lock(
+      chips
+        .filter(
+          (chip) =>
+            chip.state === "new" &&
+            !isDroppedKey(chip.key) &&
+            !isParentDropped(chip, isDroppedKey),
+        )
         .map((chip) => chip.key),
-      kept: newGuesses
-        .filter((chip) => !droppedNow.has(chip.key))
-        .map((chip) => chip.key),
-    });
+    );
   }
 
   return (
@@ -51,17 +43,17 @@ export function GuessesBubble({
       <Text style={styles.body}>Here&apos;s what I understood:</Text>
       <View style={styles.chips}>
         {chips.map((chip) => {
-          const isOff = isDropped(chip, dropped);
-          const isGuess = chip.state === "new" && !isOff;
+          const isOff =
+            isDroppedKey(chip.key) || isParentDropped(chip, isDroppedKey);
           const canToggle =
             isLatest &&
             !locking.isLocking &&
             chip.state === "new" &&
             chip.canDrop &&
-            !(chip.parentKey !== null && dropped(chip.parentKey));
+            !isParentDropped(chip, isDroppedKey);
           const look = [
             styles.chip,
-            isGuess && styles.guessChip,
+            chip.state === "new" && !isOff && styles.guessChip,
             isOff && styles.droppedChip,
           ];
           const text = (
@@ -75,7 +67,7 @@ export function GuessesBubble({
               key={chip.key}
               accessibilityRole="button"
               accessibilityLabel={`${isOff ? "Restore" : "Drop"} ${chip.label}`}
-              onPress={() => toggle(chip.key)}
+              onPress={() => locking.toggle(chip.key)}
               style={look}
             >
               {text}
