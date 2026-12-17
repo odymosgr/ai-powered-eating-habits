@@ -135,3 +135,36 @@ test("Add more fails when a previous key moves to something else", () => {
   expect(grade.pass).toBe(false);
   expect(grade.reason).toBe("keys: previous keys lost or moved: toast");
 });
+
+test("an amount the words don't give is asked about, never shown on the chip", () => {
+  const output = breakfast();
+  output.items[0].label = "Eggs";
+  output.questions = [
+    {
+      key: "how-many-eggs",
+      text: "How many eggs?",
+      itemKey: "eggs",
+      sets: "quantity",
+      answers: ["1", "2", "3", "4"],
+    },
+  ];
+
+  const grade = gradeParse(
+    { outcome: "parsed", output },
+    { ...expected, asksAmountOf: ["egg"] },
+  );
+
+  expect(grade.pass).toBe(true);
+});
+
+test("an amount the words don't give fails when the chip shows a number, or nothing asks", () => {
+  const grade = gradeParse(
+    { outcome: "parsed", output: breakfast() },
+    { ...expected, asksAmountOf: ["egg"] },
+  );
+
+  expect(grade.pass).toBe(false);
+  expect(grade.reason).toBe(
+    'amounts: "2 eggs" shows an amount the words don\'t give; nothing asks how much egg',
+  );
+});

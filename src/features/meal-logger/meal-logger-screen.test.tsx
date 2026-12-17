@@ -38,6 +38,8 @@ const breakfast: LoggedMeal = {
     {
       key: "toast",
       parentKey: null,
+      name: "Toast",
+      unit: "slice",
       label: "2 slices of toast",
       quantity: 2,
       portion: null,
@@ -46,6 +48,8 @@ const breakfast: LoggedMeal = {
     {
       key: "coffee",
       parentKey: null,
+      name: "Coffee",
+      unit: "cup",
       label: "A coffee",
       quantity: 1,
       portion: "normal",
@@ -54,6 +58,8 @@ const breakfast: LoggedMeal = {
     {
       key: "butter",
       parentKey: "toast",
+      name: "Butter",
+      unit: "pat",
       label: "Butter",
       quantity: 1,
       portion: "small",
@@ -1484,4 +1490,49 @@ test("on the meal card, a place or company answer replaces the guess about it", 
 
   expect(await screen.findByLabelText("Today, 08:30, Work")).toBeOnTheScreen();
   expect(screen.queryByText("At home")).not.toBeOnTheScreen();
+});
+
+test("on the meal card, a how-many answer reads × n when the unit is the food, else n units", async () => {
+  const item = (key: string, name: string, unit: string) => ({
+    key,
+    parentKey: null,
+    name,
+    label: name,
+    unit,
+    quantity: 2,
+    portion: null,
+    nutrition: { kcal: 70, proteinG: 6, carbsG: 0.5, fatG: 5 },
+  });
+  const howMany = (itemKey: string): ParseOutput["questions"][number] => ({
+    key: `how-many-${itemKey}`,
+    text: "How many?",
+    itemKey,
+    sets: "quantity",
+    answers: ["1", "3", "5"],
+  });
+  jest.mocked(getLoggedMeal).mockResolvedValue({
+    ...breakfast,
+    items: [
+      item("eggs", "Eggs", "egg"),
+      item("almonds", "Almonds", "handful"),
+      item("toast", "Toast", "slice"),
+    ],
+    questions: [howMany("eggs"), howMany("almonds"), howMany("toast")],
+    replies: [
+      { targetKey: "how-many-eggs", value: "3" },
+      { targetKey: "how-many-almonds", value: "5" },
+      { targetKey: "how-many-toast", value: "1" },
+    ],
+  });
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Eggs, almonds and toast"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(await screen.findByLabelText("Eggs, × 3")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Almonds, 5 handfuls")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Toast, 1 slice")).toBeOnTheScreen();
 });

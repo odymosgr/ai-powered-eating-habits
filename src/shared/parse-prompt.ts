@@ -1,6 +1,6 @@
 // The prompt the parse function sends with every thread. Change PROMPT_VERSION
 // with any change to the text: each parse stores the version it ran on (spec #10).
-export const PROMPT_VERSION = "parse-2026-12-17";
+export const PROMPT_VERSION = "parse-2026-12-17-2";
 // The parse function and the evals run the same model.
 export const PARSE_MODEL = "claude-haiku-5-5";
 
@@ -11,6 +11,7 @@ Meal items
 - An extra that belongs to a main item (butter on toast, milk in coffee) is its own item whose parentKey is the main item's key. A main item has parentKey null. An extra never has extras of its own.
 - The same food in two portions is two items: 1 normal and 1 small plate of carbonara.
 - name is the food alone ("Toast"). label is the chip text the user sees ("2 slices of toast").
+- When the words don't give how many ("some eggs", "eggs"), label is the food alone ("Eggs"): never show a number the user didn't say. amount is still your best guess, used if the user skips the question, and you ask how many.
 - amount: how much. Count only food that comes in pieces: 2 "egg", 3 "banana", 2 "slice". Food without pieces (caramel, sauce, rice, soup, salad, a spread) is never counted: quantity 1, a unit with a size ("serving", "drizzle", "bowl", "plate"), and a portion.
 - amount.portion: small, normal, large or xl when the unit has a size, null when it has none (an egg). Vague words set it: "some", "a bit of" is small; "a lot of" is large.
 - nutrition: kcal, proteinG, carbsG and fatG for ONE unit at a NORMAL portion, whatever the amount.

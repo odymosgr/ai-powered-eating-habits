@@ -142,9 +142,13 @@ export async function finishLogThread(done: ThreadToFinish): Promise<void> {
 export type LoggedMealItem = {
   key: string;
   parentKey: string | null;
+  // The food alone, e.g. "Toast".
+  name: string;
   // The chip text from the parse, e.g. "2 slices of toast".
   label: string;
   quantity: number;
+  // What one counts, e.g. "slice".
+  unit: string;
   portion: Portion | null;
   // For one unit at a normal portion.
   nutrition: Nutrition;
@@ -171,7 +175,7 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   const { data, error } = await supabase
     .from("meal_events")
     .select(
-      "id, name, meal_items(key, parent_key, name, quantity, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output), thread_choices(target_key, value))",
+      "id, name, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output), thread_choices(target_key, value))",
     )
     .eq("id", id)
     .eq("log_threads.thread_parses.is_active", true)
@@ -196,8 +200,10 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
       .map((item) => ({
         key: item.key,
         parentKey: item.parent_key,
+        name: item.name,
         label: labels.get(item.key) ?? item.name,
         quantity: item.quantity,
+        unit: item.unit,
         // The database's check constraint allows only these.
         portion: item.portion as Portion | null,
         nutrition: {

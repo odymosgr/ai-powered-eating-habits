@@ -16,6 +16,9 @@ export type Expected = {
   // Add more: each key of the previous parse, and a word its item's name must
   // still hold, so the key stays on the same thing.
   keepsKeys?: Record<string, string>;
+  // Foods whose amount the words don't give, each a word its item's name
+  // holds: their chip shows no number, and a question asks how much.
+  asksAmountOf?: string[];
 };
 
 // Grades one parse by code: no LLM judges another (spec #10, Testing Decisions).
@@ -87,7 +90,36 @@ function checksOf(output: ParseOutput, expected: Expected): GradingResult[] {
       ),
     );
   }
+  if (expected.asksAmountOf)
+    checks.push(amountsCheck(output, expected.asksAmountOf));
   return checks;
+}
+
+const NUMBER =
+  /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|a couple)\b/i;
+
+function amountsCheck(output: ParseOutput, words: string[]): GradingResult {
+  const problems = words.flatMap((word) => {
+    const items = output.items.filter((item) =>
+      item.name.toLowerCase().includes(word),
+    );
+    const shown = items
+      .filter((item) => NUMBER.test(item.label))
+      .map((item) => `"${item.label}" shows an amount the words don't give`);
+    const asked = output.questions.some(
+      (q) =>
+        (q.sets === "quantity" || q.sets === "portion") &&
+        items.some((item) => item.key === q.itemKey),
+    );
+    return asked ? shown : [...shown, `nothing asks how much ${word}`];
+  });
+  return check(
+    "amounts",
+    problems.length === 0,
+    problems.length === 0
+      ? "unstated amounts asked, not shown"
+      : problems.join("; "),
+  );
 }
 
 // Where the parse puts the meal: its part of the day, the band of its clock

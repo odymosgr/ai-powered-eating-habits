@@ -1,4 +1,4 @@
-import type { LoggedMeal } from "@/lib/data/meal-log";
+import type { LoggedMeal, LoggedMealItem } from "@/lib/data/meal-log";
 import type { PartOfDay } from "@/shared/part-of-day";
 import type { COMPANY, PLACES, PORTIONS } from "@/shared/parse-output";
 
@@ -44,11 +44,17 @@ export function answerLabel(question: Question, value: string): string {
   return words[value] ?? value;
 }
 
-// An answer's chip on the meal card, beside its item: "× 3" for how many.
-function answerChip(question: Question, value: string): string {
-  return question.sets === "quantity"
-    ? `× ${value}`
-    : answerLabel(question, value);
+// A how-many answer's chip on the meal card, beside its item: "× 3" when the
+// unit is the food itself (eggs), else the units ("5 handfuls").
+function quantityChip(value: string, item: LoggedMealItem | undefined) {
+  if (!item || item.name.toLowerCase().includes(item.unit.toLowerCase())) {
+    return `× ${value}`;
+  }
+  return `${value} ${Number(value) === 1 ? item.unit : plural(item.unit)}`;
+}
+
+function plural(unit: string): string {
+  return /(s|x|ch|sh)$/.test(unit) ? `${unit}es` : `${unit}s`;
 }
 
 // The latest choice about a question wins.
@@ -72,7 +78,13 @@ export function mealAnswers(
       {
         itemKey: question.itemKey,
         sets: question.sets,
-        chip: answerChip(question, value),
+        chip:
+          question.sets === "quantity"
+            ? quantityChip(
+                value,
+                meal.items.find((item) => item.key === question.itemKey),
+              )
+            : answerLabel(question, value),
       },
     ];
   });
