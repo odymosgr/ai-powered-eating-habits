@@ -68,12 +68,15 @@ export function threadEntries(thread: OpenThread): ThreadEntry[] {
   return entries;
 }
 
-// The latest words show their step only once read; earlier words show the
-// parse the user chose against, else the last one that read them.
+// The latest words show their step only once read: just after they're
+// saved, the thread is still "parsed" from the earlier words. Earlier words
+// show the parse the user chose against, else the last one that read them.
 function parseAfter(thread: OpenThread, messageId: string, isLast: boolean) {
   if (isLast) {
     return thread.parseStatus === "parsed"
-      ? thread.parses.find((parse) => parse.isActive)
+      ? thread.parses.find(
+          (parse) => parse.isActive && parse.messageId === messageId,
+        )
       : undefined;
   }
   const read = thread.parses.filter((parse) => parse.messageId === messageId);

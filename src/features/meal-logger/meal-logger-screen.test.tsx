@@ -962,3 +962,26 @@ test("while added words are read, the earlier steps stay in the thread", async (
     screen.queryByRole("button", { name: "Lock info" }),
   ).not.toBeOnTheScreen();
 });
+
+test("added words not yet read show no step of their own, even before the thread is marked pending", async () => {
+  // Saved, but the parse function hasn't marked the thread pending yet: the
+  // active parse still read the earlier words.
+  jest.mocked(getOpenThread).mockResolvedValue({
+    ...threadWith("Toast and coffee", "and a banana"),
+    parses: [
+      {
+        id: "parse-0",
+        messageId: "message-0",
+        output: allStated,
+        isActive: true,
+      },
+    ],
+  });
+  await renderScreen();
+
+  expect(await screen.findByText("and a banana")).toBeOnTheScreen();
+  expect(
+    screen.getAllByText("Everything important recorded for the meal?"),
+  ).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
+});
