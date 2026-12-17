@@ -1,5 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import {
+  type QueryClient,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import {
   type ChoiceKind,
@@ -8,6 +14,7 @@ import {
   finishLogThread,
   getLoggedMeal,
   getOpenThread,
+  type OpenThread,
   parseLogThread,
   saveThreadChoices,
   sendLogMessage,
@@ -22,6 +29,13 @@ const mealLogKeys = {
   loggedMeal: (id: string) => ["mealLog", "loggedMeal", id] as const,
 };
 
+// The parse calls, kept in the app's one cache, so a screen opened again sees
+// a call an earlier one left in flight.
+const parseMutationKey = ["mealLog", "parse"] as const;
+
+const refreshMealLog = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({ queryKey: mealLogKeys.all });
+
 // A meal is written once, by Done, and never changes.
 const loggedMealQuery = (id: string) => ({
   queryKey: mealLogKeys.loggedMeal(id),
@@ -33,22 +47,81 @@ export function useOpenThread() {
   return useQuery({ queryKey: mealLogKeys.openThread, queryFn: getOpenThread });
 }
 
+// Has the AI read the open thread. A call that errors or times out is retried
+// once at once, which is safe since parses never overwrite each other; then
+// the refetched thread says whether to show Retry (spec #10, Flow).
+export function useParseLogThread() {
+  const queryClient = useQueryClient();
+  const { data: thread, isFetchedAfterMount } = useOpenThread();
+  const mutation = useMutation({
+    mutationKey: parseMutationKey,
+    // Not parseLogThread itself: TanStack passes a second argument.
+    mutationFn: (threadId: string) => parseLogThread(threadId),
+    retry: 1,
+    retryDelay: 0,
+    onSettled: () => refreshMealLog(queryClient),
+  });
+  const callsInFlight = useIsMutating({
+    mutationKey: parseMutationKey,
+    predicate: (call) => call.state.variables === thread?.id,
+  });
+
+  const isUnread = !!thread && hasUnreadWords(thread);
+  // An unread thread with no call in flight, that this screen hasn't asked
+  // about, was left mid-parse (the app closed, or the call died): it's read
+  // again on opening. Once asked, only Retry asks again, or a failing call
+  // would keep the dots up forever. A cached status waits for the refetch.
+  const stalledId =
+    isUnread &&
+    isFetchedAfterMount &&
+    callsInFlight === 0 &&
+    mutation.variables !== thread.id
+      ? thread.id
+      : undefined;
+  const { mutate } = mutation;
+  // Fires a call; nothing to clean up, since a parse left running is harmless.
+  useEffect(() => {
+    if (stalledId) mutate(stalledId);
+  }, [stalledId, mutate]);
+
+  const isParsing =
+    mutation.isPending ||
+    callsInFlight > 0 ||
+    stalledId !== undefined ||
+    (isUnread && !isFetchedAfterMount);
+  return {
+    parse: mutate,
+    retry: () => thread && mutate(thread.id),
+    isParsing,
+    canRetry: !isParsing && (isUnread || thread?.parseStatus === "failed"),
+  };
+}
+
+// Words no parse has read yet: a thread marked pending, or added words saved
+// while the thread still reads "parsed", since only the parse function marks
+// it pending (spec #10, Flow).
+function hasUnreadWords(thread: OpenThread) {
+  if (thread.parseStatus === "pending") return true;
+  const active = thread.parses.find((parse) => parse.isActive);
+  return (
+    thread.parseStatus === "parsed" &&
+    active?.messageId !== thread.messages.at(-1)?.id
+  );
+}
+
 // Saves the words, then has the AI read them: save, then call, then wait
 // (spec #10, Flow). threadId is the open thread's, or undefined to start a new one.
-export function useSendLogMessage(threadId: string | undefined) {
+export function useSendLogMessage(
+  threadId: string | undefined,
+  parse: (threadId: string) => void,
+) {
   const queryClient = useQueryClient();
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: mealLogKeys.all });
-  const parsing = useMutation({
-    mutationFn: parseLogThread,
-    onSettled: refresh,
-  });
   const mutation = useMutation({
     mutationFn: sendLogMessage,
     // Returning the refetch keeps the send pending until the bubble shows.
     onSuccess: async (_, message) => {
-      parsing.mutate(message.threadId);
-      await refresh();
+      parse(message.threadId);
+      await refreshMealLog(queryClient);
     },
   });
 
@@ -75,7 +148,6 @@ export function useSendLogMessage(threadId: string | undefined) {
     retry,
     isPending: mutation.isPending,
     isError: mutation.isError,
-    isParsing: parsing.isPending,
   };
 }
 

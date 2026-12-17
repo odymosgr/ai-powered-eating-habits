@@ -90,6 +90,7 @@ Other skills load these; you rarely call them yourself.
      - 🟦 each new or changed RPC function, its inputs as rows and its links named for what it writes ("inserts 1", "sets done")
    - Up to about 10 rows a box: leave out `id` and `user_id`, and fold similar columns into one named row. Each row's comment gives the rule behind the column (a check, a uniqueness, what it means).
    - Below it: the emoji legend, then each RPC function's signature with a numbered list of what it does, step by step, then up to 4 bullets on what the diagram can't show: the write path, one-way doors, what could fail on existing data. Skip RLS, which every table has.
+6. **A pull request that had a phone QA session has a "Phone QA" section,** after Evidence: a session where I ran agreed test scenarios on the phone, beyond the usual look at the UI. One row per scenario: what it checks and its result, plus any bug it found and the commit that fixed it. No steps. Example: [PR #30](https://github.com/odymosgr/ai-powered-eating-habits/pull/30).
 
 ## Install and update
 

@@ -110,6 +110,22 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.primary,
   },
+  // Retry after a failed parse: blue outline, blue text.
+  secondaryButton: {
+    alignSelf: "flex-start",
+    height: 40,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+  },
+  secondaryButtonText: {
+    fontSize: fontSizes.button,
+    fontWeight: "600",
+    color: colors.primary,
+  },
   // Done while the log is finalized: soft blue, with blue dots.
   primaryButtonBusy: { backgroundColor: colors.fill },
   primaryButtonText: {
