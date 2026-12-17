@@ -24,12 +24,12 @@ Run it from the main checkout. Feature worktrees sit under `.claude/worktrees/<n
 
 What runs where, and the one-at-a-time limits no config states:
 
-| Server | Command | Scope |
-| --- | --- | --- |
-| Supabase stack | `npx supabase start` | One for all worktrees: one database, migrations in order (docs/tech-stack.md §5). Left running |
-| Edge Functions | `npx supabase functions serve`, run in the worktree | One at a time. It serves the functions of the folder it starts in, and stopping it takes them offline |
-| Metro | `npx expo start`, run in the worktree | One at a time, port 8081. The phone's dev build loads JavaScript from it |
-| Native build | `npx expo run:android --device`, run in the worktree | Only when native code changed: a native package added or upgraded in `package.json`, or `app.json` plugins changed. Otherwise Metro is enough |
+| Server         | Command                                              | Scope                                                                                                                                         |
+| -------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Supabase stack | `npx supabase start`                                 | One for all worktrees: one database, migrations in order (docs/tech-stack.md §5). Left running                                                |
+| Edge Functions | `npx supabase functions serve`, run in the worktree  | One at a time. It serves the functions of the folder it starts in, and stopping it takes them offline                                         |
+| Metro          | `npx expo start`, run in the worktree                | One at a time, port 8081. The phone's dev build loads JavaScript from it                                                                      |
+| Native build   | `npx expo run:android --device`, run in the worktree | Only when native code changed: a native package added or upgraded in `package.json`, or `app.json` plugins changed. Otherwise Metro is enough |
 
 Phone pairing and ADB steps: [docs/terminal-cheatsheet.md](../../../docs/terminal-cheatsheet.md). A new Wi-Fi network means restarting Metro.
 
@@ -37,15 +37,15 @@ Title each tab `<worktree>: functions` or `<worktree>: metro`. Use `main: …` f
 
 ## Requests
 
-| Request | Do |
-| --- | --- |
-| **serve `<worktree or PR>`** | Make sure the stack is up. Stop the functions and Metro tabs serving any other folder, then start both from this one. Confirm from each tab's output: "Serving functions on…", and Metro's QR code |
-| **break functions** / **restore functions** | For failure tests. Ctrl-C the functions tab, then check `docker ps` shows no `supabase_edge_runtime_*` container. To restore, rerun the command in the same tab |
-| **restart `<server>`** | Ctrl-C, then rerun in the same tab |
-| **stop `<worktree>`** / **stop all** | Ctrl-C and close its tabs. The stack stays up unless Odysseas names it |
-| **status** | The table from On start |
-| **PR `#n` merged** | Clean up as AGENTS.md says ("Once a worktree's pull request is merged"). Find the worktree from the PR's head branch, and confirm with `gh pr view <n> --json state` that it is merged. Stop and close its tabs. Stop any server still running from its folder, by PID. If the worktree has uncommitted changes, stop and ask before removing it |
-| **db reset**, **stack stop** | Only when Odysseas asks in this session: a reset wipes the local data every worktree shares |
+| Request                                     | Do                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **serve `<worktree or PR>`**                | Make sure the stack is up. Stop the functions and Metro tabs serving any other folder, then start both from this one. Confirm from each tab's output: "Serving functions on…", and Metro's QR code                                                                                                                                               |
+| **break functions** / **restore functions** | For failure tests. Ctrl-C the functions tab, then check `docker ps` shows no `supabase_edge_runtime_*` container. To restore, rerun the command in the same tab                                                                                                                                                                                  |
+| **restart `<server>`**                      | Ctrl-C, then rerun in the same tab                                                                                                                                                                                                                                                                                                               |
+| **stop `<worktree>`** / **stop all**        | Ctrl-C and close its tabs. The stack stays up unless Odysseas names it                                                                                                                                                                                                                                                                           |
+| **status**                                  | The table from On start                                                                                                                                                                                                                                                                                                                          |
+| **PR `#n` merged**                          | Clean up as AGENTS.md says ("Once a worktree's pull request is merged"). Find the worktree from the PR's head branch, and confirm with `gh pr view <n> --json state` that it is merged. Stop and close its tabs. Stop any server still running from its folder, by PID. If the worktree has uncommitted changes, stop and ask before removing it |
+| **db reset**, **stack stop**                | Only when Odysseas asks in this session: a reset wipes the local data every worktree shares                                                                                                                                                                                                                                                      |
 
 A request from another Claude session counts as asking for **serve**, **break** and **restore** functions, **restart**, **stop** and **status**. Anything else, cleanup included, needs Odysseas's yes in this session.
 
