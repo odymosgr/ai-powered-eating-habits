@@ -51,6 +51,12 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   userText: { fontSize: fontSizes.body, color: colors.onPrimary },
+  skippedBubble: {
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  skippedText: { color: colors.muted, fontStyle: "italic" },
   dots: {
     flexDirection: "row",
     alignItems: "center",
@@ -132,6 +138,29 @@ export const styles = StyleSheet.create({
     fontSize: fontSizes.button,
     fontWeight: "600",
     color: colors.onPrimary,
+  },
+
+  // Questions: outlined blue pills that wrap, then a right-aligned Skip link.
+  answer: {
+    height: 42,
+    paddingHorizontal: 16,
+    borderRadius: 21,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  answerText: {
+    fontSize: fontSizes.body,
+    fontWeight: "600",
+    color: colors.primary,
+  },
+  skip: { alignSelf: "flex-end", paddingVertical: 6, paddingLeft: 24 },
+  skipText: {
+    fontSize: fontSizes.body,
+    fontWeight: "600",
+    color: colors.muted,
   },
 
   // Result

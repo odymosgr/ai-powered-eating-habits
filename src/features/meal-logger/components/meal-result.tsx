@@ -5,6 +5,7 @@ import type { LoggedMeal } from "@/lib/data/meal-log";
 import { mealTotals } from "@/shared/meal-nutrition";
 
 import { useLoggedMeal } from "../api";
+import { answerLabel } from "../answer-labels";
 import { styles } from "../styles";
 
 const FADE_MS = 350;
@@ -52,7 +53,16 @@ export function MealResult({
 
 function MealCard({ meal }: { meal: LoggedMeal }) {
   const totals = mealTotals(meal.items);
-  // One section per main item, its extras beside it, then the context.
+  const answers = answersOf(meal);
+  // An extra's answers join its main item's.
+  const sectionOf = (itemKey: string | null) =>
+    meal.items.find((item) => item.key === itemKey)?.parentKey ?? itemKey;
+  const answersFor = (sectionKey: string | null) =>
+    answers
+      .filter((answer) => sectionOf(answer.itemKey) === sectionKey)
+      .map((answer) => answer.label);
+  // One section per main item, its extras and answers beside it, then the
+  // context with its answers.
   const sections = [
     ...meal.items
       .filter((item) => item.parentKey === null)
@@ -63,10 +73,11 @@ function MealCard({ meal }: { meal: LoggedMeal }) {
           ...meal.items
             .filter((item) => item.parentKey === main.key)
             .map((extra) => extra.label),
+          ...answersFor(main.key),
         ],
       })),
     // Item keys are slugs, so this one can't clash.
-    { key: "Context", chips: meal.context },
+    { key: "Context", chips: [...meal.context, ...answersFor(null)] },
   ];
 
   return (
@@ -98,4 +109,21 @@ function MealCard({ meal }: { meal: LoggedMeal }) {
       </View>
     </View>
   );
+}
+
+// The answers that count, in the order asked: the latest reply per question
+// wins, a skip leaves it off, and an answer the parse didn't offer is ignored,
+// as Done does (supabase/migrations/20261217160000_finish_log_thread_applies_answers.sql).
+function answersOf(meal: LoggedMeal) {
+  return meal.questions.flatMap((question) => {
+    const value = meal.replies.findLast(
+      (reply) => reply.targetKey === question.key,
+    )?.value;
+    if (!value || !question.answers.includes(value)) return [];
+    const label =
+      question.sets === "quantity"
+        ? `× ${value}`
+        : answerLabel(question.sets, value);
+    return [{ itemKey: question.itemKey, label }];
+  });
 }

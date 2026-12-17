@@ -9,10 +9,11 @@ import {
   useSendLogMessage,
 } from "./api";
 import { DoneButton } from "./components/done-button";
-import { threadEntries } from "./guesses";
+import { threadEntries } from "./thread-entries";
 import { GuessesBubble } from "./components/guesses-bubble";
 import { InputRow } from "./components/input-row";
 import { MealResult } from "./components/meal-result";
+import { QuestionBubble } from "./components/question-bubble";
 import { styles } from "./styles";
 import { useKeyboardOverlap } from "./use-keyboard-overlap";
 import { WaveDots } from "./components/wave-dots";
@@ -94,6 +95,15 @@ export function MealLoggerScreen() {
                 threadId={thread.id}
                 parseId={entry.parseId}
                 chips={entry.chips}
+                isLatest={entry.isLatest && !parsing.isParsing}
+              />
+            ) : entry.kind === "question" ? (
+              <QuestionBubble
+                key={`question-${entry.parseId}-${entry.question.key}`}
+                threadId={thread.id}
+                parseId={entry.parseId}
+                question={entry.question}
+                reply={entry.reply}
                 isLatest={entry.isLatest && !parsing.isParsing}
               />
             ) : (
