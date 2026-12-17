@@ -4,8 +4,8 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { colors } from "@/components/ui/theme";
 
 import { InputIcon } from "./input-icons";
-import { styles } from "./styles";
-import { useDictation } from "./use-dictation";
+import { styles } from "../styles";
+import { useDictation } from "../use-dictation";
 
 // The database refuses longer words (spec #10).
 const MAX_LENGTH = 500;

@@ -3,9 +3,9 @@ import { Pressable, Text, View } from "react-native";
 import type { Bodyweight } from "@/lib/data/bodyweight";
 import { addDays } from "@/lib/days";
 
-import { pickerCards, type WeekCard } from "./bodyweights";
+import { pickerCards, type WeekCard } from "../bodyweights";
 import { Chevron } from "./chevron";
-import { styles } from "./styles";
+import { styles } from "../styles";
 
 export function WeekPicker({
   bodyweights,

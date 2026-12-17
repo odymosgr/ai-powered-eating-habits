@@ -14,8 +14,8 @@ import {
   isEditable,
   weightWindow,
   weightsOn,
-} from "./bodyweights";
-import { BAR_BASE, DASH_COUNT, styles } from "./styles";
+} from "../bodyweights";
+import { BAR_BASE, DASH_COUNT, styles } from "../styles";
 
 export function WeekChart({
   bodyweights,

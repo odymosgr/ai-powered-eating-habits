@@ -2,7 +2,7 @@ import { Pressable, Text } from "react-native";
 
 import { colors } from "@/components/ui/theme";
 
-import { styles } from "./styles";
+import { styles } from "../styles";
 import { WaveDots } from "./wave-dots";
 
 export function DoneButton({

@@ -6,7 +6,7 @@ The judgement calls every diff is reviewed against. Mechanical rules live in `np
 
 - **A screen's layers,** each calling only the next:
   1. a one-line route in `src/app/`;
-  2. the screen, in `src/features/<feature>/`;
+  2. the screen, in `src/features/<feature>/`, built from its subcomponents in that feature's `components/`;
   3. the feature's `api.ts`, holding its TanStack Query hooks (e.g. `useBodyweights`, `useSaveBodyweightEntryAttempt`);
   4. `src/lib/data/<feature>.ts`, plain functions that read and write the database.
 - **Only `src/lib/data/` reads and writes tables.** Elsewhere in `src/lib/`, `auth.ts` handles sign-in and `supabase.ts` makes the client. Lint keeps Supabase out of everything else.

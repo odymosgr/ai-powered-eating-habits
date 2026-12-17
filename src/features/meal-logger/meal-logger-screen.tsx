@@ -3,14 +3,14 @@ import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useFinishLogThread, useOpenThread, useSendLogMessage } from "./api";
-import { DoneButton } from "./done-button";
+import { DoneButton } from "./components/done-button";
 import { threadEntries } from "./guesses";
-import { GuessesBubble } from "./guesses-bubble";
-import { InputRow } from "./input-row";
-import { MealResult } from "./meal-result";
+import { GuessesBubble } from "./components/guesses-bubble";
+import { InputRow } from "./components/input-row";
+import { MealResult } from "./components/meal-result";
 import { styles } from "./styles";
 import { useKeyboardOverlap } from "./use-keyboard-overlap";
-import { WaveDots } from "./wave-dots";
+import { WaveDots } from "./components/wave-dots";
 
 export function MealLoggerScreen() {
   const { data: thread, isError } = useOpenThread();

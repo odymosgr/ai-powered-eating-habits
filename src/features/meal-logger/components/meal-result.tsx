@@ -4,8 +4,8 @@ import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import type { LoggedMeal } from "@/lib/data/meal-log";
 import { mealTotals } from "@/shared/meal-nutrition";
 
-import { useLoggedMeal } from "./api";
-import { styles } from "./styles";
+import { useLoggedMeal } from "../api";
+import { styles } from "../styles";
 
 const FADE_MS = 350;
 

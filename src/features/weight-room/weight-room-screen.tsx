@@ -4,13 +4,13 @@ import { Modal, Text, View } from "react-native";
 import { useToday } from "@/lib/days";
 
 import { useBodyweights, useSignUpDay } from "./api";
-import { BodyweightSheet } from "./bodyweight-sheet";
+import { BodyweightSheet } from "./components/bodyweight-sheet";
 import { pickerRange, weekOf } from "./bodyweights";
-import { LogButton } from "./log-button";
+import { LogButton } from "./components/log-button";
 import { styles } from "./styles";
-import { TrendHeader } from "./trend-header";
-import { WeekChart } from "./week-chart";
-import { WeekPicker } from "./week-picker";
+import { TrendHeader } from "./components/trend-header";
+import { WeekChart } from "./components/week-chart";
+import { WeekPicker } from "./components/week-picker";
 
 export function WeightRoomScreen() {
   const today = useToday();

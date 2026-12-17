@@ -2,9 +2,9 @@ import { Pressable, Text, View } from "react-native";
 
 import { colors } from "@/components/ui/theme";
 
-import { useLockInfo } from "./api";
-import { type Chip, isParentDropped } from "./guesses";
-import { styles } from "./styles";
+import { useLockInfo } from "../api";
+import { type Chip, isParentDropped } from "../guesses";
+import { styles } from "../styles";
 import { WaveDots } from "./wave-dots";
 
 // What the AI understood, as chips: solid for what the user said, dashed for
