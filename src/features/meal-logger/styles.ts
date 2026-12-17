@@ -100,7 +100,6 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.primary,
   },
-  roundButtonText: { fontSize: fontSizes.icon, color: colors.onPrimary },
 
   // Buttons
   primaryButton: {
@@ -148,10 +147,19 @@ export const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 1.5,
+    // Set, not left to the default: Android keeps a dashed border once the
+    // dashed style is removed, as when a guess is kept.
+    borderStyle: "solid",
     borderColor: colors.primary,
     backgroundColor: colors.background,
   },
   chipText: { fontSize: fontSizes.body, color: colors.primary },
+  guessChip: { borderStyle: "dashed" },
+  droppedChip: { borderColor: colors.border },
+  droppedChipText: {
+    color: colors.readOnly,
+    textDecorationLine: "line-through",
+  },
   totals: { alignItems: "center", gap: 4 },
   kcal: {
     fontSize: fontSizes.display,

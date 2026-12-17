@@ -102,7 +102,7 @@ Arrows are imports; lint blocks the rest ([§5](#5-working-with-agents)).
 | Path | Holds | Runs on |
 | --- | --- | --- |
 | `src/app/` | Routes and layouts only (Expo Router): one-line files exporting a screen from its feature | Phone |
-| `src/features/<feature>/` | Screens, components, hooks in `api.ts` (TanStack Query), tests | Phone |
+| `src/features/<feature>/` | Screens and their tests; the screens' subcomponents in `components/`; hooks in `api.ts` (TanStack Query); logic and styles | Phone |
 | `src/components/ui/` | UI pieces that two or more features use | Phone |
 | `src/lib/` | `supabase.ts`, the only Supabase client; `data/<feature>.ts`, all reads and writes as plain functions; `auth.ts`, sign-in and the current user; `query-client.ts`, the one TanStack Query cache; `ids.ts`, row IDs made on the phone; `days.ts`, today's date; later `outbox.ts` | Phone |
 | `src/shared/` | Plain TypeScript, free of React and Supabase: scoring, the LLM output schema | Phone, functions, Mac |
@@ -127,7 +127,7 @@ The aim: several agents at work at once, none touching another's files, each pro
 | `npm run evals` | promptfoo | When a prompt or model changed; comes with `parse-log` |
 
 - **One owner per file.** Expo Router needs no central route list, so a new screen is a new file. Shared files (`_layout.tsx` files, `src/components/ui/`, `src/lib/supabase.ts`, `package.json`) change in small tickets of their own. No `index.ts` barrels that every feature edits.
-- **Typed edges.** Features meet only through `src/lib/` and `src/shared/`. Lint stops a feature importing another feature, anything but routes importing a feature, `../` imports, and anything outside `src/lib/` importing Supabase.
+- **Typed edges.** Features meet only through `src/lib/` and `src/shared/`. Lint stops a feature importing another feature, anything but routes importing a feature, `../` imports (except a `components/` file reaching its own feature), and anything outside `src/lib/` importing Supabase.
 - **One worktree per agent,** each with its own branch and `npm install`. Git and Jest skip their folder, `.claude/worktrees/`, or the main folder's tests would run theirs too. `.worktreeinclude` lists the ignored files each new one gets.
 - **Database changes go one at a time.** All worktrees share one local Supabase stack, and migrations run in order. Phone-only tickets run in parallel.
 - **Regenerate, don't merge.** On a conflict in `package-lock.json` or the database types, rerun `npm install` or `npm run gen:types`.

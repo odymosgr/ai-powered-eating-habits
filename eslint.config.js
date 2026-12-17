@@ -47,4 +47,22 @@ module.exports = defineConfig([
       ],
     },
   },
+  {
+    // A feature's components/ reaches its own feature with ../, never further.
+    files: ["src/features/*/components/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/features/*", "../../*"],
+              message:
+                "Import from @/lib, @/shared or @/components/ui, or with ../ from your own feature's components/.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Animated, Easing, View } from "react-native";
 
-import { DOT_LIFT, styles } from "./styles";
+import { DOT_LIFT, styles } from "../styles";
 
 // Each dot starts a step after the one before it, so they rise in a wave.
 const STEP_MS = 160;

@@ -9,8 +9,10 @@ import {
   type LoggedMeal,
   type OpenThread,
   parseLogThread,
+  saveThreadChoices,
   sendLogMessage,
 } from "@/lib/data/meal-log";
+import type { ParseOutput } from "@/shared/parse-output";
 
 import { MealLoggerScreen } from "./meal-logger-screen";
 import { listen, type SpeechHandlers } from "./speech";
@@ -22,6 +24,7 @@ jest.mock("@/lib/data/meal-log", () => ({
   parseLogThread: jest.fn(),
   finishLogThread: jest.fn(),
   getLoggedMeal: jest.fn(),
+  saveThreadChoices: jest.fn(),
 }));
 
 // The phone's speech recognizer is native, so tests play its part.
@@ -65,6 +68,7 @@ let hearing: SpeechHandlers;
 beforeEach(() => {
   jest.mocked(parseLogThread).mockResolvedValue();
   jest.mocked(finishLogThread).mockResolvedValue();
+  jest.mocked(saveThreadChoices).mockResolvedValue();
   jest.mocked(getLoggedMeal).mockResolvedValue(breakfast);
   jest.mocked(listen).mockImplementation((given) => {
     hearing = given;
@@ -106,6 +110,16 @@ function threadWith(...texts: string[]): OpenThread {
     id: "thread-1",
     parseStatus: "parsed",
     messages: texts.map((text, i) => ({ id: `message-${i}`, text })),
+    // Read, with nothing guessed: the thread is at the confirm step.
+    parses: [
+      {
+        id: "parse-0",
+        messageId: `message-${texts.length - 1}`,
+        output: allStated,
+        isActive: true,
+      },
+    ],
+    choices: [],
   };
 }
 
@@ -138,6 +152,8 @@ test("reopens the open thread with its words", async () => {
       { id: "message-1", text: "Two eggs and toast" },
       { id: "message-2", text: "and a coffee" },
     ],
+    parses: [],
+    choices: [],
   });
   await renderScreen();
 
@@ -561,5 +577,411 @@ test("Done isn't offered until the AI has read the words", async () => {
   await renderScreen();
 
   expect(await screen.findByLabelText("Reading your words")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
+});
+
+// Toast with butter (a guess), a coffee with milk (a guess), when (a guess: the
+// log time) and where (a guess).
+const toastAndCoffee: ParseOutput = {
+  mealName: "Breakfast",
+  occasion: "meal",
+  eatenAt: {
+    label: "Today, 08:30",
+    status: "inferred",
+    daysAgo: 0,
+    time: "08:30",
+    partOfDay: null,
+  },
+  items: [
+    {
+      key: "toast",
+      parentKey: null,
+      name: "Toast",
+      label: "2 slices of toast",
+      status: "stated",
+      amount: { quantity: 2, unit: "slice", portion: null },
+      nutrition: { kcal: 80, proteinG: 3, carbsG: 15, fatG: 1 },
+    },
+    {
+      key: "butter",
+      parentKey: "toast",
+      name: "Butter",
+      label: "Butter",
+      status: "inferred",
+      amount: { quantity: 1, unit: "pat", portion: "small" },
+      nutrition: { kcal: 36, proteinG: 0, carbsG: 0, fatG: 4.1 },
+    },
+    {
+      key: "coffee",
+      parentKey: null,
+      name: "Coffee",
+      label: "A coffee",
+      status: "inferred",
+      amount: { quantity: 1, unit: "cup", portion: "normal" },
+      nutrition: { kcal: 2, proteinG: 0.3, carbsG: 0, fatG: 0 },
+    },
+    {
+      key: "milk",
+      parentKey: "coffee",
+      name: "Milk",
+      label: "With milk",
+      status: "inferred",
+      amount: { quantity: 1, unit: "splash", portion: "normal" },
+      nutrition: { kcal: 10, proteinG: 0.5, carbsG: 1, fatG: 0.5 },
+    },
+  ],
+  context: [
+    { key: "home", kind: "place", label: "At home", status: "inferred" },
+  ],
+  questions: [],
+};
+
+const allStated: ParseOutput = {
+  ...toastAndCoffee,
+  eatenAt: { ...toastAndCoffee.eatenAt, status: "stated" },
+  items: toastAndCoffee.items.map((item) => ({ ...item, status: "stated" })),
+  context: [],
+};
+
+function guessingThread(
+  choices: OpenThread["choices"] = [],
+  output: ParseOutput = toastAndCoffee,
+): OpenThread {
+  return {
+    ...threadWith("Toast and coffee"),
+    parses: [{ id: "parse-1", messageId: "message-0", output, isActive: true }],
+    choices,
+  };
+}
+
+const lockInfo = () => screen.getByRole("button", { name: "Lock info" });
+const savedChoices = () =>
+  jest.mocked(saveThreadChoices).mock.calls.map(([choices]) => choices);
+
+test("shows what the AI understood, its guesses droppable, before the confirm step", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(guessingThread());
+  await renderScreen();
+
+  expect(
+    await screen.findByText("Here's what I understood:"),
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByText("Dashed: my guess. Tap × to drop it."),
+  ).toBeOnTheScreen();
+  // What I said is solid, never droppable.
+  expect(screen.getByText("2 slices of toast")).toBeOnTheScreen();
+  expect(
+    screen.queryByRole("button", { name: "Drop 2 slices of toast" }),
+  ).not.toBeOnTheScreen();
+  for (const guess of ["Butter", "A coffee", "With milk", "At home"]) {
+    expect(
+      screen.getByRole("button", { name: `Drop ${guess}` }),
+    ).toBeOnTheScreen();
+  }
+  // When it was eaten is corrected by adding more, never dropped.
+  expect(screen.getByText("Today, 08:30")).toBeOnTheScreen();
+  expect(
+    screen.queryByRole("button", { name: "Drop Today, 08:30" }),
+  ).not.toBeOnTheScreen();
+  expect(
+    screen.queryByText("Everything important recorded for the meal?"),
+  ).not.toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
+});
+
+test("a dropped guess is restored with a tap", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(guessingThread());
+  await renderScreen();
+
+  await userEvent.press(
+    await screen.findByRole("button", { name: "Drop At home" }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Drop At home" }),
+  ).not.toBeOnTheScreen();
+
+  await userEvent.press(
+    screen.getByRole("button", { name: "Restore At home" }),
+  );
+
+  expect(
+    screen.getByRole("button", { name: "Drop At home" }),
+  ).toBeOnTheScreen();
+  expect(saveThreadChoices).not.toHaveBeenCalled();
+  // Lock info saves each tap, in order, and keeps the restored guess.
+  await userEvent.press(lockInfo());
+
+  const [saved] = savedChoices();
+  expect(
+    saved
+      .filter((choice) => choice.targetKey === "home")
+      .map((choice) => choice.kind),
+  ).toEqual(["drop", "restore", "lock"]);
+});
+
+test("dropping a main item drops its extras with it", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(guessingThread());
+  await renderScreen();
+
+  await userEvent.press(
+    await screen.findByRole("button", { name: "Drop A coffee" }),
+  );
+
+  expect(screen.getByText("With milk")).toBeOnTheScreen();
+  expect(
+    screen.queryByRole("button", { name: "Drop With milk" }),
+  ).not.toBeOnTheScreen();
+  // Neither kept nor dropped by the user: Done leaves it out with its item.
+  await userEvent.press(lockInfo());
+  const [saved] = savedChoices();
+  expect(saved.filter((choice) => choice.targetKey === "milk")).toEqual([]);
+});
+
+test("Lock info saves the drops and keeps the rest, then asks to confirm", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(guessingThread())
+    .mockResolvedValue(
+      guessingThread([
+        { parseId: "parse-1", kind: "drop", targetKey: "home" },
+        { parseId: "parse-1", kind: "lock", targetKey: "butter" },
+        { parseId: "parse-1", kind: "lock", targetKey: "coffee" },
+        { parseId: "parse-1", kind: "lock", targetKey: "milk" },
+        { parseId: "parse-1", kind: "lock", targetKey: "eaten-at" },
+      ]),
+    );
+  await renderScreen();
+
+  await userEvent.press(
+    await screen.findByRole("button", { name: "Drop At home" }),
+  );
+  await userEvent.press(lockInfo());
+
+  expect(
+    await screen.findByText("Everything important recorded for the meal?"),
+  ).toBeOnTheScreen();
+  const [saved] = savedChoices();
+  expect(saved.map(({ kind, targetKey }) => ({ kind, targetKey }))).toEqual(
+    expect.arrayContaining([
+      { kind: "drop", targetKey: "home" },
+      { kind: "lock", targetKey: "butter" },
+      { kind: "lock", targetKey: "coffee" },
+      { kind: "lock", targetKey: "milk" },
+      { kind: "lock", targetKey: "eaten-at" },
+    ]),
+  );
+  expect(saved).toHaveLength(5);
+  for (const choice of saved) {
+    expect(choice).toEqual(
+      expect.objectContaining({
+        id: expect.any(String),
+        threadId: "thread-1",
+        parseId: "parse-1",
+        value: null,
+      }),
+    );
+  }
+  expect(new Set(saved.map((choice) => choice.id)).size).toBe(5);
+  // The guesses stay in the thread, no longer droppable.
+  expect(screen.getByText("At home")).toBeOnTheScreen();
+  expect(
+    screen.queryByRole("button", { name: /^(Drop|Restore) / }),
+  ).not.toBeOnTheScreen();
+  expect(
+    screen.queryByRole("button", { name: "Lock info" }),
+  ).not.toBeOnTheScreen();
+});
+
+test("the guesses step is skipped when the AI made no new guesses", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(guessingThread([], allStated));
+  await renderScreen();
+
+  expect(
+    await screen.findByText("Everything important recorded for the meal?"),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText("Here's what I understood:")).not.toBeOnTheScreen();
+});
+
+test("the guesses step is skipped when every guess was already chosen", async () => {
+  // Chosen against the first read, before the user added more.
+  jest.mocked(getOpenThread).mockResolvedValue({
+    ...threadWith("Toast and coffee", "that's all"),
+    parses: [
+      {
+        id: "parse-0",
+        messageId: "message-0",
+        output: toastAndCoffee,
+        isActive: false,
+      },
+      {
+        id: "parse-1",
+        messageId: "message-1",
+        output: toastAndCoffee,
+        isActive: true,
+      },
+    ],
+    choices: ["butter", "coffee", "milk", "home", "eaten-at"].map(
+      (targetKey) => ({ parseId: "parse-0", kind: "lock" as const, targetKey }),
+    ),
+  });
+  await renderScreen();
+
+  // Only the first read's guesses, then a confirm step after each read.
+  expect(await screen.findByRole("button", { name: "Done" })).toBeOnTheScreen();
+  expect(screen.getAllByText("Here's what I understood:")).toHaveLength(1);
+  expect(
+    screen.getAllByText("Everything important recorded for the meal?"),
+  ).toHaveLength(2);
+  expect(
+    screen.queryByRole("button", { name: "Lock info" }),
+  ).not.toBeOnTheScreen();
+});
+
+test("a Lock info that failed says so, and tapping it again saves", async () => {
+  jest
+    .mocked(saveThreadChoices)
+    .mockRejectedValueOnce(new Error("Network request failed"))
+    .mockResolvedValue();
+  jest.mocked(getOpenThread).mockResolvedValue(guessingThread());
+  await renderScreen();
+
+  await userEvent.press(
+    await screen.findByRole("button", { name: "Lock info" }),
+  );
+
+  expect(
+    await screen.findByText("Couldn't save that. Tap Lock info to try again."),
+  ).toBeOnTheScreen();
+
+  await userEvent.press(lockInfo());
+
+  expect(saveThreadChoices).toHaveBeenCalledTimes(2);
+  expect(
+    screen.queryByText("Couldn't save that. Tap Lock info to try again."),
+  ).not.toBeOnTheScreen();
+});
+
+// The thread's texts, top to bottom.
+function textsInOrder(): string[] {
+  const texts: string[] = [];
+  const walk = (node: unknown) => {
+    if (typeof node === "string") texts.push(node);
+    else if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === "object" && "children" in node)
+      walk((node as { children: unknown }).children);
+  };
+  walk(screen.toJSON());
+  return texts;
+}
+
+// "Toast" read as toast (stated) with butter (a guess), the guesses locked;
+// then "and a coffee" read again, adding a coffee with milk (a guess).
+const toastOnly: ParseOutput = {
+  ...toastAndCoffee,
+  items: toastAndCoffee.items.filter((item) =>
+    ["toast", "butter"].includes(item.key),
+  ),
+  context: [],
+};
+const toastThenCoffee: OpenThread = {
+  ...threadWith("Toast", "and a coffee"),
+  parses: [
+    {
+      id: "parse-1",
+      messageId: "message-0",
+      output: toastOnly,
+      isActive: false,
+    },
+    {
+      id: "parse-2",
+      messageId: "message-1",
+      output: {
+        ...toastAndCoffee,
+        items: toastAndCoffee.items.map((item) =>
+          item.key === "coffee" ? { ...item, status: "stated" } : item,
+        ),
+        context: [],
+      },
+      isActive: true,
+    },
+  ],
+  choices: [
+    { parseId: "parse-1", kind: "lock", targetKey: "butter" },
+    { parseId: "parse-1", kind: "lock", targetKey: "eaten-at" },
+  ],
+};
+
+test("after adding more, earlier steps stay where they were and the new guesses show only what's new", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(toastThenCoffee);
+  await renderScreen();
+
+  expect(
+    await screen.findByRole("button", { name: "Drop With milk" }),
+  ).toBeOnTheScreen();
+  const texts = textsInOrder();
+  const at = (text: string) => texts.findIndex((t) => t.includes(text));
+  const understood = texts.flatMap((t, i) =>
+    t === "Here's what I understood:" ? [i] : [],
+  );
+  expect(understood).toHaveLength(2);
+  // Toast, its guesses and the confirm step, then the added words, then only
+  // what they added.
+  expect(at("Toast")).toBeLessThan(understood[0]);
+  expect(at("2 slices of toast")).toBeGreaterThan(understood[0]);
+  expect(at("Butter")).toBeGreaterThan(understood[0]);
+  expect(at("Everything important recorded for the meal?")).toBeGreaterThan(
+    at("Butter"),
+  );
+  expect(at("and a coffee")).toBeGreaterThan(
+    at("Everything important recorded for the meal?"),
+  );
+  expect(understood[1]).toBeGreaterThan(at("and a coffee"));
+  expect(at("A coffee")).toBeGreaterThan(understood[1]);
+  expect(screen.getAllByText("2 slices of toast")).toHaveLength(1);
+  expect(screen.getAllByText("Butter")).toHaveLength(1);
+  // Only the latest step is interactive.
+  expect(screen.getAllByRole("button", { name: "Lock info" })).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
+});
+
+test("while added words are read, the earlier steps stay in the thread", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue({
+    ...toastThenCoffee,
+    parseStatus: "pending",
+    parses: [{ ...toastThenCoffee.parses[0], isActive: true }],
+  });
+  await renderScreen();
+
+  expect(await screen.findByLabelText("Reading your words")).toBeOnTheScreen();
+  expect(screen.getByText("Butter")).toBeOnTheScreen();
+  expect(
+    screen.getByText("Everything important recorded for the meal?"),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
+  expect(
+    screen.queryByRole("button", { name: "Lock info" }),
+  ).not.toBeOnTheScreen();
+});
+
+test("added words not yet read show no step of their own, even before the thread is marked pending", async () => {
+  // Saved, but the parse function hasn't marked the thread pending yet: the
+  // active parse still read the earlier words.
+  jest.mocked(getOpenThread).mockResolvedValue({
+    ...threadWith("Toast and coffee", "and a banana"),
+    parses: [
+      {
+        id: "parse-0",
+        messageId: "message-0",
+        output: allStated,
+        isActive: true,
+      },
+    ],
+  });
+  await renderScreen();
+
+  expect(await screen.findByText("and a banana")).toBeOnTheScreen();
+  expect(
+    screen.getAllByText("Everything important recorded for the meal?"),
+  ).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "Done" })).not.toBeOnTheScreen();
 });

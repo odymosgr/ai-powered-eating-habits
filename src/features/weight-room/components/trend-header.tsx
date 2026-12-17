@@ -4,9 +4,9 @@ import { Modal, Pressable, Text, View } from "react-native";
 import type { Bodyweight } from "@/lib/data/bodyweight";
 import { startOfDay } from "@/lib/days";
 
-import { recentTrend, weekLabel, weeklyTrend } from "./bodyweights";
+import { recentTrend, weekLabel, weeklyTrend } from "../bodyweights";
 import { Arrow } from "./chevron";
-import { styles } from "./styles";
+import { styles } from "../styles";
 
 export function TrendHeader({
   bodyweights,

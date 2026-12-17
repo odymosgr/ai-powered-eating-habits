@@ -12,9 +12,9 @@ import { colors } from "@/components/ui/theme";
 import type { Bodyweight } from "@/lib/data/bodyweight";
 import { longDate } from "@/lib/days";
 
-import { useSaveBodyweightEntryAttempt } from "./api";
-import { bodyweightOn, confirmationReasons } from "./bodyweights";
-import { styles } from "./styles";
+import { useSaveBodyweightEntryAttempt } from "../api";
+import { bodyweightOn, confirmationReasons } from "../bodyweights";
+import { styles } from "../styles";
 
 export function BodyweightSheet({
   day,

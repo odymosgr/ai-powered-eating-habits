@@ -1,11 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import {
+  type ChoiceKind,
+  type NewThreadChoice,
   type ThreadToFinish,
   finishLogThread,
   getLoggedMeal,
   getOpenThread,
   parseLogThread,
+  saveThreadChoices,
   sendLogMessage,
 } from "@/lib/data/meal-log";
 import { phoneTimezone } from "@/lib/days";
@@ -72,6 +76,53 @@ export function useSendLogMessage(threadId: string | undefined) {
     isPending: mutation.isPending,
     isError: mutation.isError,
     isParsing: parsing.isPending,
+  };
+}
+
+// The guesses step: drop and restore taps, then Lock info keeps the guesses
+// left. Each tap and each kept guess is its own choice, against the parse the
+// user saw (spec #10, Schema).
+export function useLockInfo(threadId: string, parseId: string) {
+  const queryClient = useQueryClient();
+  // Unsaved input, like the field's text: Lock info saves the taps with it.
+  const [taps, setTaps] = useState<NewThreadChoice[]>([]);
+  const mutation = useMutation({
+    mutationFn: saveThreadChoices,
+    // Returning the refetch keeps Lock info busy until the next step shows.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: mealLogKeys.openThread }),
+  });
+
+  const choice = (kind: ChoiceKind, targetKey: string): NewThreadChoice => ({
+    // Made at the tap, so the IDs order the taps: the latest choice wins.
+    id: newId(),
+    threadId,
+    parseId,
+    kind,
+    targetKey,
+    value: null,
+  });
+
+  function isDroppedNow(key: string) {
+    return taps.findLast((tap) => tap.targetKey === key)?.kind === "drop";
+  }
+
+  function toggle(key: string) {
+    setTaps([...taps, choice(isDroppedNow(key) ? "restore" : "drop", key)]);
+  }
+
+  // A retry resends the taps with their IDs, so one whose first try landed
+  // saves nothing twice; a second copy of a lock changes nothing.
+  function lock(kept: string[]) {
+    mutation.mutate([...taps, ...kept.map((key) => choice("lock", key))]);
+  }
+
+  return {
+    toggle,
+    isDroppedNow,
+    lock,
+    isLocking: mutation.isPending,
+    isError: mutation.isError,
   };
 }
 

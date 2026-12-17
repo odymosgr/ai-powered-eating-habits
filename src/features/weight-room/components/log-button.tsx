@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, Text } from "react-native";
 
-import { styles } from "./styles";
+import { styles } from "../styles";
 
 export function LogButton({ onPress }: { onPress: () => void }) {
   // In state, not a ref: the React Compiler forbids reading refs in render.

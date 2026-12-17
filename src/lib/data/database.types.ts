@@ -244,6 +244,55 @@ export type Database = {
           },
         ];
       };
+      thread_choices: {
+        Row: {
+          id: string;
+          kind: string;
+          made_at: string;
+          parse_id: string;
+          target_key: string;
+          thread_id: string;
+          user_id: string;
+          value: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          id: string;
+          kind: string;
+          made_at?: string;
+          parse_id: string;
+          target_key: string;
+          thread_id: string;
+          user_id?: string;
+          value?: string | null;
+        };
+        Update: {
+          id?: string;
+          kind?: string;
+          made_at?: string;
+          parse_id?: string;
+          target_key?: string;
+          thread_id?: string;
+          user_id?: string;
+          value?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "thread_choices_parse_fkey";
+            columns: ["user_id", "thread_id", "parse_id"];
+            isOneToOne: false;
+            referencedRelation: "thread_parses";
+            referencedColumns: ["user_id", "thread_id", "id"];
+          },
+          {
+            foreignKeyName: "thread_choices_thread_fkey";
+            columns: ["user_id", "thread_id"];
+            isOneToOne: false;
+            referencedRelation: "log_threads";
+            referencedColumns: ["user_id", "id"];
+          },
+        ];
+      };
       thread_parses: {
         Row: {
           error: string | null;

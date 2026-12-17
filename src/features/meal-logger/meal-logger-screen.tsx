@@ -3,12 +3,14 @@ import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useFinishLogThread, useOpenThread, useSendLogMessage } from "./api";
-import { DoneButton } from "./done-button";
-import { InputRow } from "./input-row";
-import { MealResult } from "./meal-result";
+import { DoneButton } from "./components/done-button";
+import { threadEntries } from "./guesses";
+import { GuessesBubble } from "./components/guesses-bubble";
+import { InputRow } from "./components/input-row";
+import { MealResult } from "./components/meal-result";
 import { styles } from "./styles";
 import { useKeyboardOverlap } from "./use-keyboard-overlap";
-import { WaveDots } from "./wave-dots";
+import { WaveDots } from "./components/wave-dots";
 
 export function MealLoggerScreen() {
   const { data: thread, isError } = useOpenThread();
@@ -74,11 +76,46 @@ export function MealLoggerScreen() {
           <View style={styles.aiBubble}>
             <Text style={styles.body}>What did you eat?</Text>
           </View>
-          {thread.messages.map((message) => (
-            <View key={message.id} style={styles.userBubble}>
-              <Text style={styles.userText}>{message.text}</Text>
-            </View>
-          ))}
+          {threadEntries(thread).map((entry) =>
+            entry.kind === "words" ? (
+              <View key={entry.id} style={styles.userBubble}>
+                <Text style={styles.userText}>{entry.text}</Text>
+              </View>
+            ) : entry.kind === "guesses" ? (
+              <GuessesBubble
+                // Keyed by parse: a new parse starts its step afresh.
+                key={`guesses-${entry.parseId}`}
+                threadId={thread.id}
+                parseId={entry.parseId}
+                chips={entry.chips}
+                isLatest={entry.isLatest && !sending.isParsing}
+              />
+            ) : (
+              <View key={`confirm-${entry.parseId}`} style={styles.aiBubble}>
+                <Text style={styles.body}>
+                  Everything important recorded for the meal?
+                </Text>
+                {entry.isLatest && !sending.isParsing ? (
+                  <>
+                    {finishing.isFinishing ? null : (
+                      <Text style={styles.small}>
+                        Type or speak below to add more.
+                      </Text>
+                    )}
+                    <DoneButton
+                      isFinishing={finishing.isFinishing}
+                      onPress={finishing.finish}
+                    />
+                    {finishing.isError ? (
+                      <Text style={styles.error}>
+                        Couldn&apos;t finish the log. Tap Done to try again.
+                      </Text>
+                    ) : null}
+                  </>
+                ) : null}
+              </View>
+            ),
+          )}
           {sending.isParsing || thread.parseStatus === "pending" ? (
             <View
               accessible
@@ -91,27 +128,7 @@ export function MealLoggerScreen() {
             <View style={styles.aiBubble}>
               <Text style={styles.error}>Couldn&apos;t read that.</Text>
             </View>
-          ) : (
-            <View style={styles.aiBubble}>
-              <Text style={styles.body}>
-                Everything important recorded for the meal?
-              </Text>
-              {finishing.isFinishing ? null : (
-                <Text style={styles.small}>
-                  Type or speak below to add more.
-                </Text>
-              )}
-              <DoneButton
-                isFinishing={finishing.isFinishing}
-                onPress={finishing.finish}
-              />
-              {finishing.isError ? (
-                <Text style={styles.error}>
-                  Couldn&apos;t finish the log. Tap Done to try again.
-                </Text>
-              ) : null}
-            </View>
-          )}
+          ) : null}
         </ScrollView>
       )}
       {sending.isError ? (

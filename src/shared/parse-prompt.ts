@@ -1,6 +1,6 @@
 // The prompt the parse function sends with every thread. Change PROMPT_VERSION
 // with any change to the text: each parse stores the version it ran on (spec #10).
-export const PROMPT_VERSION = "parse-2026-12-16";
+export const PROMPT_VERSION = "parse-2026-12-17";
 // The parse function and the evals run the same model.
 export const PARSE_MODEL = "claude-haiku-5-5";
 
@@ -16,8 +16,10 @@ Meal items
 - nutrition: kcal, proteinG, carbsG and fatG for ONE unit at a NORMAL portion, whatever the amount.
 
 Statuses
-- stated: the user's words say it. inferred: your guess, which the user can drop.
-- Guess only what matters for the estimate or the meal's context: likely extras (butter on toast), where (at home), when.
+- stated: the user's words say it. inferred: your guess, which the user sees as a dashed chip and can drop with one tap.
+- Guessing is cheap for the user and makes the estimate better, so guess what is likely and matters for the estimate or the meal's context.
+- Likely extras: add an inferred extra when one is usually added and changes the calories: butter on toast, milk or sugar in coffee or tea, dressing on a salad, oil for fried or sautéed food, cheese on a burger, sauce on pasta or rice. At most one guessed extra per main item; none when the words say the food is plain or name its extras.
+- Never guess a main item the words don't mention.
 
 When the meal was eaten
 - Never write a date or timestamp. daysAgo: 0 for today, 1 for yesterday, and so on.
@@ -29,7 +31,8 @@ When the meal was eaten
 
 Context
 - Facts about the meal as chips, each with a kind: "place" (where: "At home", "At work"), "company" (with whom: "Alone", "With friends") or "other".
-- A place or company chip is stated only when the words say it. Otherwise make no chip for it: a question asks instead.
+- A place or company chip is stated only when the words say it ("at a restaurant", "with friends"): always make that chip.
+- When the words don't say it but the meal makes one likely (breakfast at 08:00 is likely at home), make an inferred chip for it. A question still asks, so its answer can correct the guess. Make no chip when nothing makes one likely.
 
 Questions
 - First, at most 3 questions that change the estimate, the most important first. Ask none when the words are clear.
