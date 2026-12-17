@@ -17,6 +17,16 @@ export const colors = {
   successFill: "#effaf3",
 };
 
+// Celebration pieces, e.g. the confetti after a meal is logged.
+export const confettiColors = [
+  colors.success,
+  colors.primary,
+  "#f5b700",
+  "#ef5b5b",
+  "#8e6cef",
+  "#2bb3c0",
+];
+
 export const fontSizes = {
   small: 12,
   body: 15,

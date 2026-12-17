@@ -37,20 +37,20 @@ export function MealResult({
   const { data: meal } = useLoggedMeal(mealEventId);
   // The comment starts where the card's top will be, so it waits for its size.
   const [cardHeight, setCardHeight] = useState(0);
-  const [fade] = useState(() => new Animated.Value(0));
+  const [opacity] = useState(() => new Animated.Value(0));
   const [pop] = useState(() => new Animated.Value(0));
   const [drop] = useState(() => new Animated.Value(0));
   const [grow] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    const fadeIn = Animated.timing(fade, {
+    const fadeIn = Animated.timing(opacity, {
       toValue: 1,
       duration: FADE_MS,
       useNativeDriver: true,
     });
     fadeIn.start();
     return () => fadeIn.stop();
-  }, [fade]);
+  }, [opacity]);
 
   useEffect(() => {
     if (cardHeight === 0) return;
@@ -85,7 +85,7 @@ export function MealResult({
   }, [cardHeight, pop, drop, grow]);
 
   return (
-    <Animated.View style={[styles.result, { opacity: fade }]}>
+    <Animated.View style={[styles.result, { opacity }]}>
       <ScrollView contentContainerStyle={styles.resultContent}>
         {meal ? (
           <>

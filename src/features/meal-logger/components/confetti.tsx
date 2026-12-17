@@ -1,18 +1,10 @@
 import { useEffect, useState } from "react";
 import { Animated, Easing, useWindowDimensions, View } from "react-native";
 
-import { colors } from "@/components/ui/theme";
+import { confettiColors } from "@/components/ui/theme";
 
 import { styles } from "../styles";
 
-const COLORS = [
-  colors.success,
-  colors.primary,
-  "#f5b700",
-  "#ef5b5b",
-  "#8e6cef",
-  "#2bb3c0",
-];
 const PIECES = 36;
 const FALL_MS = 1300;
 
@@ -20,7 +12,7 @@ const FALL_MS = 1300;
 export function Confetti() {
   const { width } = useWindowDimensions();
   const [progress] = useState(() => new Animated.Value(0));
-  // Each piece gets its own path once, spread evenly across the width.
+  // Spread evenly across the width, each piece with its own path.
   const [pieces] = useState(() =>
     Array.from({ length: PIECES }, (_, i) => ({
       x: (i + Math.random()) / PIECES,
@@ -28,7 +20,7 @@ export function Confetti() {
       drift: (Math.random() - 0.5) * 60,
       spin: (Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 360),
       start: Math.random() * 0.25,
-      color: COLORS[i % COLORS.length],
+      color: confettiColors[i % confettiColors.length],
       long: Math.random() > 0.5,
     })),
   );
@@ -47,8 +39,8 @@ export function Confetti() {
   return (
     <View pointerEvents="none" style={styles.confetti}>
       {pieces.map((piece, i) => {
-        // From the piece's own start to the end.
-        const along = <T extends number | string>(outputRange: T[]) =>
+        // A piece falls only after its own start.
+        const overFall = <T extends number | string>(outputRange: T[]) =>
           progress.interpolate<T>({
             inputRange: [piece.start, 1],
             outputRange,
@@ -68,9 +60,9 @@ export function Confetti() {
                   outputRange: [0, 0, 1, 1, 0],
                 }),
                 transform: [
-                  { translateY: along([-10, piece.fall]) },
-                  { translateX: along([0, piece.drift]) },
-                  { rotate: along(["0deg", `${piece.spin}deg`]) },
+                  { translateY: overFall([-10, piece.fall]) },
+                  { translateX: overFall([0, piece.drift]) },
+                  { rotate: overFall(["0deg", `${piece.spin}deg`]) },
                 ],
               },
             ]}

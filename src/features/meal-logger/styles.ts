@@ -225,7 +225,6 @@ export const styles = StyleSheet.create({
     color: colors.text,
     textAlign: "center",
   },
-  // Over the whole result, from its top edge.
   confetti: { position: "absolute", top: 0, left: 0, right: 0 },
   confettiPiece: {
     position: "absolute",

@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(28);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'owner@test.local'),
@@ -108,9 +108,16 @@ select results_eq(
   $$ values ('done', true) $$,
   'Done marks the thread done'
 );
+create temp table first_comment as
+  select comment from public.meal_events where id = '01900000-0000-7000-8000-0000000000e1';
 select lives_ok(
   $$ select pg_temp.done('01900000-0000-7000-8000-0000000000a1', '01900000-0000-7000-8000-0000000000e1') $$,
   'a retried Done succeeds'
+);
+select is(
+  (select comment from public.meal_events where id = '01900000-0000-7000-8000-0000000000e1'),
+  (select comment from first_comment),
+  'a retried Done keeps the comment'
 );
 select results_eq(
   $$ select (select count(*) from public.meal_events)::int, (select count(*) from public.meal_items)::int $$,
