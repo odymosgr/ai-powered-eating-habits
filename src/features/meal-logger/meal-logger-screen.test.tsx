@@ -60,7 +60,10 @@ const breakfast: LoggedMeal = {
       nutrition: { kcal: 36, proteinG: 0, carbsG: 0, fatG: 4.1 },
     },
   ],
-  context: ["Today, 08:30", "At home"],
+  context: [
+    { kind: "eatenAt", label: "Today, 08:30" },
+    { kind: "place", label: "At home" },
+  ],
   questions: [],
   replies: [],
 };
@@ -1424,4 +1427,22 @@ test("the meal card shows each answer with its item, and context answers with th
   expect(
     screen.getByLabelText("Today, 08:30, At home, Family"),
   ).toBeOnTheScreen();
+});
+
+test("on the meal card, a place or company answer replaces the guess about it", async () => {
+  jest.mocked(getLoggedMeal).mockResolvedValue({
+    ...breakfast,
+    questions: [placeQuestion],
+    replies: [{ targetKey: "where", value: "work" }],
+  });
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(await screen.findByLabelText("Today, 08:30, Work")).toBeOnTheScreen();
+  expect(screen.queryByText("At home")).not.toBeOnTheScreen();
 });

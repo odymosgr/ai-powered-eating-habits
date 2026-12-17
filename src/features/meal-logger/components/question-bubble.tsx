@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 
 import { useAnswerQuestion } from "../api";
-import { answerLabel } from "../answer-labels";
+import { answerLabel } from "../answers";
 import { styles } from "../styles";
 import type { Question, Reply } from "../thread-entries";
 
@@ -30,7 +30,7 @@ export function QuestionBubble({
           <>
             <View style={styles.chips}>
               {question.answers.map((value) => {
-                const label = answerLabel(question.sets, value);
+                const label = answerLabel(question, value);
                 return (
                   <Pressable
                     key={value}
@@ -75,7 +75,7 @@ export function QuestionBubble({
         ) : (
           <View style={styles.userBubble}>
             <Text style={styles.userText}>
-              {answerLabel(question.sets, reply.value)}
+              {answerLabel(question, reply.value)}
             </Text>
           </View>
         )

@@ -5,6 +5,8 @@ import {
   type ParseOutput,
 } from "@/shared/parse-output";
 
+import { latestReply } from "./answers";
+
 // A chip of the guesses bubble: what the AI understood (spec #10, Guesses).
 export type Chip = {
   key: string;
@@ -84,13 +86,14 @@ export function threadEntries(thread: OpenThread): ThreadEntry[] {
     if (!isCurrent) {
       const asked = replies.filter((c) => earlierParses.has(c.parseId));
       const questions = questionsToAsk(parse.output, asked);
+      const repliesHere = replies.filter((c) => c.parseId === parse.id);
       const waiting = questions.findIndex(
-        (question) => !latestReply(replies, parse.id, question.key),
+        (question) => !latestReply(repliesHere, question.key),
       );
-      const shown =
+      const questionsShown =
         waiting === -1 ? questions : questions.slice(0, waiting + 1);
-      for (const question of shown) {
-        const reply = latestReply(replies, parse.id, question.key);
+      for (const question of questionsShown) {
+        const reply = latestReply(repliesHere, question.key);
         entries.push({
           kind: "question",
           parseId: parse.id,
@@ -109,20 +112,13 @@ export function threadEntries(thread: OpenThread): ThreadEntry[] {
 }
 
 // A parse's questions not answered or skipped against an earlier parse, up to
-// 5 per log (spec #10, Questions): keys are stable, so the same question keeps
+// MAX_QUESTIONS per log (spec #10, Questions): keys are stable, so the same question keeps
 // its key.
 function questionsToAsk(output: ParseOutput, asked: ThreadChoice[]) {
   const askedKeys = new Set(asked.map((choice) => choice.targetKey));
   return output.questions
     .filter((question) => !askedKeys.has(question.key))
     .slice(0, Math.max(0, MAX_QUESTIONS - askedKeys.size));
-}
-
-// The latest choice per key wins.
-function latestReply(replies: ThreadChoice[], parseId: string, key: string) {
-  return replies.findLast(
-    (choice) => choice.parseId === parseId && choice.targetKey === key,
-  );
 }
 
 // The latest words show their step only once read: just after they're

@@ -155,7 +155,10 @@ export type LoggedMeal = {
   // In the parse's order.
   items: LoggedMealItem[];
   // When, then where and with whom: chip texts from the parse.
-  context: string[];
+  context: {
+    kind: "eatenAt" | ParseOutput["context"][number]["kind"];
+    label: string;
+  }[];
   // The active parse's questions, and the answers (or null for a skip) to
   // them and to earlier ones, oldest first: the latest per question wins.
   questions: ParseOutput["questions"];
@@ -205,7 +208,10 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
         },
       }))
       .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)),
-    context: [parse.eatenAt.label, ...parse.context.map((chip) => chip.label)],
+    context: [
+      { kind: "eatenAt", label: parse.eatenAt.label },
+      ...parse.context.map(({ kind, label }) => ({ kind, label })),
+    ],
     questions: parse.questions,
     replies: (data.log_threads?.thread_choices ?? []).map((choice) => ({
       targetKey: choice.target_key,

@@ -5,7 +5,7 @@ import type { LoggedMeal } from "@/lib/data/meal-log";
 import { mealTotals } from "@/shared/meal-nutrition";
 
 import { useLoggedMeal } from "../api";
-import { answerLabel } from "../answer-labels";
+import { mealAnswers } from "../answers";
 import { styles } from "../styles";
 
 const FADE_MS = 350;
@@ -53,14 +53,14 @@ export function MealResult({
 
 function MealCard({ meal }: { meal: LoggedMeal }) {
   const totals = mealTotals(meal.items);
-  const answers = answersOf(meal);
+  const answers = mealAnswers(meal);
   // An extra's answers join its main item's.
   const sectionOf = (itemKey: string | null) =>
     meal.items.find((item) => item.key === itemKey)?.parentKey ?? itemKey;
   const answersFor = (sectionKey: string | null) =>
     answers
       .filter((answer) => sectionOf(answer.itemKey) === sectionKey)
-      .map((answer) => answer.label);
+      .map((answer) => answer.chip);
   // One section per main item, its extras and answers beside it, then the
   // context with its answers.
   const sections = [
@@ -77,7 +77,18 @@ function MealCard({ meal }: { meal: LoggedMeal }) {
         ],
       })),
     // Item keys are slugs, so this one can't clash.
-    { key: "Context", chips: [...meal.context, ...answersFor(null)] },
+    {
+      key: "Context",
+      chips: [
+        // A place or company answer replaces the guess about it.
+        ...meal.context
+          .filter(
+            (chip) => !answers.some((answer) => answer.sets === chip.kind),
+          )
+          .map((chip) => chip.label),
+        ...answersFor(null),
+      ],
+    },
   ];
 
   return (
@@ -109,21 +120,4 @@ function MealCard({ meal }: { meal: LoggedMeal }) {
       </View>
     </View>
   );
-}
-
-// The answers that count, in the order asked: the latest reply per question
-// wins, a skip leaves it off, and an answer the parse didn't offer is ignored,
-// as Done does (supabase/migrations/20261217160000_finish_log_thread_applies_answers.sql).
-function answersOf(meal: LoggedMeal) {
-  return meal.questions.flatMap((question) => {
-    const value = meal.replies.findLast(
-      (reply) => reply.targetKey === question.key,
-    )?.value;
-    if (!value || !question.answers.includes(value)) return [];
-    const label =
-      question.sets === "quantity"
-        ? `× ${value}`
-        : answerLabel(question.sets, value);
-    return [{ itemKey: question.itemKey, label }];
-  });
 }

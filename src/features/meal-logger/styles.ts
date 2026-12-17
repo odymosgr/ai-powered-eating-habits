@@ -140,7 +140,7 @@ export const styles = StyleSheet.create({
     color: colors.onPrimary,
   },
 
-  // Questions: outlined blue pills that wrap, then a right-aligned Skip link.
+  // Questions
   answer: {
     height: 42,
     paddingHorizontal: 16,
