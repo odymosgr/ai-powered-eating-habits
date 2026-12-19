@@ -66,7 +66,9 @@ export function latestReply<Reply extends { targetKey: string }>(
 }
 
 // The meal card's context chips: a dropped guess is left off, as is a guess an
-// answer replaces (a place or company, or when it was eaten).
+// answer replaces (a place or company, or when it was eaten). Code keeps the
+// place and company chips' keys across re-parses, so a drop still finds its
+// guess after Add more; what later words state stands.
 export function mealContext(
   meal: LoggedMeal,
   answers: ReturnType<typeof mealAnswers>,
@@ -79,7 +81,11 @@ export function mealContext(
       (answer) => answer.sets === (kind === "eatenAt" ? "partOfDay" : kind),
     );
   return meal.context
-    .filter((chip) => latest.get(chip.key) !== "drop" && !answered(chip.kind))
+    .filter(
+      (chip) =>
+        (chip.status === "stated" || latest.get(chip.key) !== "drop") &&
+        !answered(chip.kind),
+    )
     .map((chip) => chip.label);
 }
 

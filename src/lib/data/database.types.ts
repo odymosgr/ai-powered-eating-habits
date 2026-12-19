@@ -100,6 +100,7 @@ export type Database = {
       };
       log_threads: {
         Row: {
+          abandoned_at: string | null;
           done_at: string | null;
           id: string;
           parse_requested_at: string;
@@ -111,6 +112,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          abandoned_at?: string | null;
           done_at?: string | null;
           id: string;
           parse_requested_at?: string;
@@ -121,6 +123,7 @@ export type Database = {
           user_id?: string;
         };
         Update: {
+          abandoned_at?: string | null;
           done_at?: string | null;
           id?: string;
           parse_requested_at?: string;
@@ -367,6 +370,7 @@ export type Database = {
       };
     };
     Functions: {
+      abandon_log_thread: { Args: { thread_id: string }; Returns: undefined };
       finish_log_thread: {
         Args: { meal_event_id: string; thread_id: string };
         Returns: undefined;

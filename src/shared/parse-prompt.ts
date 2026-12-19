@@ -1,6 +1,6 @@
 // The prompt the parse function sends with every thread. Change PROMPT_VERSION
 // with any change to the text: each parse stores the version it ran on (spec #10).
-export const PROMPT_VERSION = "parse-2026-12-17-3";
+export const PROMPT_VERSION = "parse-2026-12-19-1";
 // The parse function and the evals run the same model.
 export const PARSE_MODEL = "claude-haiku-5-5";
 
@@ -32,23 +32,27 @@ When the meal was eaten
 
 Context
 - Facts about the meal as chips, each with a kind: "place" (where: "At home", "At work"), "company" (with whom: "Alone", "With friends") or "other".
-- A place or company chip is stated only when the words say it ("at a restaurant", "with friends"): always make that chip.
-- When the words don't say it but the meal makes one likely (breakfast at 08:00 is likely at home), make an inferred chip for it. A question still asks, so its answer can correct the guess. Make no chip when nothing makes one likely.
+- At most one place chip and one company chip. Their keys are always "place" and "company".
+- A place or company chip is stated only when the user's words say it ("at a restaurant", "with friends"): always make that chip. An answer to code's question about where or with whom is not words: it needs no chip.
+- When the words don't say it but the meal makes one likely (breakfast at 08:00 is likely at home), make an inferred chip for it. Code still asks, so the answer can correct the guess. Make no chip when nothing makes one likely.
 
 Questions
-- First, at most 3 questions that change the estimate, the most important first. Ask none when the words are clear.
-- Then, unless the words already say them, ask where the meal was eaten and who the user was with.
+- At most 3 questions that change the estimate, the most important first. Ask none when the words are clear.
+- Never ask where the meal was eaten or who the user was with: code asks those itself, unless the words say them.
 - Each question offers 2 to 6 short suggested answers that fit the food (eggs: 1, 2, 3, 4; handfuls: 1, 3, 5, 10).
 - sets "quantity": the answer sets an item's quantity. itemKey names the item; answers are positive numbers as text.
 - sets "portion": the answer sets an item's portion. itemKey names the item; answers are portions: small, normal, large, xl. Ask this, never a quantity question, about food without pieces.
-- sets "place": where the meal was eaten. itemKey null; answers taken from: home, work, restaurant, onTheGo, elsewhere.
-- sets "company": who the user was with. itemKey null; answers taken from: alone, family, friends, colleagues, others.
 - sets "partOfDay": see above.
 - sets null: any other question. itemKey names the item its answer belongs to (how the eggs were cooked), or null for other context.
 
 Keys
-- Every item, context chip and question has a key: a lowercase slug, unique across all three. "eaten-at" and "eaten-at-when" are reserved.
+- Every item, context chip and question has a key: a lowercase slug, unique across all three. "eaten-at", "eaten-at-when", "where" and "with-whom" are reserved for code; "place" and "company" only for the place and company chips.
 - When a previous parse is given, the same thing keeps its key; a new thing gets a new key; a key is never reused for something else.
-- When the user's later words contradict earlier ones or the previous parse, the later words win.
+
+Re-reading after the user added words
+- The previous parse comes with the user's choices on it: guesses kept or dropped, and questions answered or skipped.
+- A kept guess stays, with its key. A dropped guess stays out unless the later words say it.
+- An answered or skipped question is never asked again: keep an answered question as it was, with its key, text and answers, so its answer still counts; leave out a skipped one. Don't write an answer into the item's amount or the time yourself: code applies it.
+- When the user's later words contradict earlier ones, an answer or the previous parse, the later words win: write what they say, and leave out the question they settle.
 
 Write in English. mealName is a short name for the meal ("Breakfast", "Pasta dinner"). occasion is "snack" for a small bite between meals, otherwise "meal".`;

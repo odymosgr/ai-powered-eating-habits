@@ -8,6 +8,7 @@ import {
 import { useEffect, useState } from "react";
 
 import {
+  abandonLogThread,
   type ChoiceKind,
   type NewThreadChoice,
   type ThreadToFinish,
@@ -84,8 +85,9 @@ export function useParseLogThread() {
     if (stalledId) mutate(stalledId);
   }, [stalledId, mutate]);
 
+  // A call for a thread left by Start over no longer holds up this one.
   const isParsing =
-    mutation.isPending ||
+    (mutation.isPending && mutation.variables === thread?.id) ||
     callsInFlight > 0 ||
     stalledId !== undefined ||
     (isUnread && !isFetchedAfterMount);
@@ -224,6 +226,24 @@ export function useAnswerQuestion(threadId: string, parseId: string) {
   }
 
   return { reply, isSaving: mutation.isPending, isError: mutation.isError };
+}
+
+// Start over: abandons the open thread, then refetches, so the button stays
+// busy until the empty screen shows.
+export function useStartOver() {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    // Not abandonLogThread itself: TanStack passes a second argument.
+    mutationFn: (threadId: string) => abandonLogThread(threadId),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: mealLogKeys.openThread }),
+  });
+
+  return {
+    startOver: (threadId: string) => mutation.mutate(threadId),
+    isStartingOver: mutation.isPending,
+    isError: mutation.isError,
+  };
 }
 
 export function useLoggedMeal(id: string) {

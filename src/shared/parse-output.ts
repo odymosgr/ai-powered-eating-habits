@@ -31,6 +31,20 @@ export const COMPANY = [
 export const EATEN_AT_KEY = "eaten-at";
 // Code's own question about when, asked only if the guessed time is dropped.
 export const EATEN_AT_QUESTION_KEY = "eaten-at-when";
+// Code owns where and with whom: their chips and questions keep these keys
+// across re-parses, so a choice about one always finds it (#19).
+const CONTEXT_KEYS = {
+  place: { chip: "place", question: "where" },
+  company: { chip: "company", question: "with-whom" },
+} as const;
+const RESERVED_KEYS: string[] = [
+  EATEN_AT_KEY,
+  EATEN_AT_QUESTION_KEY,
+  ...Object.values(CONTEXT_KEYS).flatMap(({ chip, question }) => [
+    chip,
+    question,
+  ]),
+];
 // Per response: each parse asks at most this many.
 export const MAX_QUESTIONS = 5;
 
@@ -149,8 +163,12 @@ export type CheckedParse =
   { ok: true; output: ParseOutput } | { ok: false; error: string };
 
 // Checks what the schema can't (spec #10), then rounds the numbers and cuts the
-// questions to 5.
-export function checkParseOutput(raw: unknown): CheckedParse {
+// questions still to ask to 5: replied holds the keys of questions answered or
+// skipped on earlier parses.
+export function checkParseOutput(
+  raw: unknown,
+  replied: ReadonlySet<string> = new Set(),
+): CheckedParse {
   const parsed = boundedSchema.safeParse(raw);
   if (!parsed.success)
     return { ok: false, error: z.prettifyError(parsed.error) };
@@ -163,6 +181,7 @@ export function checkParseOutput(raw: unknown): CheckedParse {
     ok: true,
     output: {
       ...output,
+      context: withFixedContextKeys(output.context),
       items: output.items.map((item) => ({
         ...item,
         nutrition: {
@@ -172,69 +191,77 @@ export function checkParseOutput(raw: unknown): CheckedParse {
           fatG: roundToTenth(item.nutrition.fatG),
         },
       })),
-      questions: withContextQuestions(output),
+      questions: withContextQuestions(output, replied),
     },
   };
 }
 
+const CONTEXT_KINDS = ["place", "company"] as const;
+
+export function isContextQuestion(question: { sets: string | null }): boolean {
+  return (CONTEXT_KINDS as readonly (string | null)[]).includes(question.sets);
+}
 const CONTEXT_QUESTIONS = {
-  place: { key: "where", text: "Where did you eat?", answers: [...PLACES] },
-  company: {
-    key: "with-whom",
-    text: "Who were you with?",
-    answers: [...COMPANY],
-  },
+  place: { text: "Where did you eat?", answers: [...PLACES] },
+  company: { text: "Who were you with?", answers: [...COMPANY] },
 } as const;
 
-// Place and company are always asked unless the words state them, and they
-// survive the cut to 5: the other questions give way first.
-function withContextQuestions(output: ParseOutput): ParseOutput["questions"] {
-  const isContext = (q: ParseOutput["questions"][number]) =>
-    q.sets === "place" || q.sets === "company";
-  // One of each kind at most: the first one asked.
-  const context = (["place", "company"] as const).flatMap(
-    (kind) => output.questions.find((q) => q.sets === kind) ?? [],
-  );
-  const taken = new Set([
-    ...output.items.map((item) => item.key),
-    ...output.context.map((chip) => chip.key),
-    ...output.questions.map((question) => question.key),
-  ]);
+// One chip of each kind under its fixed key: the stated one, else the first.
+function withFixedContextKeys(
+  context: ParseOutput["context"],
+): ParseOutput["context"] {
+  const kept = CONTEXT_KINDS.flatMap((kind) => {
+    const chips = context.filter((chip) => chip.kind === kind);
+    const chip = chips.find((c) => c.status === "stated") ?? chips[0];
+    return chip ? [{ ...chip, key: CONTEXT_KEYS[kind].chip }] : [];
+  });
+  return [...kept, ...context.filter((chip) => chip.kind === "other")];
+}
 
-  for (const kind of ["place", "company"] as const) {
+// Code asks where and with whom, unless the words state them; the AI's own
+// questions about them give way. They survive the cut to 5: the other
+// questions give way first.
+function withContextQuestions(
+  output: ParseOutput,
+  replied: ReadonlySet<string>,
+): ParseOutput["questions"] {
+  const context = CONTEXT_KINDS.flatMap((kind) => {
     const stated = output.context.some(
       (chip) => chip.kind === kind && chip.status === "stated",
     );
-    if (stated || context.some((q) => q.sets === kind)) continue;
-    const question = CONTEXT_QUESTIONS[kind];
-    let key: string = question.key;
-    for (let n = 2; taken.has(key); n++) key = `${question.key}-${n}`;
-    taken.add(key);
-    context.push({
-      key,
-      text: question.text,
-      itemKey: null,
-      sets: kind,
-      answers: [...question.answers],
-    });
-  }
+    if (stated) return [];
+    return [
+      {
+        key: CONTEXT_KEYS[kind].question,
+        ...CONTEXT_QUESTIONS[kind],
+        answers: [...CONTEXT_QUESTIONS[kind].answers],
+        itemKey: null,
+        sets: kind,
+      },
+    ];
+  });
 
-  const others = output.questions.filter((q) => !isContext(q));
-  return [
-    ...others.slice(0, Math.max(0, MAX_QUESTIONS - context.length)),
-    ...context,
-  ];
+  const toAsk = (q: { key: string }) => !replied.has(q.key);
+  let room = MAX_QUESTIONS - context.filter(toAsk).length;
+  const others = output.questions.filter(
+    (q) => !isContextQuestion(q) && (!toAsk(q) || room-- > 0),
+  );
+  return [...others, ...context];
 }
 
 function referenceError(output: ParseOutput): string | null {
+  // Code rekeys the place and company chips, and replaces the place and
+  // company questions.
   const keys = [
     ...output.items.map((item) => item.key),
-    ...output.context.map((chip) => chip.key),
-    ...output.questions.map((question) => question.key),
+    ...output.context
+      .filter((chip) => chip.kind === "other")
+      .map((chip) => chip.key),
+    ...output.questions
+      .filter((q) => !isContextQuestion(q))
+      .map((question) => question.key),
   ];
-  const reserved = keys.find(
-    (k) => k === EATEN_AT_KEY || k === EATEN_AT_QUESTION_KEY,
-  );
+  const reserved = keys.find((k) => RESERVED_KEYS.includes(k));
   if (reserved) return `"${reserved}" is reserved`;
   const duplicate = keys.find((k, i) => keys.indexOf(k) !== i);
   if (duplicate) return `duplicate key "${duplicate}"`;
@@ -266,15 +293,6 @@ function referenceError(output: ParseOutput): string | null {
           return `portion question "${question.key}" needs an item and portions`;
         }
         break;
-      case "place":
-      case "company": {
-        const allowed: readonly string[] =
-          question.sets === "place" ? PLACES : COMPANY;
-        if (aboutAnItem || !answersFit((answer) => allowed.includes(answer))) {
-          return `${question.sets} question "${question.key}" needs no item, and answers from its list`;
-        }
-        break;
-      }
       case "partOfDay":
         if (aboutAnItem || !answersFit(isPartOfDayAnswer)) {
           return `part-of-day question "${question.key}" needs no item, and parts of the day or "now"`;

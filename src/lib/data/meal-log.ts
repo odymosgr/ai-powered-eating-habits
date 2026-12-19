@@ -125,6 +125,16 @@ export async function saveThreadChoices(
   if (error && error.code !== "23505") throw error;
 }
 
+// Start over: abandons the open thread, kept but never scored (spec #10). A
+// retry whose first try landed changes nothing.
+export async function abandonLogThread(threadId: string): Promise<void> {
+  const { error } = await supabase.rpc("abandon_log_thread", {
+    thread_id: threadId,
+  });
+
+  if (error) throw error;
+}
+
 export type ThreadToFinish = { threadId: string; mealEventId: string };
 
 // Done: writes the meal event and its meal items from the active parse, and
@@ -163,6 +173,7 @@ export type LoggedMeal = {
     key: string;
     kind: "eatenAt" | ParseOutput["context"][number]["kind"];
     label: string;
+    status: "stated" | "inferred";
   }[];
   // The active parse's questions, and the answers (or null for a skip) to
   // them and to earlier ones, oldest first: the latest per question wins.
@@ -220,8 +231,18 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
       }))
       .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)),
     context: [
-      { key: EATEN_AT_KEY, kind: "eatenAt", label: parse.eatenAt.label },
-      ...parse.context.map(({ key, kind, label }) => ({ key, kind, label })),
+      {
+        key: EATEN_AT_KEY,
+        kind: "eatenAt",
+        label: parse.eatenAt.label,
+        status: parse.eatenAt.status,
+      },
+      ...parse.context.map(({ key, kind, label, status }) => ({
+        key,
+        kind,
+        label,
+        status,
+      })),
     ],
     questions: parse.questions,
     replies: choices
