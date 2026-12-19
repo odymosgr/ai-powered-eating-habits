@@ -8,6 +8,14 @@ import {
 
 import { latestReply } from "./answers";
 
+// A log takes the first words plus this many Add mores, so one log stays one
+// meal; the database refuses more (spec #10, Schema).
+export const MAX_ADD_MORES = 5;
+
+export function isLogFull(thread: OpenThread): boolean {
+  return thread.messages.length > MAX_ADD_MORES;
+}
+
 // A chip of the guesses bubble: what the AI understood (spec #10, Guesses).
 export type Chip = {
   key: string;

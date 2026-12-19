@@ -3,6 +3,7 @@ import { act, render, screen, userEvent } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
+  abandonLogThread,
   finishLogThread,
   getLoggedMeal,
   getOpenThread,
@@ -25,6 +26,7 @@ jest.mock("@/lib/data/meal-log", () => ({
   finishLogThread: jest.fn(),
   getLoggedMeal: jest.fn(),
   saveThreadChoices: jest.fn(),
+  abandonLogThread: jest.fn(),
 }));
 
 // The phone's speech recognizer is native, so tests play its part.
@@ -67,8 +69,13 @@ const breakfast: LoggedMeal = {
     },
   ],
   context: [
-    { key: "eaten-at", kind: "eatenAt", label: "Today, 08:30" },
-    { key: "home", kind: "place", label: "At home" },
+    {
+      key: "eaten-at",
+      kind: "eatenAt",
+      label: "Today, 08:30",
+      status: "stated",
+    },
+    { key: "place", kind: "place", label: "At home", status: "inferred" },
   ],
   questions: [],
   replies: [],
@@ -82,6 +89,7 @@ beforeEach(() => {
   jest.mocked(parseLogThread).mockResolvedValue();
   jest.mocked(finishLogThread).mockResolvedValue();
   jest.mocked(saveThreadChoices).mockResolvedValue();
+  jest.mocked(abandonLogThread).mockResolvedValue();
   jest.mocked(getLoggedMeal).mockResolvedValue(breakfast);
   jest.mocked(listen).mockImplementation((given) => {
     hearing = given;
@@ -1466,6 +1474,40 @@ test("the limit of 5 is per response: words added later get their own questions"
   expect(screen.getAllByText("Question 1?")).toHaveLength(1);
 });
 
+test("after Add more, an answered place question isn't asked again, and its answer still shows on the card", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue({
+    ...threadWith("Toast", "and a coffee"),
+    parses: [
+      {
+        id: "parse-1",
+        messageId: "message-0",
+        output: { ...allStated, questions: [placeQuestion] },
+        isActive: false,
+      },
+      {
+        id: "parse-2",
+        messageId: "message-1",
+        // Code asks where under the same key in every parse.
+        output: { ...allStated, questions: [placeQuestion] },
+        isActive: true,
+      },
+    ],
+    choices: [answered("where", "work")],
+  });
+  jest.mocked(getLoggedMeal).mockResolvedValue({
+    ...breakfast,
+    questions: [placeQuestion],
+    replies: [{ targetKey: "where", value: "work" }],
+  });
+  await renderScreen();
+
+  expect(await screen.findByRole("button", { name: "Done" })).toBeOnTheScreen();
+  expect(screen.getAllByText("Where did you eat?")).toHaveLength(1);
+
+  await userEvent.press(screen.getByRole("button", { name: "Done" }));
+  expect(await screen.findByLabelText("Today, 08:30, Work")).toBeOnTheScreen();
+});
+
 test("the questions wait for the guesses to be locked", async () => {
   jest
     .mocked(getOpenThread)
@@ -1580,9 +1622,19 @@ test("on the meal card, dropped guesses about the context are left off, and a wh
   jest.mocked(getLoggedMeal).mockResolvedValue({
     ...breakfast,
     context: [
-      { key: "eaten-at", kind: "eatenAt", label: "Just now" },
-      { key: "home", kind: "place", label: "At home" },
-      { key: "friends", kind: "company", label: "With friends" },
+      {
+        key: "eaten-at",
+        kind: "eatenAt",
+        label: "Just now",
+        status: "inferred",
+      },
+      { key: "home", kind: "place", label: "At home", status: "inferred" },
+      {
+        key: "friends",
+        kind: "company",
+        label: "With friends",
+        status: "inferred",
+      },
     ],
     questions: [whenQuestion],
     replies: [{ targetKey: "eaten-at-when", value: "morning" }],
@@ -1652,4 +1704,143 @@ test("on the meal card, a how-many answer reads × n when the unit is the food, 
   expect(await screen.findByLabelText("Eggs, × 3")).toBeOnTheScreen();
   expect(screen.getByLabelText("Almonds, 5 handfuls")).toBeOnTheScreen();
   expect(screen.getByLabelText("Toast, 1 slice")).toBeOnTheScreen();
+});
+
+test("on the meal card, a place the later words state shows, though its guess was dropped", async () => {
+  jest.mocked(getLoggedMeal).mockResolvedValue({
+    ...breakfast,
+    context: [
+      {
+        key: "eaten-at",
+        kind: "eatenAt",
+        label: "Today, 08:30",
+        status: "stated",
+      },
+      // Code keeps the place chip's key across re-parses.
+      { key: "place", kind: "place", label: "At work", status: "stated" },
+    ],
+    guessChoices: [{ kind: "drop", targetKey: "place" }],
+  });
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee", "I was at work"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  expect(
+    await screen.findByLabelText("Today, 08:30, At work"),
+  ).toBeOnTheScreen();
+});
+
+const startOver = () => screen.queryByRole("button", { name: "Start over" });
+
+test("Start over abandons the thread and asks afresh what you ate", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(
+    await screen.findByRole("button", { name: "Start over" }),
+  );
+
+  expect(abandonLogThread).toHaveBeenCalledWith("thread-1");
+  expect(
+    await screen.findByText("Tap the mic and say it in one sentence"),
+  ).toBeOnTheScreen();
+  expect(startOver()).not.toBeOnTheScreen();
+});
+
+test("Start over shows only once the thread has started", async () => {
+  jest.mocked(getOpenThread).mockResolvedValue(null);
+  await renderScreen();
+
+  await screen.findByText("What did you eat?");
+
+  expect(startOver()).not.toBeOnTheScreen();
+});
+
+test("Start over isn't offered on the meal card", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  await renderScreen();
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+
+  await screen.findByText("Breakfast");
+  expect(startOver()).not.toBeOnTheScreen();
+});
+
+test("Start over while the AI reads the words lets you log the meal again at once", async () => {
+  jest.mocked(parseLogThread).mockReturnValue(new Promise(() => {}));
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({
+      ...threadWith("Toast and coffee"),
+      parseStatus: "pending",
+    })
+    .mockResolvedValue(null);
+  await renderScreen();
+  await say("Toast and coffee");
+  expect(await screen.findByLabelText("Reading your words")).toBeOnTheScreen();
+
+  await userEvent.press(screen.getByRole("button", { name: "Start over" }));
+  await screen.findByText("Tap the mic and say it in one sentence");
+  await say("Soup");
+
+  expect(sentMessages().at(-1)).toMatchObject({ text: "Soup" });
+  expect(sentMessages().at(-1)?.threadId).not.toBe(sentMessages()[0].threadId);
+});
+
+test("a Start over that failed says so, and keeps the thread", async () => {
+  jest.mocked(abandonLogThread).mockRejectedValue(new Error("offline"));
+  jest.mocked(getOpenThread).mockResolvedValue(threadWith("Toast and coffee"));
+  await renderScreen();
+
+  await userEvent.press(
+    await screen.findByRole("button", { name: "Start over" }),
+  );
+
+  expect(
+    await screen.findByText("Couldn't start over. Tap Start over again."),
+  ).toBeOnTheScreen();
+  expect(screen.getByText("Toast and coffee")).toBeOnTheScreen();
+});
+
+test("after the 5th Add more, the log is full: the input row hides and Done stays", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValue(threadWith("Toast", "a", "b", "c", "d", "e"));
+  await renderScreen();
+
+  expect(
+    await screen.findByText(
+      "This log is full. Tap Done, then log the rest as a new meal.",
+    ),
+  ).toBeOnTheScreen();
+  expect(
+    screen.queryByPlaceholderText("Two eggs and toast…"),
+  ).not.toBeOnTheScreen();
+  expect(
+    screen.queryByText("Type or speak below to add more."),
+  ).not.toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Done" })).toBeOnTheScreen();
+});
+
+test("up to the 5th Add more, more can be added", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValue(threadWith("Toast", "a", "b", "c", "d"));
+  await renderScreen();
+
+  expect(
+    await screen.findByText("Type or speak below to add more."),
+  ).toBeOnTheScreen();
+  expect(field()).toBeOnTheScreen();
 });

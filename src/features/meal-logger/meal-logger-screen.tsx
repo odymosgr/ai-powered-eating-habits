@@ -7,9 +7,10 @@ import {
   useOpenThread,
   useParseLogThread,
   useSendLogMessage,
+  useStartOver,
 } from "./api";
 import { DoneButton } from "./components/done-button";
-import { threadEntries } from "./thread-entries";
+import { isLogFull, threadEntries } from "./thread-entries";
 import { GuessesBubble } from "./components/guesses-bubble";
 import { InputRow } from "./components/input-row";
 import { MealResult } from "./components/meal-result";
@@ -23,6 +24,7 @@ export function MealLoggerScreen() {
   const parsing = useParseLogThread();
   const sending = useSendLogMessage(thread?.id, parsing.parse);
   const finishing = useFinishLogThread(thread?.id);
+  const starting = useStartOver();
   const insets = useSafeAreaInsets();
   const root = useRef<ComponentRef<typeof View>>(null);
   const keyboardOverlap = useKeyboardOverlap(root);
@@ -54,6 +56,8 @@ export function MealLoggerScreen() {
     );
   }
 
+  const isFull = !!thread && isLogFull(thread);
+
   return (
     <View
       ref={root}
@@ -66,7 +70,22 @@ export function MealLoggerScreen() {
     >
       <View style={styles.topRow}>
         <Text style={styles.small}>Today · new meal</Text>
+        {thread ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Start over"
+            disabled={starting.isStartingOver || finishing.isFinishing}
+            onPress={() => starting.startOver(thread.id)}
+          >
+            <Text style={styles.startOver}>Start over</Text>
+          </Pressable>
+        ) : null}
       </View>
+      {starting.isError ? (
+        <Text style={[styles.error, styles.sendError]}>
+          Couldn&apos;t start over. Tap Start over again.
+        </Text>
+      ) : null}
       {!thread ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>What did you eat?</Text>
@@ -115,7 +134,9 @@ export function MealLoggerScreen() {
                   <>
                     {finishing.isFinishing ? null : (
                       <Text style={styles.small}>
-                        Type or speak below to add more.
+                        {isFull
+                          ? "This log is full. Tap Done, then log the rest as a new meal."
+                          : "Type or speak below to add more."}
                       </Text>
                     )}
                     <DoneButton
@@ -160,14 +181,19 @@ export function MealLoggerScreen() {
           Couldn&apos;t save that. Tap Retry.
         </Text>
       ) : null}
-      <InputRow
-        onSend={sending.send}
-        onRetry={sending.retry}
-        isPending={
-          sending.isPending || parsing.isParsing || finishing.isFinishing
-        }
-        isFailed={sending.isError}
-      />
+      {isFull ? null : (
+        <InputRow
+          onSend={sending.send}
+          onRetry={sending.retry}
+          isPending={
+            sending.isPending ||
+            parsing.isParsing ||
+            finishing.isFinishing ||
+            starting.isStartingOver
+          }
+          isFailed={sending.isError}
+        />
+      )}
     </View>
   );
 }

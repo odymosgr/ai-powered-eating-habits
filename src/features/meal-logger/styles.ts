@@ -26,6 +26,11 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
     minHeight: 40,
   },
+  startOver: {
+    fontSize: fontSizes.small,
+    fontWeight: "600",
+    color: colors.primary,
+  },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
   emptyTitle: {
     fontSize: fontSizes.heading,
