@@ -55,8 +55,11 @@ default_pool_size = 20
 # Maximum number of client connections allowed.
 max_client_conn = 100
 
-# [db.vault]
-# secret_key = "env(SECRET_VALUE)"
+# Where the sweeper calls parse-log, and the key it shows (spec #10, Sweeper).
+# Values from supabase/.env, which git ignores.
+[db.vault]
+project_url = "env(SWEEPER_PROJECT_URL)"
+secret_key = "env(SWEEPER_SECRET_KEY)"
 
 [db.migrations]
 # If disabled, migrations will be skipped during a db push or reset.
@@ -424,3 +427,8 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# The sweeper calls parse-log with the secret key, not a JWT: the function
+# checks either itself (withSupabase).
+[functions.parse-log]
+verify_jwt = false

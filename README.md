@@ -63,10 +63,11 @@ fnm install && npm ci
 npx supabase start
 ```
 
-`npx supabase status` prints the local keys. Two files hold secrets, and git ignores both:
+`npx supabase status` prints the local keys. Three files hold secrets, and git ignores them:
 
 - `.env.local`: `EXPO_PUBLIC_SUPABASE_URL=http://localhost:54321` (keep `localhost`: in development the app swaps it for the Mac's IP) and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_…`
 - `supabase/functions/.env`: `ANTHROPIC_API_KEY=sk-ant-…`, for the parse function and `npm run evals`
+- `supabase/.env`: `SWEEPER_PROJECT_URL=http://host.docker.internal:54321` and `SWEEPER_SECRET_KEY=sb_secret_…`, which `npx supabase start` and `db push` store in Vault for the sweeper (`[db.vault]` in `config.toml`). Without them the sweeper does nothing
 
 The local database starts empty: add a user in Studio, http://localhost:54323 → Authentication.
 

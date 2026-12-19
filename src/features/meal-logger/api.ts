@@ -97,9 +97,8 @@ export function useParseLogThread() {
   };
 }
 
-// Words no parse has read yet: a thread marked pending, or added words saved
-// while the thread still reads "parsed", since only the parse function marks
-// it pending (spec #10, Flow).
+// Words no parse has read yet: a thread marked pending (saving words marks it,
+// spec #10, Flow), or added words in a cached thread that still reads "parsed".
 function hasUnreadWords(thread: OpenThread) {
   if (thread.parseStatus === "pending") return true;
   const active = thread.parses.find((parse) => parse.isActive);
