@@ -33,7 +33,7 @@ export const EATEN_AT_KEY = "eaten-at";
 export const EATEN_AT_QUESTION_KEY = "eaten-at-when";
 // Code owns where and with whom: their chips and questions keep these keys
 // across re-parses, so a choice about one always finds it (#19).
-export const CONTEXT_KEYS = {
+const CONTEXT_KEYS = {
   place: { chip: "place", question: "where" },
   company: { chip: "company", question: "with-whom" },
 } as const;
@@ -197,6 +197,10 @@ export function checkParseOutput(
 }
 
 const CONTEXT_KINDS = ["place", "company"] as const;
+
+export function isContextQuestion(question: { sets: string | null }): boolean {
+  return (CONTEXT_KINDS as readonly (string | null)[]).includes(question.sets);
+}
 const CONTEXT_QUESTIONS = {
   place: { text: "Where did you eat?", answers: [...PLACES] },
   company: { text: "Who were you with?", answers: [...COMPANY] },
@@ -221,8 +225,6 @@ function withContextQuestions(
   output: ParseOutput,
   replied: ReadonlySet<string>,
 ): ParseOutput["questions"] {
-  const isContext = (q: ParseOutput["questions"][number]) =>
-    q.sets === "place" || q.sets === "company";
   const context = CONTEXT_KINDS.flatMap((kind) => {
     const stated = output.context.some(
       (chip) => chip.kind === kind && chip.status === "stated",
@@ -242,7 +244,7 @@ function withContextQuestions(
   const toAsk = (q: { key: string }) => !replied.has(q.key);
   let room = MAX_QUESTIONS - context.filter(toAsk).length;
   const others = output.questions.filter(
-    (q) => !isContext(q) && (!toAsk(q) || room-- > 0),
+    (q) => !isContextQuestion(q) && (!toAsk(q) || room-- > 0),
   );
   return [...others, ...context];
 }
@@ -256,7 +258,7 @@ function referenceError(output: ParseOutput): string | null {
       .filter((chip) => chip.kind === "other")
       .map((chip) => chip.key),
     ...output.questions
-      .filter((q) => q.sets !== "place" && q.sets !== "company")
+      .filter((q) => !isContextQuestion(q))
       .map((question) => question.key),
   ];
   const reserved = keys.find((k) => RESERVED_KEYS.includes(k));

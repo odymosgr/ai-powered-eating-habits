@@ -2,6 +2,7 @@
 // Imports carry their .ts extension, which Deno requires.
 import {
   checkParseOutput,
+  isContextQuestion,
   EATEN_AT_KEY,
   EATEN_AT_QUESTION_KEY,
   PARTS_OF_DAY,
@@ -65,10 +66,10 @@ function latestReplies(choices: ThreadChoice[]) {
 }
 
 // An answer stands until new words say otherwise (#19). Done reads only the
-// active parse's questions, so a question answered earlier that the re-parse
-// stopped asking comes back, as long as what its answer sets is unchanged:
-// had the new words changed it, they win. Place and company are code's, asked
-// afresh under fixed keys.
+// active parse's questions, so an answered question stays in it, whether the
+// AI kept it or code brings it back, as long as what its answer sets is
+// unchanged since the previous parse: had the new words changed it, they win.
+// Place and company are code's, asked afresh under fixed keys.
 function withAnswersKept(
   output: ParseOutput,
   thread: ThreadToParse,
@@ -76,12 +77,6 @@ function withAnswersKept(
 ): ParseOutput {
   const previous = thread.previousParse;
   if (!previous) return output;
-  const taken = new Set([
-    EATEN_AT_KEY,
-    ...output.items.map((item) => item.key),
-    ...output.context.map((chip) => chip.key),
-    ...output.questions.map((question) => question.key),
-  ]);
   const item = (parse: ParseOutput, key: string | null) =>
     parse.items.find((i) => i.key === key);
   const unchanged = (question: Question) => {
@@ -100,26 +95,43 @@ function withAnswersKept(
           daysAgo === was.daysAgo &&
           time === was.time &&
           partOfDay === was.partOfDay &&
-          !output.questions.some((q) => q.sets === "partOfDay")
+          !output.questions.some(
+            (q) => q.sets === "partOfDay" && q.key !== question.key,
+          )
         );
       }
       case "place":
       case "company":
-        return false;
+        return true;
       case null:
         return question.itemKey === null || !!item(output, question.itemKey);
     }
   };
-  const kept = previous.questions.filter((question) => {
-    const value = replies.get(question.key);
-    return (
-      typeof value === "string" &&
+  const isAnswered = (question: Question) =>
+    typeof replies.get(question.key) === "string";
+
+  const questions = output.questions.filter(
+    (question) => !isAnswered(question) || unchanged(question),
+  );
+  const taken = new Set(allKeys(output));
+  const comeBack = previous.questions.filter(
+    (question) =>
+      isAnswered(question) &&
       question.key !== EATEN_AT_QUESTION_KEY &&
+      !isContextQuestion(question) &&
       !taken.has(question.key) &&
-      unchanged(question)
-    );
-  });
-  return { ...output, questions: [...output.questions, ...kept] };
+      unchanged(question),
+  );
+  return { ...output, questions: [...questions, ...comeBack] };
+}
+
+function allKeys(output: ParseOutput): string[] {
+  return [
+    EATEN_AT_KEY,
+    ...output.items.map((item) => item.key),
+    ...output.context.map((chip) => chip.key),
+    ...output.questions.map((question) => question.key),
+  ];
 }
 
 function promptFor(thread: ThreadToParse): string {
@@ -134,7 +146,7 @@ function promptFor(thread: ThreadToParse): string {
           (q) => q.key !== EATEN_AT_QUESTION_KEY,
         ),
       })}\n\nThe user's choices on it, the latest per key:\n${JSON.stringify(
-        choicesFor(thread.choices),
+        choicesFor(thread.choices, thread.previousParse),
       )}`
     : "";
   return `The user's words, oldest first:\n${words}${previous}`;
@@ -147,11 +159,14 @@ const CHOICE_WORDS = {
   skip: "skipped",
 } as const;
 
-// A restored guess is undecided again, as if never chosen.
-function choicesFor(choices: ThreadChoice[]) {
+// A restored guess is undecided again, as if never chosen. Choices are the
+// user's input, so only those about what the previous parse holds go to the
+// LLM: that caps their count.
+function choicesFor(choices: ThreadChoice[], previous: ParseOutput) {
+  const keys = new Set(allKeys(previous));
   const latest = new Map(choices.map((choice) => [choice.targetKey, choice]));
   return [...latest.values()].flatMap(({ kind, targetKey, value }) =>
-    kind === "restore"
+    kind === "restore" || !keys.has(targetKey)
       ? []
       : [
           {

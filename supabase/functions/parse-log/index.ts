@@ -18,6 +18,9 @@ import {
 } from "../../../src/shared/parse-thread.ts";
 import { uuidV7 } from "../../../src/shared/uuid-v7.ts";
 
+// Far more than a log's taps: 6 parses of up to 40 chips and questions each.
+const MAX_CHOICES = 500;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // The key comes from ANTHROPIC_API_KEY in the function's secrets.
@@ -102,13 +105,15 @@ export default {
         .eq("is_active", true)
         .maybeSingle(),
       // Choices of one save share made_at, so their UUIDv7 IDs order them.
+      // The latest ones only: they're user input, so their count is capped.
       reader
         .from("thread_choices")
         .select("kind, target_key, value")
         .eq("user_id", userId)
         .eq("thread_id", threadId)
-        .order("made_at")
-        .order("id"),
+        .order("made_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(MAX_CHOICES),
     ]);
     if (thread.error) throw thread.error;
     if (messages.error) throw messages.error;
@@ -124,7 +129,7 @@ export default {
           sentAt: m.sent_at,
         })),
         previousParse: active.data?.output ?? null,
-        choices: choices.data.map((choice) => ({
+        choices: choices.data.toReversed().map((choice) => ({
           // The database's check constraint allows only these.
           kind: choice.kind as ThreadChoice["kind"],
           targetKey: choice.target_key,

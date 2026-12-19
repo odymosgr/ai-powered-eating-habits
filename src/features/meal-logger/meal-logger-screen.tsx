@@ -24,7 +24,7 @@ export function MealLoggerScreen() {
   const parsing = useParseLogThread();
   const sending = useSendLogMessage(thread?.id, parsing.parse);
   const finishing = useFinishLogThread(thread?.id);
-  const starting = useStartOver();
+  const startingOver = useStartOver();
   const insets = useSafeAreaInsets();
   const root = useRef<ComponentRef<typeof View>>(null);
   const keyboardOverlap = useKeyboardOverlap(root);
@@ -74,14 +74,14 @@ export function MealLoggerScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Start over"
-            disabled={starting.isStartingOver || finishing.isFinishing}
-            onPress={() => starting.startOver(thread.id)}
+            disabled={startingOver.isStartingOver || finishing.isFinishing}
+            onPress={() => startingOver.startOver(thread.id)}
           >
             <Text style={styles.startOver}>Start over</Text>
           </Pressable>
         ) : null}
       </View>
-      {starting.isError ? (
+      {startingOver.isError ? (
         <Text style={[styles.error, styles.sendError]}>
           Couldn&apos;t start over. Tap Start over again.
         </Text>
@@ -189,7 +189,7 @@ export function MealLoggerScreen() {
             sending.isPending ||
             parsing.isParsing ||
             finishing.isFinishing ||
-            starting.isStartingOver
+            startingOver.isStartingOver
           }
           isFailed={sending.isError}
         />

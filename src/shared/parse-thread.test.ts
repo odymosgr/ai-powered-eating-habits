@@ -605,6 +605,40 @@ describe("a re-parse that stops asking an answered question", () => {
     expect(questionKeys(result)).not.toContain("bread");
   });
 
+  test("drops it when the AI kept it but the new words changed what it sets", async () => {
+    const output = withItem(0, {
+      label: "4 eggs",
+      amount: { quantity: 4, unit: "egg", portion: null },
+    });
+
+    const result = await parseThread(
+      answered("egg-count", "3"),
+      replying(output),
+    );
+
+    expect(questionKeys(result)).not.toContain("egg-count");
+  });
+
+  test("an answered where is still asked under its key, though the AI asked its own way", async () => {
+    const output = breakfast();
+    output.context = [];
+    output.questions.push({
+      key: "location",
+      text: "Where was this?",
+      itemKey: null,
+      sets: "place",
+      answers: ["home", "work"],
+    });
+
+    const result = await parseThread(
+      answered("where", "work"),
+      replying(output),
+    );
+
+    expect(questionKeys(result)).toContain("where");
+    expect(questionKeys(result)).not.toContain("location");
+  });
+
   test("a skip isn't kept", async () => {
     const result = await parseThread(
       {
@@ -655,6 +689,25 @@ test("answered and skipped questions don't count toward the 5", async () => {
     "question-7",
     "with-whom",
   ]);
+});
+
+test("a re-parse sends only the choices about what the previous parse holds", async () => {
+  const llm = jest.fn(replying(breakfast()));
+
+  await parseThread(
+    {
+      ...thread,
+      previousParse: breakfast(),
+      choices: [
+        { kind: "drop", targetKey: "butter", value: null },
+        { kind: "answer", targetKey: "made-up", value: "x".repeat(80) },
+      ],
+    },
+    llm,
+  );
+
+  const [[request]] = llm.mock.calls;
+  expect(request.prompt).toContain('[{"key":"butter","choice":"dropped"}]');
 });
 
 function withItem(

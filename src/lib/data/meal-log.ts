@@ -173,7 +173,6 @@ export type LoggedMeal = {
     key: string;
     kind: "eatenAt" | ParseOutput["context"][number]["kind"];
     label: string;
-    // A stated chip stands; a guess shows unless dropped.
     status: "stated" | "inferred";
   }[];
   // The active parse's questions, and the answers (or null for a skip) to
