@@ -2,6 +2,7 @@
 // Imports carry their .ts extension, which Deno requires.
 import {
   checkParseOutput,
+  EATEN_AT_KEY,
   EATEN_AT_QUESTION_KEY,
   PARTS_OF_DAY,
   type ParseOutput,
@@ -13,6 +14,15 @@ export type ThreadToParse = {
   timezone: string;
   messages: { id: string; text: string; sentAt: string }[];
   previousParse: ParseOutput | null;
+  // The user's choices on earlier parses, oldest first: the latest per key wins.
+  choices: ThreadChoice[];
+};
+
+export type ThreadChoice = {
+  kind: "drop" | "restore" | "lock" | "answer" | "skip";
+  targetKey: string;
+  // The answer picked; only an answer has one.
+  value: string | null;
 };
 
 // Answers in the parse output shape, or throws.
@@ -36,9 +46,80 @@ export async function parseThread(
     return { outcome: "failed", error: String(error) };
   }
 
-  const checked = checkParseOutput(reply);
+  const replies = latestReplies(thread.choices);
+  const checked = checkParseOutput(reply, new Set(replies.keys()));
   if (!checked.ok) return { outcome: "failed", error: checked.error };
-  return { outcome: "parsed", output: withLogTime(checked.output, thread) };
+  const output = withAnswersKept(checked.output, thread, replies);
+  return { outcome: "parsed", output: withLogTime(output, thread) };
+}
+
+type Question = ParseOutput["questions"][number];
+
+// The latest answer or skip per question key.
+function latestReplies(choices: ThreadChoice[]) {
+  return new Map(
+    choices
+      .filter((choice) => choice.kind === "answer" || choice.kind === "skip")
+      .map((choice) => [choice.targetKey, choice.value]),
+  );
+}
+
+// An answer stands until new words say otherwise (#19). Done reads only the
+// active parse's questions, so a question answered earlier that the re-parse
+// stopped asking comes back, as long as what its answer sets is unchanged:
+// had the new words changed it, they win. Place and company are code's, asked
+// afresh under fixed keys.
+function withAnswersKept(
+  output: ParseOutput,
+  thread: ThreadToParse,
+  replies: Map<string, string | null>,
+): ParseOutput {
+  const previous = thread.previousParse;
+  if (!previous) return output;
+  const taken = new Set([
+    EATEN_AT_KEY,
+    ...output.items.map((item) => item.key),
+    ...output.context.map((chip) => chip.key),
+    ...output.questions.map((question) => question.key),
+  ]);
+  const item = (parse: ParseOutput, key: string | null) =>
+    parse.items.find((i) => i.key === key);
+  const unchanged = (question: Question) => {
+    switch (question.sets) {
+      case "quantity":
+      case "portion": {
+        const field = question.sets;
+        const before = item(previous, question.itemKey)?.amount[field];
+        const after = item(output, question.itemKey)?.amount[field];
+        return after !== undefined && after === before;
+      }
+      case "partOfDay": {
+        const { daysAgo, time, partOfDay } = output.eatenAt;
+        const was = previous.eatenAt;
+        return (
+          daysAgo === was.daysAgo &&
+          time === was.time &&
+          partOfDay === was.partOfDay &&
+          !output.questions.some((q) => q.sets === "partOfDay")
+        );
+      }
+      case "place":
+      case "company":
+        return false;
+      case null:
+        return question.itemKey === null || !!item(output, question.itemKey);
+    }
+  };
+  const kept = previous.questions.filter((question) => {
+    const value = replies.get(question.key);
+    return (
+      typeof value === "string" &&
+      question.key !== EATEN_AT_QUESTION_KEY &&
+      !taken.has(question.key) &&
+      unchanged(question)
+    );
+  });
+  return { ...output, questions: [...output.questions, ...kept] };
 }
 
 function promptFor(thread: ThreadToParse): string {
@@ -52,9 +133,34 @@ function promptFor(thread: ThreadToParse): string {
         questions: thread.previousParse.questions.filter(
           (q) => q.key !== EATEN_AT_QUESTION_KEY,
         ),
-      })}`
+      })}\n\nThe user's choices on it, the latest per key:\n${JSON.stringify(
+        choicesFor(thread.choices),
+      )}`
     : "";
   return `The user's words, oldest first:\n${words}${previous}`;
+}
+
+const CHOICE_WORDS = {
+  drop: "dropped",
+  lock: "kept",
+  answer: "answered",
+  skip: "skipped",
+} as const;
+
+// A restored guess is undecided again, as if never chosen.
+function choicesFor(choices: ThreadChoice[]) {
+  const latest = new Map(choices.map((choice) => [choice.targetKey, choice]));
+  return [...latest.values()].flatMap(({ kind, targetKey, value }) =>
+    kind === "restore"
+      ? []
+      : [
+          {
+            key: targetKey,
+            choice: CHOICE_WORDS[kind],
+            ...(kind === "answer" ? { answer: value } : {}),
+          },
+        ],
+  );
 }
 
 // Only when nothing gives a time does the meal take the log's clock time, as a

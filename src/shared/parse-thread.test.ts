@@ -12,6 +12,7 @@ const thread: ThreadToParse = {
     },
   ],
   previousParse: null,
+  choices: [],
 };
 
 function breakfast(): ParseOutput {
@@ -55,7 +56,7 @@ function breakfast(): ParseOutput {
       },
     ],
     context: [
-      { key: "home", kind: "place", label: "At home", status: "stated" },
+      { key: "place", kind: "place", label: "At home", status: "stated" },
     ],
     questions: [
       {
@@ -73,11 +74,11 @@ function breakfast(): ParseOutput {
         answers: ["1", "2", "3", "4"],
       },
       {
-        key: "company",
+        key: "with-whom",
         text: "Who were you with?",
         itemKey: null,
         sets: "company",
-        answers: ["alone", "family", "friends"],
+        answers: ["alone", "family", "friends", "colleagues", "others"],
       },
     ],
   };
@@ -181,11 +182,10 @@ test.each([
     "a portion answer that isn't a portion",
     withQuestion(1, { sets: "portion", answers: ["small", "huge"] }),
   ],
-  [
-    "a place answer that isn't on the list",
-    withQuestion(2, { sets: "place", answers: ["home", "the moon"] }),
-  ],
-  ["a company question about an item", withQuestion(2, { itemKey: "eggs" })],
+  ["the place question's key", withItem(2, { key: "where" })],
+  ["the company question's key", withQuestion(0, { key: "with-whom" })],
+  ["the place chip's key", withItem(2, { key: "place" })],
+  ["the company chip's key", withQuestion(0, { key: "company" })],
 ])("broken references (%s) become a failed parse", async (_, reply) => {
   expect(await parseThread(thread, replying(reply))).toEqual({
     outcome: "failed",
@@ -263,20 +263,62 @@ test("a guessed place is still asked about", async () => {
 
   expect(
     result.outcome === "parsed" && result.output.questions.map((q) => q.sets),
-  ).toEqual([null, "quantity", "company", "place"]);
+  ).toEqual([null, "quantity", "place", "company"]);
 });
 
-test("an added question takes a free key", async () => {
+test("the AI's own place and company questions give way to code's, under fixed keys", async () => {
   const output = breakfast();
   output.context = [];
-  output.items[2] = { ...output.items[2], key: "where" };
+  output.questions.push({
+    key: "where-eaten",
+    text: "Where were you?",
+    itemKey: null,
+    sets: "place",
+    answers: ["home", "work"],
+  });
 
   const result = await parseThread(thread, replying(output));
 
   expect(
     result.outcome === "parsed" &&
-      result.output.questions.find((q) => q.sets === "place")?.key,
-  ).toBe("where-2");
+      result.output.questions.map((q) => [q.key, q.text, q.answers.length]),
+  ).toEqual([
+    ["bread", "What bread was the toast?", 3],
+    ["egg-count", "How many eggs?", 4],
+    ["where", "Where did you eat?", 5],
+    ["with-whom", "Who were you with?", 5],
+  ]);
+});
+
+test("place and company chips take fixed keys, one of each kind", async () => {
+  const output = breakfast();
+  output.context = [
+    { key: "at-home", kind: "place", label: "At home", status: "inferred" },
+    {
+      key: "friends",
+      kind: "company",
+      label: "With friends",
+      status: "stated",
+    },
+    {
+      key: "family",
+      kind: "company",
+      label: "With family",
+      status: "inferred",
+    },
+    { key: "birthday", kind: "other", label: "Birthday", status: "stated" },
+  ];
+
+  const result = await parseThread(thread, replying(output));
+
+  expect(
+    result.outcome === "parsed" &&
+      result.output.context.map((c) => [c.key, c.label]),
+  ).toEqual([
+    ["place", "At home"],
+    ["company", "With friends"],
+    ["birthday", "Birthday"],
+  ]);
 });
 
 test("with no time in the words, the meal was eaten at the log time", async () => {
@@ -467,6 +509,152 @@ test("a re-parse that copies the guessed time keeps the question about when", as
   expect(
     result.outcome === "parsed" && result.output.questions.at(-1)?.key,
   ).toBe("eaten-at-when");
+});
+
+test("a re-parse sends the user's latest choice per key", async () => {
+  const llm = jest.fn(replying(breakfast()));
+
+  await parseThread(
+    {
+      ...thread,
+      previousParse: breakfast(),
+      choices: [
+        { kind: "drop", targetKey: "butter", value: null },
+        { kind: "restore", targetKey: "butter", value: null },
+        { kind: "drop", targetKey: "butter", value: null },
+        { kind: "lock", targetKey: "place", value: null },
+        { kind: "answer", targetKey: "egg-count", value: "3" },
+        { kind: "skip", targetKey: "bread", value: null },
+      ],
+    },
+    llm,
+  );
+
+  const [[request]] = llm.mock.calls;
+  expect(request.prompt).toContain(
+    JSON.stringify([
+      { key: "butter", choice: "dropped" },
+      { key: "place", choice: "kept" },
+      { key: "egg-count", choice: "answered", answer: "3" },
+      { key: "bread", choice: "skipped" },
+    ]),
+  );
+});
+
+describe("a re-parse that stops asking an answered question", () => {
+  const answered = (targetKey: string, value: string) => ({
+    ...thread,
+    previousParse: breakfast(),
+    choices: [{ kind: "answer" as const, targetKey, value }],
+  });
+  const withoutQuestion = (key: string, output = breakfast()) => ({
+    ...output,
+    questions: output.questions.filter((q) => q.key !== key),
+  });
+  const questionKeys = (result: Awaited<ReturnType<typeof parseThread>>) =>
+    result.outcome === "parsed" && result.output.questions.map((q) => q.key);
+
+  test("keeps it, so the answer still counts, while what it sets is unchanged", async () => {
+    const result = await parseThread(
+      answered("egg-count", "3"),
+      replying(withoutQuestion("egg-count")),
+    );
+
+    expect(
+      result.outcome === "parsed" &&
+        result.output.questions.find((q) => q.key === "egg-count"),
+    ).toEqual(breakfast().questions[1]);
+  });
+
+  test("drops it when the new words change what it sets", async () => {
+    const output = withoutQuestion(
+      "egg-count",
+      withItem(0, {
+        label: "4 eggs",
+        amount: { quantity: 4, unit: "egg", portion: null },
+      }),
+    );
+
+    const result = await parseThread(
+      answered("egg-count", "3"),
+      replying(output),
+    );
+
+    expect(questionKeys(result)).toEqual(["bread", "with-whom"]);
+  });
+
+  test("keeps an answer about an item while the item is there", async () => {
+    const result = await parseThread(
+      answered("bread", "Sourdough"),
+      replying(withoutQuestion("bread")),
+    );
+
+    expect(questionKeys(result)).toContain("bread");
+  });
+
+  test("drops an answer about an item the new words took out", async () => {
+    const output = withoutQuestion("bread");
+    output.items = output.items.filter((item) => item.key === "eggs");
+    output.questions = output.questions.filter((q) => q.itemKey !== "toast");
+
+    const result = await parseThread(
+      answered("bread", "Sourdough"),
+      replying(output),
+    );
+
+    expect(questionKeys(result)).not.toContain("bread");
+  });
+
+  test("a skip isn't kept", async () => {
+    const result = await parseThread(
+      {
+        ...thread,
+        previousParse: breakfast(),
+        choices: [{ kind: "skip", targetKey: "bread", value: null }],
+      },
+      replying(withoutQuestion("bread")),
+    );
+
+    expect(questionKeys(result)).not.toContain("bread");
+  });
+});
+
+test("answered and skipped questions don't count toward the 5", async () => {
+  const output = breakfast();
+  output.questions = Array.from({ length: 7 }, (_, i) => ({
+    key: `question-${i + 1}`,
+    text: `Question ${i + 1}?`,
+    itemKey: null,
+    sets: null,
+    answers: ["Yes", "No"],
+  }));
+
+  const result = await parseThread(
+    {
+      ...thread,
+      previousParse: breakfast(),
+      choices: [
+        { kind: "answer", targetKey: "question-1", value: "Yes" },
+        { kind: "skip", targetKey: "question-2", value: null },
+        { kind: "answer", targetKey: "with-whom", value: "alone" },
+      ],
+    },
+    replying(output),
+  );
+
+  // with-whom is answered, so 5 still to ask besides it.
+  expect(
+    result.outcome === "parsed" && result.output.questions.map((q) => q.key),
+  ).toEqual([
+    "question-1",
+    "question-2",
+    "question-3",
+    "question-4",
+    "question-5",
+    "question-6",
+    "question-7",
+    "with-whom",
+  ]);
 });
 
 function withItem(

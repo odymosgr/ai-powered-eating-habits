@@ -32,6 +32,7 @@ function athens(
           sentAt: new Date(`2026-12-07T${m.at}:00+02:00`).toISOString(),
         })),
         previousParse,
+        choices: [],
       },
       expected,
     },
