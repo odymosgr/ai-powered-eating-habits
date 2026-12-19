@@ -43,11 +43,9 @@ AS $$
     ORDER BY t.parse_requested_at;
 $$;
 
--- Each environment keeps its URL and secret key in Vault, never in a migration:
---   select vault.create_secret('<project URL>', 'project_url');
---   select vault.create_secret('<secret key>', 'secret_key');
--- Locally the URL is http://host.docker.internal:54321, reached from the
--- database's container. Until both exist, the sweep does nothing.
+-- Each environment's URL and secret key live in Vault, never in a migration:
+-- `supabase start` and `db push` store them from config.toml's [db.vault].
+-- Until both exist, the sweep does nothing.
 CREATE FUNCTION private.sweep_log_threads()
   RETURNS void
   LANGUAGE plpgsql
