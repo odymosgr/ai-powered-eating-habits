@@ -1,5 +1,5 @@
--- The sweeper (spec #10, Flow): every 30 seconds, threads left pending for over
--- a minute are sent to parse-log again, so they're read while the user is away.
+-- The sweeper (spec #10, Flow): every minute, threads left pending for over 3
+-- minutes are sent to parse-log again, so they're read while the user is away.
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
@@ -29,7 +29,8 @@ CREATE TRIGGER log_messages_mark_thread_pending
   FOR EACH ROW EXECUTE FUNCTION private.mark_log_thread_pending();
 
 -- Reads across users, so only the sweep may call it. A parse stamps the time
--- it was asked for, so one in flight isn't swept until a minute has passed.
+-- it was asked for, and the phone waits 75 s for one: past 3 minutes, none is
+-- still in flight.
 CREATE FUNCTION private.stalled_log_threads()
   RETURNS TABLE (thread_id uuid)
   LANGUAGE sql
@@ -38,7 +39,7 @@ CREATE FUNCTION private.stalled_log_threads()
 AS $$
   SELECT t.id FROM public.log_threads t
     WHERE t.state = 'open' AND t.parse_status = 'pending'
-      AND t.parse_requested_at < now() - interval '1 minute'
+      AND t.parse_requested_at < now() - interval '3 minutes'
     ORDER BY t.parse_requested_at;
 $$;
 
@@ -77,8 +78,8 @@ $$;
 REVOKE ALL ON FUNCTION private.stalled_log_threads FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.sweep_log_threads FROM PUBLIC;
 
-SELECT cron.schedule('sweep-log-threads', '30 seconds', 'select private.sweep_log_threads()');
+SELECT cron.schedule('sweep-log-threads', '* * * * *', 'select private.sweep_log_threads()');
 
--- A run every 30 seconds logs about 2,900 rows a day: keep a week of them.
+-- A run every minute logs about 1,400 rows a day: keep a week of them.
 SELECT cron.schedule('purge-cron-run-details', '0 4 * * *',
   $$delete from cron.job_run_details where end_time < now() - interval '7 days'$$);
