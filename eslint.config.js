@@ -10,7 +10,7 @@ module.exports = defineConfig([
     ignores: ["dist/*", "expo-env.d.ts"],
   },
   {
-    // Only src/lib/ talks to Supabase (tech-stack.md §5)
+    // Only src/lib/ talks to Supabase
     ignores: ["src/lib/**"],
     rules: {
       "no-restricted-imports": [
@@ -28,7 +28,7 @@ module.exports = defineConfig([
     },
   },
   {
-    // Features stay apart, and nothing but routes imports them (tech-stack.md §5).
+    // Features stay apart, and nothing but routes imports them.
     // A separate rule from the one above, so neither overrides the other.
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/app/**"],

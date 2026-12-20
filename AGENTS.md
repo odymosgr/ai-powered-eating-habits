@@ -27,6 +27,7 @@
 - One deliberate copy: the README's Decision Log repeats each ADR in `docs/adr/` (date, title linked to the ADR, then its text), so repo visitors see the decisions. `docs/adr/` is the source of truth: when an ADR is added, changed or deleted, update or delete its copy in the same change
 - When organizing random thoughts or braindumps use logical groupings for easier human understanding
 - Include a short section like a table of contents at the top if the md is hard to skim for a human
+- Area rules live in that area's `AGENTS.md` (the first: `supabase/AGENTS.md`), linked from this file by a plain link: an `@` import would load them into every session
 - Before finishing a doc, re-read it once to check it against these rules
 
 ## Matt Pocock's skills
@@ -35,7 +36,8 @@
 - While his skills run, they decide when and how to commit (`/implement` commits to the current branch). The Git commits rules below cover all other work
 - A feature session, one that runs `/grill-with-docs`, `/implement` or `/implement-spec`, works in its own worktree:
   - First step, unless it already runs in one: EnterWorktree. It branches from `main` on GitHub, so if my local `main` is ahead of it, ask me to push first
-  - Last step, once the work is committed and [the checks](docs/tech-stack.md#5-working-with-agents) are green: push and open its pull request, ready for review
+  - Last step, once the work is committed and [the checks](CODING_STANDARDS.md#checks) are green: push and open its pull request, ready for review
+- Feature sessions run in parallel only when they share no file and at most one changes `supabase/`: all worktrees share one local database
 - Once a worktree's pull request is merged, stop the servers running from it and close their terminals, remove the worktree from disk (`git worktree remove .claude/worktrees/<name>`), and delete its branch, locally and on GitHub. A session that finds the worktree of a merged pull request still on disk cleans it up the same way
 - Issue tracker: GitHub Issues, through the `gh` CLI. See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)
 - Triage labels: Matt's five defaults. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md)
@@ -62,7 +64,7 @@
 
 ## Code
 
-- Before writing or reviewing code, read [CODING_STANDARDS.md](CODING_STANDARDS.md), and [tech-stack.md §4–5](docs/tech-stack.md#4-folders) for the folders and checks
+- Before writing or reviewing code, read [CODING_STANDARDS.md](CODING_STANDARDS.md)
 - Never run `npm run evals` yourself: it spends API credits. When a change needs it, say so and I run it
 
 ## Database

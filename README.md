@@ -4,7 +4,7 @@ A mobile app that turns quick voice, text or photo logs into a clear weekly view
 
 A solo project, built to learn AI software engineering, maybe even a business.
 
-[Product plan](docs/product-plan.md) · [Tech stack and codebase](docs/tech-stack.md) · [Setup](#setup)
+[Product plan](docs/product-plan.md) · [Setup](#setup)
 
 # Building Log
 
