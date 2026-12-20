@@ -27,7 +27,6 @@
 - One deliberate copy: the README's Decision Log repeats each ADR in `docs/adr/` (date, title linked to the ADR, then its text), so repo visitors see the decisions. `docs/adr/` is the source of truth: when an ADR is added, changed or deleted, update or delete its copy in the same change
 - When organizing random thoughts or braindumps use logical groupings for easier human understanding
 - Include a short section like a table of contents at the top if the md is hard to skim for a human
-- Area rules live in that area's `AGENTS.md` (the first: `supabase/AGENTS.md`), linked from this file by a plain link: an `@` import would load them into every session
 - Before finishing a doc, re-read it once to check it against these rules
 
 ## Matt Pocock's skills
