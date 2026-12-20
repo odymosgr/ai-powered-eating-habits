@@ -23,7 +23,7 @@ const url =
     ? configuredUrl.replace("//localhost:", `//${metroHost}:`)
     : configuredUrl;
 
-// The app's only Supabase client (tech-stack.md §5).
+// The app's only Supabase client (CODING_STANDARDS.md, Folders).
 export const supabase = createClient<Database>(url, publishableKey, {
   auth: {
     storage: localStorage,

@@ -1,6 +1,30 @@
 # Coding standards
 
-The judgement calls every diff is reviewed against. Mechanical rules live in `npm run check` (TypeScript, ESLint, Prettier, Jest), including which folders may import which ([tech-stack.md §4–5](docs/tech-stack.md#4-folders)). Database rules: [supabase/AGENTS.md](supabase/AGENTS.md).
+The judgement calls every diff is reviewed against. Mechanical rules live in `npm run check`, including which folders may import which. Database rules: [supabase/AGENTS.md](supabase/AGENTS.md).
+
+## Checks
+
+| Check             | Runs                                   | When                                                     |
+| ----------------- | -------------------------------------- | -------------------------------------------------------- |
+| `npm run check`   | TypeScript, ESLint with Prettier, Jest | Before calling any change done; CI on every pull request |
+| `npm run test:db` | pgTAP on the local Supabase stack      | When `supabase/` changed; CI                             |
+
+- **Regenerate, don't merge:** on a conflict in `package-lock.json` or the database types, rerun `npm install` or `npm run gen:types`.
+
+## Folders
+
+| Path                         | Holds                                                                                                                                                                         | Runs on               |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `src/app/`                   | Routes and layouts only (Expo Router): one-line files exporting a screen from its feature                                                                                     | Phone                 |
+| `src/features/<feature>/`    | Screens and their tests, subcomponents in `components/`, hooks in `api.ts`, logic and styles                                                                                  | Phone                 |
+| `src/components/ui/`         | UI pieces that two or more features use                                                                                                                                       | Phone                 |
+| `src/lib/`                   | `supabase.ts`, the only client; `data/<feature>.ts`; `auth.ts`; `query-client.ts`, the one TanStack Query cache; `ids.ts`, row IDs made on the phone; `days.ts`, today's date | Phone                 |
+| `src/shared/`                | Plain TypeScript, free of React and Supabase: scoring, the LLM prompt and output schema                                                                                       | Phone, functions, Mac |
+| `supabase/functions/<name>/` | One Edge Function: a thin `index.ts` around plain modules                                                                                                                     | Deno                  |
+| `evals/`                     | promptfoo config, cases and grader                                                                                                                                            | Mac                   |
+
+- **Deno imports `src/shared/`** by relative path with the `.ts` extension, and each function's `deno.json` maps the packages shared code imports. TypeScript skips `supabase/functions/`, which only Deno runs.
+- **One owner per file,** so agents work in parallel. A new screen is a new file. Shared files (`_layout.tsx` files, `src/components/ui/`, `src/lib/supabase.ts`, `package.json`) change in small tickets of their own. No `index.ts` barrels that every feature edits.
 
 ## Structure
 
@@ -22,6 +46,10 @@ The judgement calls every diff is reviewed against. Mechanical rules live in `np
 ## Phones
 
 - **Code runs on any Android or iOS phone:** use a platform API only when its docs list both, and say so when only Android has been tested.
+
+## Libraries
+
+- **Check the docs for the installed version before using an API:** Expo, React Native and Supabase change with every release.
 
 ## React
 

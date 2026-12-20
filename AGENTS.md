@@ -35,8 +35,9 @@
 - While his skills run, they decide when and how to commit (`/implement` commits to the current branch). The Git commits rules below cover all other work
 - A feature session, one that runs `/grill-with-docs`, `/implement` or `/implement-spec`, works in its own worktree:
   - First step, unless it already runs in one: EnterWorktree. It branches from `main` on GitHub, so if my local `main` is ahead of it, ask me to push first
-  - Last step, once the work is committed and [the checks](docs/tech-stack.md#5-working-with-agents) are green: push and open its pull request, ready for review
-- Once a worktree's pull request is merged, stop the servers running from it and close their terminals, remove the worktree from disk (`git worktree remove .claude/worktrees/<name>`), and delete its branch, locally and on GitHub. A session that finds the worktree of a merged pull request still on disk cleans it up the same way
+  - Last step, once the work is committed and [the checks](CODING_STANDARDS.md#checks) are green: push and open its pull request, ready for review
+- Feature sessions run in parallel only when they share no file and at most one changes `supabase/`: all worktrees share one local database
+- Once a worktree's pull request is merged, close the terminal tabs serving it, then run `scripts/clean-merged-worktrees.sh --yes` from the main checkout. It stops the worktree's servers, removes it and deletes its branch, locally and on GitHub. A session that finds the worktree of a merged pull request still on disk cleans it up the same way
 - Issue tracker: GitHub Issues, through the `gh` CLI. See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)
 - Triage labels: Matt's five defaults. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md)
 - Domain docs: single-context, one `GLOSSARY.md` and `docs/adr/` at the repo root. See [docs/agents/domain.md](docs/agents/domain.md)
@@ -62,7 +63,7 @@
 
 ## Code
 
-- Before writing or reviewing code, read [CODING_STANDARDS.md](CODING_STANDARDS.md), and [tech-stack.md §4–5](docs/tech-stack.md#4-folders) for the folders and checks
+- Before writing or reviewing code, read [CODING_STANDARDS.md](CODING_STANDARDS.md)
 - Never run `npm run evals` yourself: it spends API credits. When a change needs it, say so and I run it
 
 ## Database

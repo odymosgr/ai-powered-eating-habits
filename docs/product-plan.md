@@ -458,13 +458,13 @@ Extraction doesn't depend on goals; scoring does. So changing goals, or viewing 
 | Part | Decision |
 | --- | --- |
 | Client | React Native + Expo, locked 27 Oct ([why](adr/0001-react-native-and-expo.md)) |
-| Server state on the phone | TanStack Query: one cache of what screens read from Supabase, refetched when stale ([where](tech-stack.md#4-folders)) |
+| Server state on the phone | TanStack Query: one cache of what screens read from Supabase, refetched when stale ([where](../CODING_STANDARDS.md#folders)) |
 | Database and backend platform | Postgres on Supabase, decided 27 Oct ([why](adr/0002-postgres-on-supabase.md)) |
 | LLM | Provider-agnostic, so each job can compare models from different providers. Vercel AI SDK + promptfoo for now; details when building |
 | Connectivity | Online only, decided 27 Oct ([why](adr/0003-online-only.md)) |
-| Codebase | One Expo project with Supabase inside, laid out so agents can work in parallel, decided 28 Oct ([layout](tech-stack.md#4-folders)) |
+| Codebase | One Expo project with Supabase inside, laid out so agents can work in parallel, decided 28 Oct ([layout](../CODING_STANDARDS.md#folders)) |
 
-**Modularity:** data access, function logic and auth sit behind our own modules, so the platform can change later (self-hosted Supabase, or AWS). Where they live: [tech-stack.md §4](tech-stack.md#4-folders).
+**Modularity:** data access, function logic and auth sit behind our own modules, so the platform can change later (self-hosted Supabase, or AWS). Where they live: [CODING_STANDARDS.md](../CODING_STANDARDS.md#folders).
 
 ### 9.5 Path to own models
 
