@@ -22,8 +22,16 @@ insert into public.log_threads (id, user_id, timezone, state, done_at, parse_sta
   ('01900000-0000-7000-8000-0000000000a5', '55555555-5555-5555-5555-555555555555',
    'Europe/Athens', 'done', now(), 'pending', now() - interval '4 minutes');
 
+-- The local stack holds real threads too: the checks below read only these.
+create temp table test_thread_ids as
+  select id from public.log_threads where user_id in (
+    '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222',
+    '33333333-3333-3333-3333-333333333333', '44444444-4444-4444-4444-444444444444',
+    '55555555-5555-5555-5555-555555555555');
+
 select results_eq(
-  $$ select thread_id from private.stalled_log_threads() $$,
+  $$ select thread_id from private.stalled_log_threads()
+     where thread_id in (select id from test_thread_ids) $$,
   $$ values ('01900000-0000-7000-8000-0000000000a1'::uuid) $$,
   'only an open thread pending for over 3 minutes is stalled'
 );
@@ -33,7 +41,8 @@ delete from vault.secrets where name in ('project_url', 'secret_key');
 select private.sweep_log_threads();
 select is(
   (select count(*)::integer from net.http_request_queue
-   where url like '%/functions/v1/parse-log'),
+   where url like '%/functions/v1/parse-log'
+     and convert_from(body, 'utf8')::jsonb->>'threadId' in (select id::text from test_thread_ids)),
   0,
   'without the Vault secrets the sweep calls nothing'
 );
@@ -42,7 +51,8 @@ select vault.create_secret('sb_secret_test', 'secret_key');
 select private.sweep_log_threads();
 select results_eq(
   $$ select url, method::text, headers->>'apikey', convert_from(body, 'utf8')::jsonb
-     from net.http_request_queue where url like 'http://sweeper.test/%' $$,
+     from net.http_request_queue where url like 'http://sweeper.test/%'
+     and convert_from(body, 'utf8')::jsonb->>'threadId' in (select id::text from test_thread_ids) $$,
   $$ values ('http://sweeper.test/functions/v1/parse-log', 'POST', 'sb_secret_test',
              '{"threadId": "01900000-0000-7000-8000-0000000000a1"}'::jsonb) $$,
   'the sweep asks parse-log, with the secret key, to parse each stalled thread'

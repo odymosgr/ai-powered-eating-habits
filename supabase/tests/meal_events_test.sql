@@ -77,14 +77,15 @@ select lives_ok(
   'Done finishes a parsed thread'
 );
 select results_eq(
-  $$ select id, thread_id, name, occasion, eaten_at, timezone, part_of_day from public.meal_events $$,
+  $$ select id, thread_id, name, occasion, eaten_at, timezone, part_of_day from public.meal_events
+     where user_id = '11111111-1111-1111-1111-111111111111' $$,
   $$ values ('01900000-0000-7000-8000-0000000000e1'::uuid, '01900000-0000-7000-8000-0000000000a1'::uuid,
        'Breakfast', 'meal', '2026-12-07 08:30+02'::timestamptz, 'Europe/Athens', null::text) $$,
   'Done writes the meal event from the active parse, eaten at the clock time in the thread''s timezone'
 );
 select results_eq(
   $$ select key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g, status
-     from public.meal_items order by key $$,
+     from public.meal_items where user_id = '11111111-1111-1111-1111-111111111111' order by key $$,
   $$ values
        ('butter', 'toast', 'Butter', 1::numeric, 'pat', 'small', 36, 0::numeric, 0::numeric, 4.1::numeric, 'confirmed'),
        ('coffee', null, 'Coffee', 1::numeric, 'cup', 'normal', 2, 0.3::numeric, 0::numeric, 0::numeric, 'stated'),
@@ -122,7 +123,8 @@ select is(
   'a retried Done keeps the comment'
 );
 select results_eq(
-  $$ select (select count(*) from public.meal_events)::int, (select count(*) from public.meal_items)::int $$,
+  $$ select (select count(*) from public.meal_events where user_id = '11111111-1111-1111-1111-111111111111')::int,
+            (select count(*) from public.meal_items where user_id = '11111111-1111-1111-1111-111111111111')::int $$,
   $$ values (1, 3) $$,
   'a retried Done writes nothing twice'
 );

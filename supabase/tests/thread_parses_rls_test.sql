@@ -31,7 +31,8 @@ select lives_ok(
 );
 select results_eq(
   $$ select t.parse_status, p.is_active, p.output->>'mealName', p.prompt_version, p.model
-     from public.log_threads t join public.thread_parses p on p.thread_id = t.id $$,
+     from public.log_threads t join public.thread_parses p on p.thread_id = t.id
+     where t.id = '01900000-0000-7000-8000-0000000000a1' $$,
   $$ values ('parsed', true, 'Breakfast', 'v1', 'claude-haiku-5-5') $$,
   'the saved parse is the thread''s active one, with its prompt version and model'
 );
@@ -43,7 +44,7 @@ select lives_ok(
   'the function saves a second parse'
 );
 select results_eq(
-  $$ select id, is_active from public.thread_parses order by id $$,
+  $$ select id, is_active from public.thread_parses where thread_id = '01900000-0000-7000-8000-0000000000a1' order by id $$,
   $$ values ('01900000-0000-7000-8000-0000000000e1'::uuid, false),
             ('01900000-0000-7000-8000-0000000000e2'::uuid, true) $$,
   'parses are kept side by side, the latest one active'
@@ -57,7 +58,8 @@ select lives_ok(
 );
 select results_eq(
   $$ select t.parse_status, p.id
-     from public.log_threads t join public.thread_parses p on p.thread_id = t.id and p.is_active $$,
+     from public.log_threads t join public.thread_parses p on p.thread_id = t.id and p.is_active
+     where t.id = '01900000-0000-7000-8000-0000000000a1' $$,
   $$ values ('failed', '01900000-0000-7000-8000-0000000000e2'::uuid) $$,
   'a failed parse marks the thread failed and leaves the active parse alone'
 );
@@ -70,7 +72,8 @@ select lives_ok(
 );
 select results_eq(
   $$ select t.parse_status, p.id
-     from public.log_threads t join public.thread_parses p on p.thread_id = t.id and p.is_active $$,
+     from public.log_threads t join public.thread_parses p on p.thread_id = t.id and p.is_active
+     where t.id = '01900000-0000-7000-8000-0000000000a1' $$,
   $$ values ('failed', '01900000-0000-7000-8000-0000000000e2'::uuid) $$,
   'a parse that missed the latest words is kept, but changes nothing'
 );
