@@ -252,8 +252,14 @@ export const BODYWEIGHTS: Record<number, number | undefined> = {
 // The unfinished log thread: today, started at 16:10.
 export const UNFINISHED = { daysAgo: 0, minute: 16 * 60 + 10 };
 
-type State = { meals: FakeMeal[]; completed: Set<number> };
-let state: State = { meals: SEED, completed: new Set([1, 3, 4, 7, 8]) };
+// timegrid: Weekly Meals' switch, kept for the app run, off at start. The
+// real app may keep it per user.
+type State = { meals: FakeMeal[]; completed: Set<number>; timegrid: boolean };
+let state: State = {
+  meals: SEED,
+  completed: new Set([1, 3, 4, 7, 8]),
+  timegrid: false,
+};
 const listeners = new Set<() => void>();
 function set(next: State) {
   state = next;
@@ -272,7 +278,11 @@ export function removeMeal(id: string) {
   const m = state.meals.find((x) => x.id === id);
   const completed = new Set(state.completed);
   if (m) completed.delete(m.daysAgo);
-  set({ meals: state.meals.filter((x) => x.id !== id), completed });
+  set({ ...state, meals: state.meals.filter((x) => x.id !== id), completed });
+}
+
+export function setTimegrid(on: boolean) {
+  set({ ...state, timegrid: on });
 }
 
 export function setCompleted(daysAgo: number, on: boolean) {

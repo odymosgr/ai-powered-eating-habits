@@ -3,7 +3,6 @@
 // is drawn rotated: turn the phone sideways. The real one locks to landscape.
 // One scroll for the whole week; "Align times" puts every day on one time grid.
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -26,6 +25,7 @@ import {
   macros,
   mealsOf,
   timeLabel,
+  setTimegrid,
   totalsOf,
   useStore,
 } from "./prototype-store";
@@ -53,8 +53,7 @@ export function WeeklyMealsPrototypeScreen() {
   const weeksAgo = Number(week);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { meals, completed } = useStore();
-  const [aligned, setAligned] = useState(false);
+  const { meals, completed, timegrid: aligned } = useStore();
   const days = weekDays(weeksAgo);
   const fmt = (d: Date) =>
     d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -140,14 +139,14 @@ export function WeeklyMealsPrototypeScreen() {
             accessibilityRole="switch"
             accessibilityLabel="Timegrid"
             accessibilityState={{ checked: aligned }}
-            onPress={() => setAligned(!aligned)}
+            onPress={() => setTimegrid(!aligned)}
             style={styles.pill}
           >
             <Text style={styles.weekTitle}>Timegrid</Text>
             <Switch
               accessibilityLabel="Timegrid"
               value={aligned}
-              onValueChange={setAligned}
+              onValueChange={setTimegrid}
               trackColor={{ false: colors.border, true: colors.primary }}
               thumbColor={colors.background}
             />

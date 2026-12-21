@@ -404,6 +404,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
+    // A touch darker than the hour lines, so a card reads on any day colour.
+    borderWidth: 1,
+    borderColor: "#c4c4c4",
     backgroundColor: colors.aiBubble,
     gap: 3,
   },

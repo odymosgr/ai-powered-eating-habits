@@ -118,10 +118,10 @@ const styles = StyleSheet.create({
     borderColor: colors.success,
     backgroundColor: colors.successFill,
   },
+  // Regular and muted: on an old meal the comment is background, not news.
   commentText: {
     fontSize: fontSizes.body,
-    fontWeight: "700",
-    color: colors.text,
+    color: colors.muted,
     textAlign: "center",
   },
   row: { flexDirection: "row", gap: 12 },
