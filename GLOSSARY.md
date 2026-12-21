@@ -38,6 +38,22 @@ _Avoid_: Trend (alone), current trend
 The screen where users log what they ate, one log thread at a time.
 _Avoid_: Meal Log, meal log screen
 
+**Meal Room**:
+The screen where users see one day's meal events in time order.
+_Avoid_: Day page, day view
+
+**Meal details view**:
+The read-only screen of one **meal event**, as its **log thread** ends on, where it can be removed or replaced.
+_Avoid_: Meal view, meal card, meal screen
+
+**Completed day**:
+A **day** the user marked as fully logged, with no **meal event** logged, removed or replaced for it since.
+_Avoid_: Complete day, marked day, closed day, locked day
+
+**Weekly Meals**:
+The screen that shows a week's meal events, one column per day.
+_Avoid_: Meal calendar, meal week
+
 **Log thread**:
 One meal's conversation between the user and the app's AI, from the first words to Done.
 _Avoid_: Chat, conversation
