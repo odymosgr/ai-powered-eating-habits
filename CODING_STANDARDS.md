@@ -47,6 +47,11 @@ The judgement calls every diff is reviewed against. Mechanical rules live in `np
 
 - **Code runs on any Android or iOS phone:** use a platform API only when its docs list both, and say so when only Android has been tested.
 
+## UI
+
+- **No emojis:** icons are SVGs drawn with `react-native-svg` in the app's colours, so they look the same on every phone. One icon per meaning across the app (the Meal Logger's mic is the mic everywhere).
+- **Respect the safe areas:** every screen, modal and sheet keeps its content clear of the status bar, notch and navigation bar (`react-native-safe-area-context`), in every orientation it can show.
+
 ## Libraries
 
 - **Check the docs for the installed version before using an API:** Expo, React Native and Supabase change with every release.
