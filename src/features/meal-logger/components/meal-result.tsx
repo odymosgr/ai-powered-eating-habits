@@ -202,7 +202,7 @@ export function MealResult({
   );
 }
 
-function MealCard({ meal }: { meal: LoggedMeal }) {
+export function MealCard({ meal }: { meal: LoggedMeal }) {
   const totals = mealTotals(meal.items);
   const answers = mealAnswers(meal);
   // An extra's answers join its main item's.
