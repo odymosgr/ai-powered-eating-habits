@@ -434,14 +434,14 @@ Bars for now, though bars that don't start at zero exaggerate small daily swings
 One day's meals; rules in [§3.3](#33-days). It opens on today, with arrows to the days before, as far back as the Weight Room goes, and a button to Weekly Meals.
 
 - **Header:** the day's bodyweight; tapping it opens the Weight Room.
-- **Timeline:** meals on a time column with a line every 2 hours. It stretches to fit many meals and shrinks so a single meal fits one screen, whatever its time. A time that came from a part of the day shows that part ("Morning"), placed at its middle, rounded to the half hour.
-- **A meal:** its name, its main items (may wrap), kcal and "P:x C:y F:z" rounded to whole grams. Tapping it opens its Meal details view: the card the log thread ends on, without the animation, with Remove and Replace while the day is within the week to log.
+- **Timeline:** meals as cards beside a time axis with a dot per meal and a line every 2 hours, from one empty band before the first meal to one after the last. It's as short as its cards allow: where they need more room than the time scale gives, the axis stretches, so cards never overlap and each stays level with its dot. Meals at the same time share a dot. A time that came from a part of the day shows that part ("Morning"), placed at its middle.
+- **A meal:** a card with its time, name and kcal, then its main items and "P:x C:y F:z" rounded to whole grams, wrapping only between parts. Tapping it opens its Meal details view: the card the log thread ends on, without the animation, with Remove and Replace while the day is within the week to log.
 - **Unfinished meal:** the open log thread, at the time it started or on the day and time it's pinned to. Tapping it reopens it; it counts in no total.
-- **Bottom:** "Log a meal" for that day, while it's within the week to log; a placeholder card for the dietitian's comment on the whole day, until the dietitian exists; the day's calories and macros, marked as a rough estimate; the completed-day mark ([§3.5](#35-reminders)).
+- **Bottom:** "Log a meal" for that day, while it's within the week to log, and a placeholder card for the dietitian's comment on the whole day, until the dietitian exists. A fixed bar holds the day's "≈ kcal" and macros with the completed-day mark ([§3.5](#35-reminders)); tapping anywhere on it marks or unmarks the day.
 
 ### 8.5 Weekly Meals
 
-A landscape screen: one week, Monday to Sunday, opening on the current one, with arrows over the Weight Room's range. Each day is a column topped by its totals (meals, kcal, macros), then its meal names, scrolling when they don't fit. Future days are grayed out, and completed days light green. Tapping a day opens it in the Meal Room; tapping a meal opens its Meal details view. Habit overlays come later.
+A landscape screen: one week, Monday to Sunday, opening on the current one, with arrows over the Weight Room's range. Each day is a column topped by its totals (meals, kcal, macros), then its meal names; the whole week scrolls as one. A **Timegrid** switch, off at first and remembered, puts every day on one time grid with an hour column, for comparing times across days. Future days are grayed out, and completed days light green. Tapping a day opens it in the Meal Room; tapping a meal opens its Meal details view. Habit overlays come later. The prototype that settled these screens is on the `prototype/meal-room` branch.
 
 ## 9. Technical foundations
 
