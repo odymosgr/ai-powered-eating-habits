@@ -8,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   useWindowDimensions,
   View,
@@ -34,6 +35,7 @@ const OLDEST_WEEK = 2;
 const TIME_COL = 44;
 const PX_PER_MIN = 0.5;
 const BLOCK_H = 40;
+const GRID_TOP = 12;
 
 type Day = { daysAgo: number; future: boolean };
 
@@ -68,7 +70,8 @@ export function WeeklyMealsPrototypeScreen() {
   const gridH = (end - start) * PX_PER_MIN;
   const lines: number[] = [];
   for (let b = start; b <= end; b += 120) lines.push(b);
-  const y = (minute: number) => (minute - start) * PX_PER_MIN;
+  // Room above the first line, so its hour label isn't cut.
+  const y = (minute: number) => GRID_TOP + (minute - start) * PX_PER_MIN;
 
   const columnStyle = (day: Day) => [
     styles.column,
@@ -99,9 +102,10 @@ export function WeeklyMealsPrototypeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back to the Meal Room"
             onPress={() => router.back()}
-            style={styles.round}
+            style={styles.back}
           >
-            <Icon name="back" size={22} />
+            <Icon name="back" size={20} color={colors.primary} />
+            <Text style={styles.backText}>Back</Text>
           </Pressable>
           <View style={styles.weekNav}>
             <Pressable
@@ -132,27 +136,16 @@ export function WeeklyMealsPrototypeScreen() {
               />
             </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityLabel="Align times"
-            accessibilityState={{ checked: aligned }}
-            onPress={() => setAligned(!aligned)}
-            style={[styles.toggle, aligned && styles.toggleOn]}
-          >
-            <Icon
-              name="clock"
-              size={18}
-              color={aligned ? colors.onPrimary : colors.text}
+          <View style={styles.toggle}>
+            <Text style={styles.toggleText}>Timegrid</Text>
+            <Switch
+              accessibilityLabel="Timegrid"
+              value={aligned}
+              onValueChange={setAligned}
+              trackColor={{ false: colors.border, true: colors.primary }}
+              thumbColor={colors.background}
             />
-            <Text
-              style={[
-                styles.toggleText,
-                aligned && { color: colors.onPrimary },
-              ]}
-            >
-              Align times
-            </Text>
-          </Pressable>
+          </View>
         </View>
 
         <View style={[styles.row, { paddingLeft: aligned ? TIME_COL + 6 : 6 }]}>
@@ -168,7 +161,12 @@ export function WeeklyMealsPrototypeScreen() {
         <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
           <View style={[styles.row, { paddingLeft: aligned ? 0 : 6 }]}>
             {aligned ? (
-              <View style={{ width: TIME_COL + 6, height: gridH + BLOCK_H }}>
+              <View
+                style={{
+                  width: TIME_COL + 6,
+                  height: GRID_TOP + gridH + BLOCK_H,
+                }}
+              >
                 {lines.map((b) => (
                   <Text key={b} style={[styles.hour, { top: y(b) - 7 }]}>
                     {clock(b)}
@@ -198,7 +196,10 @@ export function WeeklyMealsPrototypeScreen() {
               return (
                 <View
                   key={day.daysAgo}
-                  style={[columnStyle(day), { height: gridH + BLOCK_H }]}
+                  style={[
+                    columnStyle(day),
+                    { height: GRID_TOP + gridH + BLOCK_H },
+                  ]}
                 >
                   {dayMeals.map((m) => {
                     const top = Math.max(
@@ -302,21 +303,20 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.text,
   },
-  toggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    height: 40,
-    backgroundColor: colors.aiBubble,
-  },
-  toggleOn: { backgroundColor: colors.primary },
+  toggle: { flexDirection: "row", alignItems: "center", gap: 8 },
   toggleText: {
     fontSize: fontSizes.body,
     fontWeight: "600",
     color: colors.text,
   },
+  back: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    paddingVertical: 8,
+    paddingRight: 10,
+  },
+  backText: { fontSize: fontSizes.button, color: colors.primary },
   row: { flexDirection: "row", gap: 4, paddingRight: 6 },
   header: {
     flex: 1,

@@ -10,12 +10,13 @@ import { MealCard } from "@/features/meal-logger/components/meal-result";
 
 import { ask, tell } from "./prototype-dialog";
 import {
-  dayDate,
+  fullDate,
   inWindow,
   removeMeal,
   timeLabel,
   toLoggedMeal,
   useStore,
+  weekdayName,
 } from "./prototype-store";
 
 export function MealDetailsPrototypeScreen() {
@@ -24,7 +25,8 @@ export function MealDetailsPrototypeScreen() {
   const { meals } = useStore();
   const meal = meals.find((m) => m.id === id);
   if (!meal) return null;
-  const date = dayDate(meal.daysAgo);
+  const name = weekdayName(meal.daysAgo);
+  const date = fullDate(meal.daysAgo);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -36,7 +38,7 @@ export function MealDetailsPrototypeScreen() {
       >
         <MealCard meal={toLoggedMeal(meal)} />
         <View style={styles.comment}>
-          <Text style={styles.body}>{meal.comment}</Text>
+          <Text style={styles.commentText}>{meal.comment}</Text>
         </View>
         {inWindow(meal.daysAgo) ? (
           <View style={styles.row}>
@@ -48,7 +50,7 @@ export function MealDetailsPrototypeScreen() {
                 ask({
                   icon: "mic",
                   title: `Replace ${meal.name}?`,
-                  message: `You log it again, for the same time and place:\n“Replacing ${meal.name}, eaten ${date} · ${timeLabel(meal)} · ${meal.place.toLowerCase()} · ${meal.company.toLowerCase()}”\n\nThe old one goes once the new one is done.`,
+                  message: `You log it again, for the same time and place:\n“Replacing ${meal.name}, eaten ${name}, ${date} · ${timeLabel(meal)} · ${meal.place.toLowerCase()} · ${meal.company.toLowerCase()}”\n\nThe old one goes once the new one is done.`,
                   actions: [
                     { label: "Log it again", kind: "primary" },
                     { label: "Cancel", kind: "cancel" },
@@ -65,7 +67,7 @@ export function MealDetailsPrototypeScreen() {
               onPress={() =>
                 ask({
                   title: `Remove ${meal.name}?`,
-                  message: `It leaves ${date} and every total.`,
+                  message: `${name}, ${date}\nIt leaves the day and every total.`,
                   actions: [
                     {
                       label: "Remove",
@@ -75,7 +77,7 @@ export function MealDetailsPrototypeScreen() {
                         router.back();
                         tell(
                           `${meal.name} removed`,
-                          `${date} is no longer completed. Mark it again once it's fully logged.`,
+                          `${name} is no longer completed.\nMark it again once it's fully logged.`,
                         );
                       },
                     },
@@ -107,7 +109,21 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: "center",
   },
-  comment: { backgroundColor: colors.fill, borderRadius: 14, padding: 14 },
+  // As on the Meal Logger's result (meal-logger/styles.ts).
+  comment: {
+    paddingVertical: 16,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.success,
+    backgroundColor: colors.successFill,
+  },
+  commentText: {
+    fontSize: fontSizes.body,
+    fontWeight: "700",
+    color: colors.text,
+    textAlign: "center",
+  },
   row: { flexDirection: "row", gap: 12 },
   flex: { flex: 1 },
   button: {

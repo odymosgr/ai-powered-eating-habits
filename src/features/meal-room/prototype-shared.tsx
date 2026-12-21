@@ -8,11 +8,13 @@ import { colors, fontSizes } from "@/components/ui/theme";
 import { ask, tell } from "./prototype-dialog";
 import {
   dayDate,
+  fullDate,
   inWindow,
   mealsOf,
   setCompleted,
   totalsOf,
   useStore,
+  weekdayName,
 } from "./prototype-store";
 
 export const GREEN = "#e3f6e9";
@@ -36,18 +38,20 @@ export function useCompletedToggle(daysAgo: number) {
   const isCompleted = completed.has(daysAgo);
   const day = mealsOf(meals, daysAgo);
   const t = totalsOf(day);
-  const date = dayDate(daysAgo);
+  const name = weekdayName(daysAgo);
+  const date = fullDate(daysAgo);
+  const summary = `${day.length} meals · ≈ ${t.kcal.toLocaleString("en-US")} kcal`;
   const mark = () => {
     setCompleted(daysAgo, true);
-    tell(`${date} is completed`, "Nice work logging the whole day.");
+    tell(`${name} is completed`, `${date}\nNice work logging the whole day.`);
   };
   const toggle = () => {
     if (!inWindow(daysAgo)) return;
     if (isCompleted) {
       ask({
         icon: "check",
-        title: `Unmark ${date}?`,
-        message: "It will no longer count as a completed day.",
+        title: `Unmark ${name}?`,
+        message: `${date}\nIt will no longer count as a completed day.`,
         actions: [
           {
             label: "Unmark",
@@ -61,7 +65,7 @@ export function useCompletedToggle(daysAgo: number) {
       ask({
         icon: "check",
         title: "Fasting day",
-        message: `No meals are logged for ${date}.\nMark it completed anyway?`,
+        message: `${date}\nNo meals are logged.\nMark it completed anyway?`,
         actions: [
           { label: "Mark completed", kind: "primary", onPress: mark },
           { label: "Cancel", kind: "cancel" },
@@ -70,8 +74,8 @@ export function useCompletedToggle(daysAgo: number) {
     } else {
       ask({
         icon: "check",
-        title: `Mark ${date} completed?`,
-        message: `${day.length} meals\n≈ ${t.kcal.toLocaleString("en-US")} kcal`,
+        title: `Mark ${name} completed?`,
+        message: `${date}\n${summary}`,
         actions: [
           { label: "Mark completed", kind: "primary", onPress: mark },
           { label: "Cancel", kind: "cancel" },

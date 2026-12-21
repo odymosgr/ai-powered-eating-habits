@@ -46,7 +46,7 @@ export function Icon({
         </>
       ) : name === "plate" ? (
         <>
-          <Circle cx={12} cy={12} r={6} {...stroke} />
+          <Circle cx={12} cy={12} r={4.3} {...stroke} />
           <Path
             d="M3 3v5a2 2 0 0 0 2 2v11M3 3v4M5 3v4M7 3v5a2 2 0 0 1-2 2M21 3c-1.5 1-2 3-2 6h2v12"
             {...stroke}
@@ -55,7 +55,7 @@ export function Icon({
       ) : name === "scale" ? (
         <>
           <Rect x={3.5} y={3.5} width={17} height={17} rx={4} {...stroke} />
-          <Path d="M8 9a5 5 0 0 1 8 0M12 9.5l1.5-2" {...stroke} />
+          <Path d="M7 10.5a5.5 5.5 0 0 1 10 0M12 13.5l2.6-5.2" {...stroke} />
         </>
       ) : name === "calendar" ? (
         <>

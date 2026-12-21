@@ -372,3 +372,12 @@ export function toLoggedMeal(m: FakeMeal): LoggedMeal {
     comment: m.comment,
   };
 }
+
+// For the dialogs: the full weekday, and the date on its own row.
+export const weekdayName = (daysAgo: number) =>
+  dateOf(daysAgo).toLocaleDateString("en-US", { weekday: "long" });
+export const fullDate = (daysAgo: number) =>
+  dateOf(daysAgo).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+  });

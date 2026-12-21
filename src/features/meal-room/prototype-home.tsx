@@ -24,7 +24,7 @@ export function HomePrototypeScreen() {
         accessibilityRole="button"
         accessibilityLabel="Log a meal"
         onPress={() => router.push("/meal-logger")}
-        style={[styles.big, styles.primary]}
+        style={[styles.big, styles.primary, styles.inline]}
       >
         <View style={styles.micCircle}>
           <Icon name="mic" color={colors.onPrimary} size={26} />
@@ -114,10 +114,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   primary: { backgroundColor: colors.primary, borderColor: colors.primary },
+  inline: { flexDirection: "row", justifyContent: "center", gap: 12 },
   micCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(255,255,255,0.18)",
     alignItems: "center",
     justifyContent: "center",

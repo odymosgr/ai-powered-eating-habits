@@ -72,6 +72,7 @@ export function DialogHost() {
                   styles.button,
                   a.kind === "primary" && styles.primary,
                   a.kind === "danger" && styles.danger,
+                  a.kind === "cancel" && styles.cancel,
                 ]}
               >
                 <Text
@@ -141,6 +142,7 @@ const styles = StyleSheet.create({
   },
   primary: { backgroundColor: colors.primary },
   danger: { backgroundColor: colors.error },
+  cancel: { borderWidth: 1, borderColor: colors.muted },
   buttonText: {
     fontSize: fontSizes.button,
     fontWeight: "600",

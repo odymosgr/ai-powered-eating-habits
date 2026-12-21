@@ -36,8 +36,12 @@ import {
 // The oldest day the arrows reach: the week before sign-up, in the real app.
 const OLDEST = 13;
 const BAND = 120;
-const MIN_BAND_H = 44;
-const GAP = 8;
+// Pixels per minute: a 2-hour band is 44 high when nothing stretches it.
+const SCALE = 44 / 120;
+const GAP = 10;
+// Room for the first hour label above the axis, and below the last.
+const TOP = 10;
+const BOTTOM = 18;
 const GUESS_H = 72;
 
 type Entry = { key: string; minute: number; meal?: FakeMeal };
@@ -87,7 +91,7 @@ export function MealRoomPrototypeScreen() {
         ) : (
           <Timeline entries={entries} />
         )}
-        <View style={{ gap: 12, marginTop: 16 }}>
+        <View style={{ gap: 14, marginTop: 28 }}>
           {inWindow(daysAgo) ? (
             <Pressable
               accessibilityRole="button"
@@ -104,7 +108,9 @@ export function MealRoomPrototypeScreen() {
         <View style={{ height: 96 + insets.bottom }} />
       </ScrollView>
       <View style={[styles.bar, { paddingBottom: 14 + insets.bottom }]}>
-        <View>
+        {/* As wide as the check button, so the totals sit in the middle. */}
+        <View style={{ width: 52 }} />
+        <View style={{ flex: 1, alignItems: "center" }}>
           <Text style={styles.totalKcal}>
             ≈ {t.kcal.toLocaleString("en-US")} kcal
           </Text>
@@ -195,109 +201,138 @@ function Pill({
 }
 
 // Text that wraps only at its dots, so no part is ever cut.
-function DotLine({ parts, bold }: { parts: string[]; bold?: boolean }) {
+function DotLine({
+  parts,
+  bold,
+  last,
+}: {
+  parts: string[];
+  bold?: boolean;
+  // A muted last part, e.g. the macros, kept on the line when it fits.
+  last?: string;
+}) {
   return (
     <View style={styles.dotLine}>
       {parts.map((p, i) => (
         <Text key={i} style={bold ? styles.labelName : styles.labelBody}>
           {p}
-          {i < parts.length - 1 ? " · " : ""}
+          {i < parts.length - 1 || last ? " · " : ""}
         </Text>
       ))}
+      {last ? <Text style={styles.macros}>{last}</Text> : null}
     </View>
   );
 }
 
+// Meals at the same minute share one dot and stack in one group.
+type Group = { minute: number; entries: Entry[] };
+
 function Timeline({ entries }: { entries: Entry[] }) {
-  const [heights, setHeights] = useState<Record<string, number>>({});
-  const h = (e: Entry) => heights[e.key] ?? GUESS_H;
-  const first = entries[0].minute;
-  const last = entries[entries.length - 1].minute;
-  const start = Math.max(0, Math.floor(first / BAND) * BAND - BAND);
-  const end = Math.min(24 * 60, Math.floor(last / BAND) * BAND + 2 * BAND);
-  const natural = entries.reduce((sum, e) => sum + h(e) + GAP, 0);
-  const axisH = Math.max(((end - start) / BAND) * MIN_BAND_H, natural);
-  const y = (minute: number) => ((minute - start) / (end - start)) * axisH;
-  // Each label centres on its dot, then pushes down to clear the one above,
-  // then back up from the bottom if it ran off.
-  const tops = entries.map((e) => y(e.minute) - h(e) / 2);
-  for (let i = 1; i < tops.length; i++)
-    tops[i] = Math.max(tops[i], tops[i - 1] + h(entries[i - 1]) + GAP);
-  for (let i = tops.length - 1; i >= 0; i--) {
-    const max =
-      i === tops.length - 1
-        ? axisH - h(entries[i])
-        : tops[i + 1] - GAP - h(entries[i]);
-    tops[i] = Math.max(0, Math.min(tops[i], max));
+  const [heights, setHeights] = useState<Record<number, number>>({});
+  const groups: Group[] = [];
+  for (const e of entries) {
+    const last = groups[groups.length - 1];
+    if (last && last.minute === e.minute) last.entries.push(e);
+    else groups.push({ minute: e.minute, entries: [e] });
   }
+  const h = (g: Group) => heights[g.minute] ?? GUESS_H * g.entries.length;
+  const first = groups[0].minute;
+  const lastMinute = groups[groups.length - 1].minute;
+  const start = Math.max(0, Math.floor(first / BAND) * BAND - BAND);
+  const end = Math.min(
+    24 * 60,
+    Math.floor(lastMinute / BAND) * BAND + 2 * BAND,
+  );
+  // The time axis stretches instead of moving cards off their dots: each
+  // group sits where the time scale puts it, or just below the one above,
+  // and the axis bends so its dot is always level with the group's middle.
+  const anchors: { minute: number; y: number }[] = [{ minute: start, y: TOP }];
+  let bottom = 0;
+  for (const g of groups) {
+    const prev = anchors[anchors.length - 1];
+    const wanted = prev.y + (g.minute - prev.minute) * SCALE;
+    const y = Math.max(wanted, bottom + GAP + h(g) / 2, TOP + h(g) / 2);
+    anchors.push({ minute: g.minute, y });
+    bottom = y + h(g) / 2;
+  }
+  const lastAnchor = anchors[anchors.length - 1];
+  anchors.push({
+    minute: end,
+    y: Math.max(lastAnchor.y + (end - lastAnchor.minute) * SCALE, bottom + GAP),
+  });
+  const y = (minute: number) => {
+    for (let i = 1; i < anchors.length; i++) {
+      const a = anchors[i - 1];
+      const b = anchors[i];
+      if (minute <= b.minute) {
+        if (b.minute === a.minute) return b.y;
+        return (
+          a.y + ((minute - a.minute) / (b.minute - a.minute)) * (b.y - a.y)
+        );
+      }
+    }
+    return anchors[anchors.length - 1].y;
+  };
   const lines = [];
   for (let b = start; b <= end; b += BAND) lines.push(b);
+  const height = y(end) + BOTTOM;
 
   return (
-    <View style={{ height: axisH, marginTop: 12 }}>
+    <View style={{ height, marginTop: 12 }}>
       {lines.map((b) => (
         <View key={b} style={[styles.gridLine, { top: y(b) }]}>
           <Text style={styles.hour}>{clock(b)}</Text>
         </View>
       ))}
-      <View style={[styles.axis, { height: axisH }]} />
-      {entries.map((e, i) => {
-        const centre = tops[i] + h(e) / 2;
-        return (
-          <View key={e.key}>
-            <View style={[styles.axisDot, { top: y(e.minute) - 5 }]} />
-            <View
-              style={[
-                styles.leader,
-                {
-                  top: Math.min(y(e.minute), centre),
-                  height: Math.abs(centre - y(e.minute)) + 1,
-                },
-              ]}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={e.meal ? e.meal.name : "Unfinished meal"}
-              onLayout={(ev) => {
-                const height = Math.round(ev.nativeEvent.layout.height);
-                if (heights[e.key] !== height)
-                  setHeights((prev) => ({ ...prev, [e.key]: height }));
-              }}
-              onPress={() =>
-                e.meal ? openMeal(e.meal.id) : router.push("/meal-logger")
-              }
-              style={[
-                styles.label,
-                !e.meal && styles.unfinished,
-                { top: tops[i] },
-              ]}
-            >
-              {e.meal ? (
-                <>
-                  <DotLine
-                    bold
-                    parts={[
-                      timeLabel(e.meal),
-                      e.meal.name,
-                      `≈ ${e.meal.kcal} kcal`,
-                    ]}
-                  />
-                  <DotLine parts={e.meal.mains} />
-                  <Text style={styles.macros}>{macros(e.meal)}</Text>
-                </>
-              ) : (
-                <View style={styles.unfinishedRow}>
-                  <Icon name="pencil" size={18} color={colors.primary} />
-                  <Text style={styles.labelName}>
-                    {clock(e.minute)} · Unfinished meal
-                  </Text>
-                </View>
-              )}
-            </Pressable>
+      <View style={[styles.axis, { top: TOP, height: y(end) - TOP }]} />
+      {groups.map((g) => (
+        <View key={g.minute}>
+          <View style={[styles.axisDot, { top: y(g.minute) - 5 }]} />
+          <View
+            onLayout={(ev) => {
+              const measured = Math.round(ev.nativeEvent.layout.height);
+              if (heights[g.minute] !== measured)
+                setHeights((prev) => ({ ...prev, [g.minute]: measured }));
+            }}
+            style={[styles.group, { top: y(g.minute) - h(g) / 2 }]}
+          >
+            {g.entries.map((e) => (
+              <Card key={e.key} entry={e} />
+            ))}
           </View>
-        );
-      })}
+        </View>
+      ))}
     </View>
+  );
+}
+
+function Card({ entry: e }: { entry: Entry }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={e.meal ? e.meal.name : "Unfinished meal"}
+      onPress={() =>
+        e.meal ? openMeal(e.meal.id) : router.push("/meal-logger")
+      }
+      style={[styles.label, !e.meal && styles.unfinished]}
+    >
+      {e.meal ? (
+        <>
+          <DotLine
+            bold
+            parts={[timeLabel(e.meal), e.meal.name, `≈ ${e.meal.kcal} kcal`]}
+          />
+          <DotLine parts={e.meal.mains} last={macros(e.meal)} />
+        </>
+      ) : (
+        <View style={styles.unfinishedRow}>
+          <Icon name="pencil" size={18} color={colors.primary} />
+          <Text style={styles.labelName}>
+            {clock(e.minute)} · Unfinished meal
+          </Text>
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -364,17 +399,8 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: colors.primary,
   },
-  leader: {
-    position: "absolute",
-    left: 62,
-    width: 12,
-    borderRightWidth: 1,
-    borderRightColor: colors.primary,
-  },
+  group: { position: "absolute", left: 80, right: 0, gap: 8 },
   label: {
-    position: "absolute",
-    left: 80,
-    right: 0,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
