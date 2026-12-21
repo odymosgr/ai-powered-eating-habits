@@ -124,7 +124,7 @@ Each log is a [log thread](../GLOSSARY.md#meals). Its review steps exist to comp
 2. **Guesses,** only if the AI made new ones: chips show what it understood. What the user said is solid; guesses are dashed, each with an × to drop it. One **Lock info ✓** button keeps the remaining guesses.
 3. **Questions,** only if needed: skippable, with suggested answers as buttons; a tap locks the answer. At most 5 per AI response.
 4. **"Everything important recorded for the meal?"** **Add more** sends another voice message: the AI re-parses the thread, keeping locked info and answers. The new words complement the earlier ones and win where they contradict. **Done** finalizes the log.
-5. **Result,** only after Done: calories and macros marked as a rough estimate, and the AI dietitian's comment ([§6.1](#61-comment-on-every-log)). Then the log is done. Hiding the numbers until this point keeps users from dropping guesses just to see a smaller number, which is also why the result has no edit button: corrections happen from the day page ([§3.3](#33-days)).
+5. **Result,** only after Done: calories and macros marked as a rough estimate, and the AI dietitian's comment ([§6.1](#61-comment-on-every-log)). Then the log is done. Hiding the numbers until this point keeps users from dropping guesses just to see a smaller number, which is also why a logged meal is never edited: it can only be removed or replaced ([§3.3](#33-days)).
 
 - **Start over,** on any screen, begins a fresh thread. The old one is hidden and never scored, but kept: a log so wrong the user restarted it is the most valuable eval case.
 - Every guess keeps its status (stated, inferred, confirmed, rejected) and how it was inferred; dropped guesses stay as data ([§9.2](#92-data-rules)).
@@ -136,7 +136,12 @@ Each log is a [log thread](../GLOSSARY.md#meals). Its review steps exist to comp
 - **Later, a day boundary from the user's sleep:** each user's day changes in the middle of their usual sleep, e.g. at 04:00 for someone sleeping 24:00–08:00, and they can change it. Mainly a presentation feature, since days are derived from stored times ([§9.2](#92-data-rules)). Bodyweights stay put, since each names its day ([§9.2](#92-data-rules)); to solve when building: what moving the boundary does to meals and other events stored by time. For unstable sleepers, contextual anchors ("when I wake up", "before work", "at lunchtime") keep the app useful. Onboarding asks about sleep stability (and stomach).
 - [Weeks](../GLOSSARY.md#time) are numbered 1–5 within their month (p32–33).
 - **Parts of the day:** a predefined set of labels at first (morning · lunchtime · afternoon · evening · late night), maybe user-defined later. A label implies a rough time, so users can tag meals without being specific, which suits end-of-day logging. An exact time, when given, is a better data point.
-- The **day page** shows the day's events in strict order. Users can reorder them; leaving without saving asks for confirmation. Tapping an event reopens its thread to correct it.
+- **Meals are never edited.** From its [Meal details view](../GLOSSARY.md#meals), a meal can be:
+  - **Removed:** hidden from its day and from all scoring, kept as data.
+  - **Replaced:** a new log thread pinned to the old meal's day, time, place and company. The old meal is removed only when the new one is Done, in the same step; abandoning the replacement keeps it.
+- **Pinned logs:** "Log a meal" in the [Meal Room](../GLOSSARY.md#meals) pins the thread to that day, and Replace to the old meal. The thread opens with a message saying what it's for ("Logging a meal for Thursday, Dec 17"); the pinned day beats the words, which only set the time within it. Starting a pinned log while a thread is unfinished asks: continue it, or start over.
+- **A week to log:** every meal write (log, remove, replace) and day mark is for today or the 6 days before it, as for bodyweight ([§3.1](#31-bodyweight)). Words pointing further back get a question saying a meal can't be logged more than a week ago, and asking when it was eaten.
+- Meals with no exact time in the same part of the day sort by when they were logged.
 
 ### 3.4 Meal event
 
@@ -163,13 +168,19 @@ Only reminders the user agreed to. Onboarding sets them up together with the log
 - **Per meal:** a couple of reminders during the day, timed from the user's habits once known (e.g. 30 minutes after their usual lunch). E.g. "I see you haven't logged any meals yet, and it's afternoon. Haven't you eaten at all?" with the answers *Not yet* and *Log them now*.
 - **End of day:** one evening reminder.
 
-A **day complete** mark tells the analysis which days are fully logged, so missing meals aren't read as undereating.
+A [completed day](../GLOSSARY.md#meals) tells the analysis which days are fully logged, so missing meals aren't read as undereating.
+
+- Users mark a day completed in the Meal Room, or for yesterday and today on the homepage ([§8.1](#81-homepage)). A day with no meals asks once, under the title "Fasting day".
+- Any log, removal or replacement for the day unmarks it, to be marked again by hand. Tapping the ✓ unmarks it, after a confirmation.
+- Every mark and unmark is kept as its own record ([§9.2](#92-data-rules)).
+- Completed days show a light green background.
 
 ### 3.6 Data at a glance
 
 ```mermaid
 erDiagram
     USER ||--o{ BODYWEIGHT_ENTRY : logs
+    USER ||--o{ DAY_MARK : "marks or unmarks completed"
     USER ||--o{ LOG_THREAD : starts
     LOG_THREAD ||--|{ LOG_MESSAGE : holds
     LOG_THREAD ||--o{ MEAL_EVENT : "finalized into"
@@ -356,6 +367,8 @@ _Notes: p13–14, p29–33._ Mobile first; UX takes priority.
 | Advice bubbles | Animated and floating. Hold → more info and actions (mark done, go to its page). Tap 4× → a fun destruction, replaced by a different bubble. Users do both once at sign-up. Outline colour = source (below) |
 | Dietitian Room | New-session button: gray and locked, with a weekly unlock bar showing the days left; colourful when open |
 | [Meal Logger](../GLOSSARY.md#meals) | Big button beneath the Dietitian Room |
+| [Meal Room](../GLOSSARY.md#meals) | Button next to the Meal Logger ([§8.4](#84-meal-room)) |
+| Completed day | Two buttons in a row, "Mark Yesterday Completed" and "Mark Today Completed", each a ✓ once marked ([§3.5](#35-reminders)) |
 | Weight Room | Small scale button, two states: logged today or not ([§8.3](#83-weight-room)) |
 | Library | Small book button |
 | Supply | Small cart button, one state |
@@ -381,14 +394,19 @@ Dotted: placement not decided in the notes.
 flowchart LR
     H["Homepage"] --> D["Dietitian Room"]
     H --> M["Meal Logger"]
+    H --> MR["Meal Room"]
     H --> B["Weight Room"]
     H --> L["Library"]
     H --> S["Supply page"]
     H --> SE["Settings"]
     H --> HP["Help"]
     M --> CM["Common meals"]
-    M --> HT["Habit history and trends"]
-    M -.-> DP["Day page"]
+    MR --> M
+    MR --> MD["Meal details view"]
+    MR --> WM["Weekly Meals"]
+    WM --> MD
+    MR -.-> HT["Habit history and trends"]
+    H -.-> HT
     B --> FC["Full calendar view"]
     SE --> BO["Boundaries"]
     H -.-> G["Goals page"]
@@ -411,6 +429,20 @@ Sketched on p32–33 as the "Weight Viewer". Details get specified when the feat
 
 Bars for now, though bars that don't start at zero exaggerate small daily swings, which can discourage (p18). Points or a line may read more honestly on a narrow window.
 
+### 8.4 Meal Room
+
+One day's meals; rules in [§3.3](#33-days). It opens on today, with arrows to the days before, as far back as the Weight Room goes, and a button to Weekly Meals.
+
+- **Header:** the day's bodyweight; tapping it opens the Weight Room.
+- **Timeline:** meals on a time column with a line every 2 hours. It stretches to fit many meals and shrinks so a single meal fits one screen, whatever its time. A time that came from a part of the day shows that part ("Morning"), placed at its middle, rounded to the half hour.
+- **A meal:** its name, its main items (may wrap), kcal and "P:x C:y F:z" rounded to whole grams. Tapping it opens its Meal details view: the card the log thread ends on, without the animation, with Remove and Replace while the day is within the week to log.
+- **Unfinished meal:** the open log thread, at the time it started or on the day and time it's pinned to. Tapping it reopens it; it counts in no total.
+- **Bottom:** "Log a meal" for that day, while it's within the week to log; a placeholder card for the dietitian's comment on the whole day, until the dietitian exists; the day's calories and macros, marked as a rough estimate; the completed-day mark ([§3.5](#35-reminders)).
+
+### 8.5 Weekly Meals
+
+A landscape screen: one week, Monday to Sunday, opening on the current one, with arrows over the Weight Room's range. Each day is a column topped by its totals (meals, kcal, macros), then its meal names, scrolling when they don't fit. Future days are grayed out, and completed days light green. Tapping a day opens it in the Meal Room; tapping a meal opens its Meal details view. Habit overlays come later.
+
 ## 9. Technical foundations
 
 _Decided 23–27 Oct, starting from the council review._
@@ -432,7 +464,7 @@ Extraction doesn't depend on goals; scoring does. So changing goals, or viewing 
 
 | Topic | Rule | Why |
 | --- | --- | --- |
-| Behaviour | Keep every user action, never overwrite: each bodyweight save is a new [attempt](../GLOSSARY.md#bodyweight), declined ones included, and the screen shows the latest confirmed one. An attempt names the day it's for instead of deriving it from when it was saved | More behaviour data for better predictions and classification; logging past days; a later day boundary ([§3.3](#33-days)) moves no weights |
+| Behaviour | Keep every user action, never overwrite: each bodyweight save is a new [attempt](../GLOSSARY.md#bodyweight), declined ones included, and the screen shows the latest confirmed one. Meal removals and day marks are records of their own; meals are never edited. An attempt names the day it's for instead of deriving it from when it was saved | More behaviour data for better predictions and classification; logging past days; a later day boundary ([§3.3](#33-days)) moves no weights |
 | Raw input | Keep the user's original words (text or transcript) and each photo's AI description. Don't keep raw audio or photos after processing | Re-parse old logs with better prompts or models; privacy; storage |
 | AI outputs | Tag each with its prompt and model version | Know what to recompute; compare versions |
 | Parsing | Every log thread has a parse status. The phone waits for the parse function; a sweeper retries what's left pending. Parse versions sit side by side, with an active flag | A failed LLM call loses nothing; a new parse never overwrites the old one |
@@ -504,10 +536,10 @@ The core comes first. The slices test the two riskiest assumptions: that people 
 
 ```mermaid
 flowchart LR
-    S1["MVP-slice-1<br/>Log meals and bodyweight<br/>Day page"] --> S2["MVP-slice-2<br/>Weekly habit view"] --> S3["MVP-slice-3<br/>Goals, onboarding,<br/>per-log comments"] --> S4["MVP-slice-4<br/>Weekly session,<br/>commitments, supply"]
+    S1["MVP-slice-1<br/>Log meals and bodyweight<br/>Meal Room, Weekly Meals"] --> S2["MVP-slice-2<br/>Weekly habit view"] --> S3["MVP-slice-3<br/>Goals, onboarding,<br/>per-log comments"] --> S4["MVP-slice-4<br/>Weekly session,<br/>commitments, supply"]
 ```
 
-- **MVP-slice-1:** single user, signed in once to an account made by hand; no account features, no payments. Voice through the phone's own speech recognizer. Odysseas tests it personally for 2 weeks; done when at least 12 of 14 days are logged.
+- **MVP-slice-1:** single user, signed in once to an account made by hand; no account features, no payments. Voice through the phone's own speech recognizer. Odysseas tests it personally for 2 weeks; done when at least 12 of 14 days are completed days ([§3.5](#35-reminders)).
 - **MVP-slice-2:** habits, common meals, diet share, overlap and trends; usefulness comes with goals in slice 3. Done when, run on the slice-1 logs, it shows Odysseas something new.
 - **Later MVP slices:** the rest of sections 1–8, except [§10.2](#102-later), ordered when we get there.
 
@@ -515,7 +547,7 @@ flowchart LR
 
 | Area | Items |
 | --- | --- |
-| Logging | Hydration and liquid intake; workouts as day events; stomach-fullness tracking, to predict hunger and advise after heavy meals; storing photos, much later: a photo history for users who like it, or backend analysis |
+| Logging | Changing a meal's time within its day; locking completed days, and auto-locking days after 2 weeks, mainly for the onboarding week; hydration and liquid intake; workouts as day events; stomach-fullness tracking, to predict hunger and advise after heavy meals; storing photos, much later: a photo history for users who like it, or backend analysis |
 | Goals | Custom goal; keto; per-meal bodyweight usefulness; a workout-rules section on the goals page; imperial units |
 | AI dietitian | A user-chosen character; a short per-user md file defining how the AI speaks; a recipe book |
 | Own models | Parsing, habits, suggestions and the global meal DB ([§9.5](#95-path-to-own-models)) |
@@ -530,6 +562,7 @@ flowchart LR
 ## 11. Open questions
 
 - Prior work: how do other apps do it? (README, p1; a later phase)
+- Where the habit screen lives: Meal Room, homepage or Dietitian Room ([§8.2](#82-app-map)).
 - Gamification in general (p8). Usefulness is defined; the rest isn't.
 - How a habit's push toward over- or undereating is judged ([§4.3](#43-usefulness)). Council suggestion: score bodyweight per day and week only, at first.
 - The Improve Eating Habits path ([§5.3](#53-improve-eating-habits-path)).
