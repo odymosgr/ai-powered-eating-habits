@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
 
+import { chipStyles } from "@/components/ui/chip-styles";
 import { colors, fontSizes } from "@/components/ui/theme";
 
 const ROUND_BUTTON = 44;
@@ -147,6 +148,15 @@ export const styles = StyleSheet.create({
     color: colors.onPrimary,
   },
 
+  // Guesses
+  ...chipStyles,
+  guessChip: { borderStyle: "dashed" },
+  droppedChip: { borderColor: colors.border },
+  droppedChipText: {
+    color: colors.readOnly,
+    textDecorationLine: "line-through",
+  },
+
   // Questions
   answer: {
     height: 42,
@@ -173,51 +183,6 @@ export const styles = StyleSheet.create({
   // Result
   result: { flex: 1, backgroundColor: colors.canvas },
   resultContent: { padding: 16, gap: RESULT_GAP },
-  card: {
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    backgroundColor: colors.background,
-    paddingHorizontal: 18,
-  },
-  // The meal's name, at the calories' size.
-  mealName: {
-    paddingVertical: 18,
-    textAlign: "center",
-    fontSize: fontSizes.display,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  section: {
-    paddingVertical: 14,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-  },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    // Set, not left to the default: Android keeps a dashed border once the
-    // dashed style is removed, as when a guess is kept.
-    borderStyle: "solid",
-    borderColor: colors.primary,
-    backgroundColor: colors.background,
-  },
-  chipText: { fontSize: fontSizes.body, color: colors.primary },
-  guessChip: { borderStyle: "dashed" },
-  droppedChip: { borderColor: colors.border },
-  droppedChipText: {
-    color: colors.readOnly,
-    textDecorationLine: "line-through",
-  },
-  totals: { alignItems: "center", gap: 4 },
-  kcal: {
-    fontSize: fontSizes.display,
-    fontWeight: "700",
-    color: colors.text,
-  },
   comment: {
     // 12 at the sides keeps each bold comment line whole on a 360-wide phone.
     paddingVertical: 16,
