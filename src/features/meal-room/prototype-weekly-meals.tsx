@@ -102,10 +102,10 @@ export function WeeklyMealsPrototypeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back to the Meal Room"
             onPress={() => router.back()}
-            style={styles.back}
+            style={styles.pill}
           >
-            <Icon name="back" size={20} color={colors.primary} />
-            <Text style={styles.backText}>Back</Text>
+            <Icon name="back" size={20} />
+            <Text style={styles.weekTitle}>Back</Text>
           </Pressable>
           <View style={styles.weekNav}>
             <Pressable
@@ -136,8 +136,14 @@ export function WeeklyMealsPrototypeScreen() {
               />
             </Pressable>
           </View>
-          <View style={styles.toggle}>
-            <Text style={styles.toggleText}>Timegrid</Text>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Timegrid"
+            accessibilityState={{ checked: aligned }}
+            onPress={() => setAligned(!aligned)}
+            style={styles.pill}
+          >
+            <Text style={styles.weekTitle}>Timegrid</Text>
             <Switch
               accessibilityLabel="Timegrid"
               value={aligned}
@@ -145,7 +151,7 @@ export function WeeklyMealsPrototypeScreen() {
               trackColor={{ false: colors.border, true: colors.primary }}
               thumbColor={colors.background}
             />
-          </View>
+          </Pressable>
         </View>
 
         <View style={[styles.row, { paddingLeft: aligned ? TIME_COL + 6 : 6 }]}>
@@ -174,11 +180,6 @@ export function WeeklyMealsPrototypeScreen() {
                 ))}
               </View>
             ) : null}
-            {aligned
-              ? lines.map((b) => (
-                  <View key={b} style={[styles.gridLine, { top: y(b) }]} />
-                ))
-              : null}
             {days.map((day) => {
               const dayMeals = mealsOf(meals, day.daysAgo);
               if (!aligned)
@@ -201,6 +202,10 @@ export function WeeklyMealsPrototypeScreen() {
                     { height: GRID_TOP + gridH + BLOCK_H },
                   ]}
                 >
+                  {/* Over the day's colour, under its meals. */}
+                  {lines.map((b) => (
+                    <View key={b} style={[styles.gridLine, { top: y(b) }]} />
+                  ))}
                   {dayMeals.map((m) => {
                     const top = Math.max(
                       y(m.minute) - BLOCK_H / 2,
@@ -303,20 +308,16 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.text,
   },
-  toggle: { flexDirection: "row", alignItems: "center", gap: 8 },
-  toggleText: {
-    fontSize: fontSizes.body,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  back: {
+  // Back and Timegrid: the same rounded, fully tappable shape as the arrows.
+  pill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 2,
-    paddingVertical: 8,
-    paddingRight: 10,
+    gap: 6,
+    height: 40,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    backgroundColor: colors.aiBubble,
   },
-  backText: { fontSize: fontSizes.button, color: colors.primary },
   row: { flexDirection: "row", gap: 4, paddingRight: 6 },
   header: {
     flex: 1,
@@ -344,9 +345,9 @@ const styles = StyleSheet.create({
   hour: { position: "absolute", left: 4, fontSize: 11, color: colors.muted },
   gridLine: {
     position: "absolute",
-    left: TIME_COL,
+    left: 0,
     right: 0,
     borderTopWidth: 1,
-    borderTopColor: "#e4e4e4",
+    borderTopColor: "#d6d6d6",
   },
 });

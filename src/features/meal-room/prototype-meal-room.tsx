@@ -107,8 +107,16 @@ export function MealRoomPrototypeScreen() {
         </View>
         <View style={{ height: 96 + insets.bottom }} />
       </ScrollView>
-      <View style={[styles.bar, { paddingBottom: 14 + insets.bottom }]}>
-        {/* As wide as the check button, so the totals sit in the middle. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          isCompleted ? "Day completed" : "Mark day completed"
+        }
+        disabled={!inWindow(daysAgo)}
+        onPress={toggle}
+        style={[styles.bar, { paddingBottom: 14 + insets.bottom }]}
+      >
+        {/* As wide as the check, so the totals sit in the middle. */}
         <View style={{ width: 52 }} />
         <View style={{ flex: 1, alignItems: "center" }}>
           <Text style={styles.totalKcal}>
@@ -116,22 +124,14 @@ export function MealRoomPrototypeScreen() {
           </Text>
           <Text style={shared.muted}>{macros(t)}</Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            isCompleted ? "Day completed" : "Mark day completed"
-          }
-          disabled={!inWindow(daysAgo)}
-          onPress={toggle}
-          style={[styles.check, isCompleted && styles.checkDone]}
-        >
+        <View style={[styles.check, isCompleted && styles.checkDone]}>
           <Icon
             name="check"
             size={26}
             color={isCompleted ? colors.onPrimary : colors.success}
           />
-        </Pressable>
-      </View>
+        </View>
+      </Pressable>
     </View>
   );
 }
@@ -219,7 +219,7 @@ function DotLine({
           {i < parts.length - 1 || last ? " · " : ""}
         </Text>
       ))}
-      {last ? <Text style={styles.macros}>{last}</Text> : null}
+      {last ? <Text style={styles.labelBody}>{last}</Text> : null}
     </View>
   );
 }

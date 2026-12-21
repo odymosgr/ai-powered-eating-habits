@@ -33,7 +33,12 @@ export function Icon({
     strokeLinejoin: "round",
   } as const;
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
+    // The plate needs room beside its fork and knife, so its box is wider.
+    <Svg
+      width={name === "plate" ? size * 1.25 : size}
+      height={size}
+      viewBox={name === "plate" ? "0 0 30 24" : "0 0 24 24"}
+    >
       {name === "mic" ? (
         <>
           {/* The Meal Logger's speak icon (input-icons.tsx). */}
@@ -46,9 +51,9 @@ export function Icon({
         </>
       ) : name === "plate" ? (
         <>
-          <Circle cx={12} cy={12} r={4.3} {...stroke} />
+          <Circle cx={15.5} cy={12} r={6.5} {...stroke} />
           <Path
-            d="M3 3v5a2 2 0 0 0 2 2v11M3 3v4M5 3v4M7 3v5a2 2 0 0 1-2 2M21 3c-1.5 1-2 3-2 6h2v12"
+            d="M2 3v5a2 2 0 0 0 2 2v11M4 3v4M6 3v5a2 2 0 0 1-2 2M28 3c-1.5 1-2 3-2 6h2v12"
             {...stroke}
           />
         </>
