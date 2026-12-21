@@ -3,6 +3,8 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 
+// PROTOTYPE, throwaway: one dialog host for every prototype screen.
+import { DialogHost } from "@/features/meal-room/prototype-dialog";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { useAuth } from "@/lib/auth";
 import { queryClient } from "@/lib/query-client";
@@ -29,8 +31,9 @@ export default function RootLayout() {
           <Stack.Screen name="weight-room" options={{ title: "Weight Room" }} />
           <Stack.Screen
             name="meal-room-prototype"
-            options={{ title: "Meal Room (prototype)" }}
+            options={{ title: "Meal Room" }}
           />
+          <Stack.Screen name="meal-details-prototype" options={{ title: "" }} />
           <Stack.Screen
             name="weekly-meals-prototype"
             options={{ headerShown: false }}
@@ -40,6 +43,7 @@ export default function RootLayout() {
           <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
+      <DialogHost />
     </QueryClientProvider>
   );
 }

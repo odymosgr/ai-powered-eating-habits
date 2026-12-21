@@ -1,7 +1,7 @@
-// PROTOTYPE, throwaway: two Weekly Meals layouts on /weekly-meals-prototype,
-// switchable with ?variant=W1|W2. The app is locked to portrait, so the screen
+// PROTOTYPE, throwaway: Weekly Meals, round 2 (W1 won), on
+// /weekly-meals-prototype?week=N. The app is locked to portrait, so the screen
 // is drawn rotated: turn the phone sideways. The real one locks to landscape.
-// W1: day columns listing meal names. W2: day columns on a shared time grid.
+// One scroll for the whole week; "Align times" puts every day on one time grid.
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
@@ -12,28 +12,28 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { PrototypeSwitcher } from "@/components/ui/prototype-switcher";
 import { colors, fontSizes } from "@/components/ui/theme";
 
+import { Icon } from "./prototype-icons";
+import { GREEN, openMeal } from "./prototype-shared";
 import {
   clock,
   dateOf,
   type FakeMeal,
+  macros,
   mealsOf,
   timeLabel,
   totalsOf,
   useStore,
 } from "./prototype-store";
-import { GREEN, MealDetails } from "./prototype-shared";
-
-const VARIANTS = [
-  { key: "W1", name: "Name columns" },
-  { key: "W2", name: "Time grid" },
-];
 
 // Weeks back the arrows reach.
 const OLDEST_WEEK = 2;
+const TIME_COL = 44;
+const PX_PER_MIN = 0.5;
+const BLOCK_H = 40;
 
 type Day = { daysAgo: number; future: boolean };
 
@@ -47,23 +47,37 @@ function weekDays(weeksAgo: number): Day[] {
 }
 
 export function WeeklyMealsPrototypeScreen() {
-  const { variant = "W1", week = "0" } = useLocalSearchParams<{
-    variant?: string;
-    week?: string;
-  }>();
+  const { week = "0" } = useLocalSearchParams<{ week?: string }>();
   const weeksAgo = Number(week);
   const { width, height } = useWindowDimensions();
-  const { meals } = useStore();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
+  const { meals, completed } = useStore();
+  const [aligned, setAligned] = useState(false);
   const days = weekDays(weeksAgo);
-  const current = VARIANTS.find((v) => v.key === variant) ?? VARIANTS[0];
-  const first = dateOf(days[0].daysAgo);
-  const last = dateOf(days[6].daysAgo);
   const fmt = (d: Date) =>
     d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
+  const week_ = days.flatMap((d) => mealsOf(meals, d.daysAgo));
+  const mins = week_.map((m) => m.minute);
+  const start = mins.length
+    ? Math.max(0, Math.floor(Math.min(...mins) / 120) * 120 - 120)
+    : 6 * 60;
+  const end = mins.length
+    ? Math.min(24 * 60, Math.floor(Math.max(...mins) / 120) * 120 + 240)
+    : 22 * 60;
+  const gridH = (end - start) * PX_PER_MIN;
+  const lines: number[] = [];
+  for (let b = start; b <= end; b += 120) lines.push(b);
+  const y = (minute: number) => (minute - start) * PX_PER_MIN;
+
+  const columnStyle = (day: Day) => [
+    styles.column,
+    completed.has(day.daysAgo) && { backgroundColor: GREEN },
+    day.future && styles.future,
+  ];
+
   return (
-    <View style={{ flex: 1, backgroundColor: "#222" }}>
+    <View style={{ flex: 1, backgroundColor: colors.text }}>
       <View
         style={{
           position: "absolute",
@@ -73,68 +87,150 @@ export function WeeklyMealsPrototypeScreen() {
           top: (height - width) / 2,
           transform: [{ rotate: "90deg" }],
           backgroundColor: colors.background,
-          paddingTop: 52,
+          // Rotated clockwise: the phone's top edge is this view's left.
+          paddingLeft: insets.top,
+          paddingRight: insets.bottom,
+          paddingTop: Math.max(insets.right, 8),
+          paddingBottom: insets.left,
         }}
       >
         <View style={styles.top}>
-          <Pressable onPress={() => router.back()} style={styles.topButton}>
-            <Text style={styles.link}>‹ Meal Room</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to the Meal Room"
+            onPress={() => router.back()}
+            style={styles.round}
+          >
+            <Icon name="back" size={22} />
           </Pressable>
           <View style={styles.weekNav}>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous week"
               disabled={weeksAgo >= OLDEST_WEEK}
               onPress={() => router.setParams({ week: String(weeksAgo + 1) })}
+              style={styles.round}
             >
-              <Text
-                style={[styles.arrow, weeksAgo >= OLDEST_WEEK && styles.off]}
-              >
-                ‹
-              </Text>
+              <Icon
+                name="left"
+                color={weeksAgo >= OLDEST_WEEK ? colors.border : colors.text}
+              />
             </Pressable>
             <Text style={styles.weekTitle}>
-              {fmt(first)} – {fmt(last)}
+              {fmt(dateOf(days[0].daysAgo))} – {fmt(dateOf(days[6].daysAgo))}
             </Text>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Next week"
               disabled={weeksAgo === 0}
               onPress={() => router.setParams({ week: String(weeksAgo - 1) })}
+              style={styles.round}
             >
-              <Text style={[styles.arrow, weeksAgo === 0 && styles.off]}>
-                ›
-              </Text>
+              <Icon
+                name="right"
+                color={weeksAgo === 0 ? colors.border : colors.text}
+              />
             </Pressable>
           </View>
-          <View style={styles.topButton} />
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Align times"
+            accessibilityState={{ checked: aligned }}
+            onPress={() => setAligned(!aligned)}
+            style={[styles.toggle, aligned && styles.toggleOn]}
+          >
+            <Icon
+              name="clock"
+              size={18}
+              color={aligned ? colors.onPrimary : colors.text}
+            />
+            <Text
+              style={[
+                styles.toggleText,
+                aligned && { color: colors.onPrimary },
+              ]}
+            >
+              Align times
+            </Text>
+          </Pressable>
         </View>
-        {current.key === "W1" ? (
-          <NameColumns
-            days={days}
-            meals={meals}
-            open={(m) => setOpenId(m.id)}
-          />
-        ) : (
-          <TimeGrid days={days} meals={meals} open={(m) => setOpenId(m.id)} />
-        )}
-        <PrototypeSwitcher
-          variants={VARIANTS}
-          current={current.key}
-          state={`week −${weeksAgo}`}
-        />
+
+        <View style={[styles.row, { paddingLeft: aligned ? TIME_COL + 6 : 6 }]}>
+          {days.map((day) => (
+            <DayHeader
+              key={day.daysAgo}
+              day={day}
+              meals={mealsOf(meals, day.daysAgo)}
+            />
+          ))}
+        </View>
+
+        <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
+          <View style={[styles.row, { paddingLeft: aligned ? 0 : 6 }]}>
+            {aligned ? (
+              <View style={{ width: TIME_COL + 6, height: gridH + BLOCK_H }}>
+                {lines.map((b) => (
+                  <Text key={b} style={[styles.hour, { top: y(b) - 7 }]}>
+                    {clock(b)}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+            {aligned
+              ? lines.map((b) => (
+                  <View key={b} style={[styles.gridLine, { top: y(b) }]} />
+                ))
+              : null}
+            {days.map((day) => {
+              const dayMeals = mealsOf(meals, day.daysAgo);
+              if (!aligned)
+                return (
+                  <View
+                    key={day.daysAgo}
+                    style={[columnStyle(day), styles.stack]}
+                  >
+                    {dayMeals.map((m) => (
+                      <Block key={m.id} meal={m} />
+                    ))}
+                  </View>
+                );
+              let bottom = -Infinity;
+              return (
+                <View
+                  key={day.daysAgo}
+                  style={[columnStyle(day), { height: gridH + BLOCK_H }]}
+                >
+                  {dayMeals.map((m) => {
+                    const top = Math.max(
+                      y(m.minute) - BLOCK_H / 2,
+                      bottom + 2,
+                      0,
+                    );
+                    bottom = top + BLOCK_H;
+                    return (
+                      <View key={m.id} style={[styles.placed, { top }]}>
+                        <Block meal={m} compact />
+                      </View>
+                    );
+                  })}
+                </View>
+              );
+            })}
+          </View>
+        </ScrollView>
       </View>
-      <MealDetails
-        meal={meals.find((m) => m.id === openId) ?? null}
-        onClose={() => setOpenId(null)}
-      />
     </View>
   );
 }
 
-type Props = { days: Day[]; meals: FakeMeal[]; open: (m: FakeMeal) => void };
-
 function DayHeader({ day, meals }: { day: Day; meals: FakeMeal[] }) {
+  const { completed } = useStore();
   const t = totalsOf(meals);
   const date = dateOf(day.daysAgo);
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${date.toDateString()} in the Meal Room`}
       disabled={day.future}
       onPress={() =>
         router.push({
@@ -142,155 +238,45 @@ function DayHeader({ day, meals }: { day: Day; meals: FakeMeal[] }) {
           params: { day: String(day.daysAgo) },
         })
       }
-      style={styles.header}
+      style={[
+        styles.header,
+        completed.has(day.daysAgo) && { backgroundColor: GREEN },
+        day.future && styles.future,
+      ]}
     >
-      <Text style={styles.dayName}>
+      <Text
+        style={[styles.dayName, day.daysAgo === 0 && { color: colors.primary }]}
+      >
         {date.toLocaleDateString("en-US", { weekday: "short" })}{" "}
         {date.getDate()}
-        {day.daysAgo === 0 ? " · today" : ""}
       </Text>
       {day.future ? null : (
         <>
           <Text style={styles.small}>
-            {meals.length} meals · {t.kcal.toLocaleString("en-US")} kcal
+            {meals.length} meals · ≈ {t.kcal.toLocaleString("en-US")}
           </Text>
-          <Text style={styles.small}>
-            P:{Math.round(t.p)} C:{Math.round(t.c)} F:{Math.round(t.f)}
-          </Text>
+          <Text style={styles.small}>{macros(t)}</Text>
         </>
       )}
     </Pressable>
   );
 }
 
-function Column({ day, children }: { day: Day; children: React.ReactNode }) {
-  const { completed } = useStore();
+function Block({ meal, compact }: { meal: FakeMeal; compact?: boolean }) {
   return (
-    <View
-      style={[
-        styles.column,
-        completed.has(day.daysAgo) && { backgroundColor: GREEN },
-        day.future && { backgroundColor: "#f0f0f0" },
-      ]}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={meal.name}
+      onPress={() => openMeal(meal.id)}
+      style={[styles.block, compact && { height: BLOCK_H }]}
     >
-      {children}
-    </View>
-  );
-}
-
-// ---------- W1: name columns ----------
-
-function NameColumns({ days, meals, open }: Props) {
-  return (
-    <View style={styles.columns}>
-      {days.map((day) => {
-        const dayMeals = mealsOf(meals, day.daysAgo);
-        return (
-          <Column key={day.daysAgo} day={day}>
-            <DayHeader day={day} meals={dayMeals} />
-            <ScrollView contentContainerStyle={{ gap: 6, padding: 4 }}>
-              {dayMeals.map((m) => (
-                <Pressable
-                  key={m.id}
-                  onPress={() => open(m)}
-                  style={styles.chip}
-                >
-                  <Text style={styles.time}>{timeLabel(m)}</Text>
-                  <Text style={styles.name}>{m.name}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </Column>
-        );
-      })}
-    </View>
-  );
-}
-
-// ---------- W2: time grid ----------
-
-const PX_PER_MIN = 0.42;
-const BLOCK = 34;
-
-function TimeGrid({ days, meals, open }: Props) {
-  const week = days.flatMap((d) => mealsOf(meals, d.daysAgo));
-  const mins = week.map((m) => m.minute);
-  const start = mins.length
-    ? Math.max(0, Math.floor(Math.min(...mins) / 120) * 120)
-    : 6 * 60;
-  const end = mins.length
-    ? Math.min(24 * 60, Math.ceil((Math.max(...mins) + 60) / 120) * 120)
-    : 22 * 60;
-  const gridH = (end - start) * PX_PER_MIN + BLOCK;
-  const lines = [];
-  for (let b = start; b <= end; b += 120) lines.push(b);
-
-  return (
-    <View style={{ flex: 1 }}>
-      <View style={[styles.columns, { flex: 0, paddingLeft: 44 }]}>
-        {days.map((day) => (
-          <Column key={day.daysAgo} day={day}>
-            <DayHeader day={day} meals={mealsOf(meals, day.daysAgo)} />
-          </Column>
-        ))}
-      </View>
-      <ScrollView>
-        <View style={{ height: gridH, flexDirection: "row" }}>
-          <View style={{ width: 44 }}>
-            {lines.map((b) => (
-              <Text
-                key={b}
-                style={[
-                  styles.small,
-                  {
-                    position: "absolute",
-                    top: (b - start) * PX_PER_MIN - 6,
-                    left: 4,
-                  },
-                ]}
-              >
-                {clock(b)}
-              </Text>
-            ))}
-          </View>
-          {lines.map((b) => (
-            <View
-              key={b}
-              style={[styles.gridLine, { top: (b - start) * PX_PER_MIN }]}
-            />
-          ))}
-          {days.map((day) => {
-            const dayMeals = mealsOf(meals, day.daysAgo);
-            let bottom = -Infinity;
-            return (
-              <Column key={day.daysAgo} day={day}>
-                {dayMeals.map((m) => {
-                  const top = Math.max(
-                    (m.minute - start) * PX_PER_MIN,
-                    bottom + 2,
-                  );
-                  bottom = top + BLOCK;
-                  return (
-                    <Pressable
-                      key={m.id}
-                      onPress={() => open(m)}
-                      style={[styles.block, { top }]}
-                    >
-                      <Text numberOfLines={1} style={styles.name}>
-                        {m.name}
-                      </Text>
-                      <Text numberOfLines={1} style={styles.small}>
-                        {timeLabel(m)} · {m.kcal}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </Column>
-            );
-          })}
-        </View>
-      </ScrollView>
-    </View>
+      <Text numberOfLines={compact ? 1 : undefined} style={styles.name}>
+        {meal.name}
+      </Text>
+      <Text numberOfLines={1} style={styles.time}>
+        {timeLabel(meal)}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -299,52 +285,68 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
+    paddingBottom: 6,
   },
-  topButton: { width: 110 },
-  link: { color: colors.primary, fontSize: fontSizes.body },
-  weekNav: { flexDirection: "row", alignItems: "center", gap: 18 },
-  arrow: { fontSize: 28, color: colors.text },
-  off: { color: colors.border },
+  round: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.aiBubble,
+  },
+  weekNav: { flexDirection: "row", alignItems: "center", gap: 14 },
   weekTitle: {
     fontSize: fontSizes.button,
     fontWeight: "700",
     color: colors.text,
   },
-  columns: { flex: 1, flexDirection: "row", padding: 6, gap: 4 },
-  column: { flex: 1, borderRadius: 8, backgroundColor: colors.canvas },
-  header: {
-    padding: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    gap: 1,
+  toggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    height: 40,
+    backgroundColor: colors.aiBubble,
   },
+  toggleOn: { backgroundColor: colors.primary },
+  toggleText: {
+    fontSize: fontSizes.body,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  row: { flexDirection: "row", gap: 4, paddingRight: 6 },
+  header: {
+    flex: 1,
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: colors.canvas,
+    marginBottom: 4,
+  },
+  column: { flex: 1, borderRadius: 8, backgroundColor: colors.canvas },
+  stack: { gap: 5, padding: 4 },
+  future: { backgroundColor: "#eeeeee", opacity: 0.6 },
   dayName: { fontSize: fontSizes.body, fontWeight: "700", color: colors.text },
   small: { fontSize: 11, color: colors.muted },
-  chip: {
+  block: {
     backgroundColor: colors.background,
     borderRadius: 6,
     padding: 5,
     borderWidth: 1,
     borderColor: colors.border,
+    justifyContent: "center",
   },
-  time: { fontSize: 11, color: colors.primary, fontWeight: "600" },
+  placed: { position: "absolute", left: 3, right: 3 },
   name: { fontSize: 13, color: colors.text, fontWeight: "600" },
+  time: { fontSize: 11, color: colors.primary, fontWeight: "600" },
+  hour: { position: "absolute", left: 4, fontSize: 11, color: colors.muted },
   gridLine: {
     position: "absolute",
-    left: 44,
+    left: TIME_COL,
     right: 0,
     borderTopWidth: 1,
-    borderTopColor: "#ececec",
-  },
-  block: {
-    position: "absolute",
-    left: 3,
-    right: 3,
-    height: BLOCK,
-    borderRadius: 6,
-    paddingHorizontal: 4,
-    justifyContent: "center",
-    backgroundColor: colors.fill,
+    borderTopColor: "#e4e4e4",
   },
 });

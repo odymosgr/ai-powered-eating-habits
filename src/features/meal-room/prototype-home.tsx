@@ -1,108 +1,69 @@
-// PROTOTYPE, throwaway: two home screens on / with ?variant=H1|H2: the three
-// links and the Mark Yesterday / Today Completed row.
-// H1: plain links, two text buttons. H2: big entry buttons, two day tiles.
-import { Link, router, useLocalSearchParams } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+// PROTOTYPE, throwaway: the home screen, round 2: H2 won (big entry buttons,
+// two day tiles that mark yesterday and today completed).
+import { router } from "expo-router";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import {
-  PrototypeSwitcher,
-  SWITCHER_SPACE,
-} from "@/components/ui/prototype-switcher";
 import { colors, fontSizes } from "@/components/ui/theme";
 
-import {
-  dayDate,
-  macros,
-  mealsOf,
-  totalsOf,
-  useStore,
-} from "./prototype-store";
-import { useCompletedToggle } from "./prototype-shared";
-
-const VARIANTS = [
-  { key: "H1", name: "Links + text buttons" },
-  { key: "H2", name: "Big buttons + day tiles" },
-];
+import { Icon, type IconName } from "./prototype-icons";
+import { GREEN, useCompletedToggle } from "./prototype-shared";
+import { macros, mealsOf, totalsOf, useStore } from "./prototype-store";
 
 export function HomePrototypeScreen() {
-  const { variant = "H1" } = useLocalSearchParams<{ variant?: string }>();
-  const current = VARIANTS.find((v) => v.key === variant) ?? VARIANTS[0];
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.screen}>
-      <View style={{ height: SWITCHER_SPACE }} />
-      {current.key === "H1" ? <Plain /> : <Tiles />}
-      <PrototypeSwitcher
-        variants={VARIANTS}
-        current={current.key}
-        state="home"
-      />
-    </View>
-  );
-}
-
-function Plain() {
-  return (
-    <View style={{ gap: 14 }}>
-      <Text style={styles.muted}>Today is: {dayDate(0)}</Text>
-      <Link href="/meal-logger" style={styles.link}>
-        Meal Logger
-      </Link>
-      <Link href="/meal-room-prototype" style={styles.link}>
-        Meal Room
-      </Link>
-      <Link href="/weight-room" style={styles.link}>
-        Weight Room
-      </Link>
-      <View style={styles.row}>
-        <MarkText daysAgo={1} label="Yesterday" />
-        <MarkText daysAgo={0} label="Today" />
-      </View>
-    </View>
-  );
-}
-
-function MarkText({ daysAgo, label }: { daysAgo: number; label: string }) {
-  const { isCompleted, toggle } = useCompletedToggle(daysAgo);
-  return (
-    <Pressable
-      onPress={toggle}
-      style={[styles.textButton, isCompleted && styles.done]}
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: insets.bottom + 16 },
+      ]}
     >
-      <Text style={[styles.textButtonLabel, isCompleted && { color: "#fff" }]}>
-        {isCompleted ? `✓ ${label} completed` : `Mark ${label} Completed`}
-      </Text>
-    </Pressable>
-  );
-}
-
-function Tiles() {
-  return (
-    <View style={{ gap: 14 }}>
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Log a meal"
         onPress={() => router.push("/meal-logger")}
-        style={[styles.big, { backgroundColor: colors.primary }]}
+        style={[styles.big, styles.primary]}
       >
-        <Text style={[styles.bigText, { color: "#fff" }]}>🎙 Log a meal</Text>
+        <View style={styles.micCircle}>
+          <Icon name="mic" color={colors.onPrimary} size={26} />
+        </View>
+        <Text style={[styles.bigText, { color: colors.onPrimary }]}>
+          Log a meal
+        </Text>
       </Pressable>
       <View style={styles.row}>
-        <Pressable
-          onPress={() => router.push("/meal-room-prototype")}
-          style={[styles.big, styles.flex]}
-        >
-          <Text style={styles.bigText}>🍽 Meal Room</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => router.push("/weight-room")}
-          style={[styles.big, styles.flex]}
-        >
-          <Text style={styles.bigText}>⚖️ Weight Room</Text>
-        </Pressable>
+        <Entry icon="plate" label="Meal Room" href="/meal-room-prototype" />
+        <Entry icon="scale" label="Weight Room" href="/weight-room" />
       </View>
       <View style={styles.row}>
         <DayTile daysAgo={1} label="Yesterday" />
         <DayTile daysAgo={0} label="Today" />
       </View>
-    </View>
+    </ScrollView>
+  );
+}
+
+function Entry({
+  icon,
+  label,
+  href,
+}: {
+  icon: IconName;
+  label: string;
+  href: "/meal-room-prototype" | "/weight-room";
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => router.push(href)}
+      style={[styles.big, styles.flex]}
+    >
+      <Icon name={icon} size={28} />
+      <Text style={styles.entryText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -113,21 +74,21 @@ function DayTile({ daysAgo, label }: { daysAgo: number; label: string }) {
   const t = totalsOf(day);
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Mark ${label} completed`}
       onPress={toggle}
-      style={[
-        styles.tile,
-        isCompleted && {
-          backgroundColor: "#e3f6e9",
-          borderColor: colors.success,
-        },
-      ]}
+      style={[styles.tile, isCompleted && styles.tileDone]}
     >
-      <View style={[styles.circle, isCompleted && styles.done]}>
-        <Text style={[styles.check, isCompleted && { color: "#fff" }]}>✓</Text>
+      <View style={[styles.circle, isCompleted && styles.circleDone]}>
+        <Icon
+          name="check"
+          size={28}
+          color={isCompleted ? colors.onPrimary : colors.success}
+        />
       </View>
       <Text style={styles.tileTitle}>{label}</Text>
       <Text style={styles.muted}>
-        {day.length} meals · {t.kcal.toLocaleString("en-US")} kcal
+        {day.length} meals · ≈ {t.kcal.toLocaleString("en-US")} kcal
       </Text>
       <Text style={styles.muted}>{macros(t)}</Text>
       <Text style={styles.small}>
@@ -138,45 +99,45 @@ function DayTile({ daysAgo, label }: { daysAgo: number; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 16, backgroundColor: colors.background },
-  muted: { fontSize: fontSizes.body, color: colors.muted },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: 16, gap: 14 },
+  muted: { fontSize: fontSizes.body, color: colors.muted, textAlign: "center" },
   small: { fontSize: fontSizes.small, color: colors.muted },
-  link: { fontSize: fontSizes.button, color: colors.primary },
   row: { flexDirection: "row", gap: 12 },
   flex: { flex: 1 },
-  textButton: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.success,
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    alignItems: "center",
-  },
-  textButtonLabel: {
-    fontSize: fontSizes.body,
-    color: colors.success,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  done: { backgroundColor: colors.success, borderColor: colors.success },
   big: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
-    paddingVertical: 22,
+    borderRadius: 18,
+    paddingVertical: 20,
     alignItems: "center",
+    gap: 8,
   },
-  bigText: { fontSize: fontSizes.title, fontWeight: "700", color: colors.text },
+  primary: { backgroundColor: colors.primary, borderColor: colors.primary },
+  micCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bigText: { fontSize: fontSizes.title, fontWeight: "700" },
+  entryText: {
+    fontSize: fontSizes.button,
+    fontWeight: "600",
+    color: colors.text,
+  },
   tile: {
     flex: 1,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 14,
     gap: 4,
     alignItems: "center",
   },
+  tileDone: { backgroundColor: GREEN, borderColor: colors.success },
   circle: {
     width: 56,
     height: 56,
@@ -187,7 +148,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 4,
   },
-  check: { fontSize: 26, color: colors.success, fontWeight: "700" },
+  circleDone: { backgroundColor: colors.success },
   tileTitle: {
     fontSize: fontSizes.button,
     fontWeight: "700",
