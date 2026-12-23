@@ -75,7 +75,8 @@ export function MealRoomScreen() {
         today={today}
         meals={meals.data}
         isCompleted={isCompleted}
-        hasFailed={completedDays.isError}
+        isRefreshing={meals.isFetching || completedDays.isFetching}
+        couldNotLoadCompleted={completedDays.isError}
         showDialog={setDialog}
       />
       <Dialog content={dialog} onClose={() => setDialog(null)} />

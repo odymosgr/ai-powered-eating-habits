@@ -30,7 +30,6 @@ export function useDayMeals(day: string) {
   });
 }
 
-// The completed days of a range of days, both ends included.
 export function useCompletedDays(from: string, to: string) {
   return useQuery({
     queryKey: [...mealRoomKeys.completedDays, from, to],
@@ -66,8 +65,9 @@ export function useMarkDay() {
   const queryClient = useQueryClient();
   const { mutate, isPending } = useMutation({
     mutationFn: markDay,
+    // After a failure too: the mark may have landed, with only its reply lost.
     // Returning the refetch keeps the mark pending until the day shows it.
-    onSuccess: () =>
+    onSettled: () =>
       queryClient.invalidateQueries({ queryKey: mealRoomKeys.completedDays }),
   });
 

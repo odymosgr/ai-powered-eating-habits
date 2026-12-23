@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { screen, userEvent } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
 import { Stack } from "expo-router";
 import { renderRouter, testRouter } from "expo-router/testing-library";
 import { Text } from "react-native";
@@ -384,6 +384,7 @@ describe("completed days", () => {
     expect(jest.mocked(markDay).mock.calls[0][0]).toMatchObject({
       day: "2026-11-27",
       completed: true,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
 
     await press("OK");
@@ -416,6 +417,8 @@ describe("completed days", () => {
 
     await press("Mark completed");
     expect(await screen.findByText("Thursday is completed")).toBeOnTheScreen();
+    expect(completedDays).toEqual(["2026-11-26"]);
+    expect(screen.getByTestId("day")).toHaveStyle(green);
   });
 
   test("a tap on a completed day's bar unmarks it, after a confirmation", async () => {
@@ -486,6 +489,55 @@ describe("completed days", () => {
     expect(await screen.findByText("Friday is completed")).toBeOnTheScreen();
     const [first, second] = jest.mocked(markDay).mock.calls;
     expect(second[0]).toEqual(first[0]);
+  });
+
+  test("a mark that was saved though its reply was lost shows all the same", async () => {
+    jest.mocked(markDay).mockImplementationOnce(async ({ day }) => {
+      completedDays = [day];
+      throw new Error("No network");
+    });
+    await renderMealRoom();
+
+    await userEvent.press(await markBar());
+    await press("Mark completed");
+    await screen.findByText("Couldn't mark Friday completed");
+    await press("Cancel");
+
+    expect(await completedBar()).toBeOnTheScreen();
+  });
+
+  test("says so when the day can't be read again after a mark", async () => {
+    await renderMealRoom();
+
+    await userEvent.press(await markBar());
+    jest.mocked(listCompletedDays).mockRejectedValue(new Error("No network"));
+    await press("Mark completed");
+
+    expect(
+      await screen.findByText("Couldn't load if this day is completed."),
+    ).toBeOnTheScreen();
+  });
+
+  test("back from the Meal Logger, the day can't be marked until its meals are read again", async () => {
+    await renderMealRoom();
+    await markBar();
+    await press("Log a meal");
+    await screen.findByText("The Meal Logger");
+
+    let finishReading: (meals: DayMeal[]) => void = () => {};
+    jest.mocked(listMeals).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishReading = resolve;
+      }),
+    );
+    await testRouter.back();
+    expect(await markBar()).toBeDisabled();
+
+    await act(async () => finishReading([breakfast]));
+    await userEvent.press(await card(/^Mark day completed, ≈ 189 kcal/));
+    expect(
+      screen.getByText("November 27\n1 meal · ≈ 189 kcal"),
+    ).toBeOnTheScreen();
   });
 
   test("a meal logged into a completed day shows it unmarked on return", async () => {

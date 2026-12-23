@@ -13,13 +13,15 @@ import { kcalLabel, macrosLabel, monthDay, weekdayName } from "../format";
 import { styles } from "../styles";
 
 // The day's totals and its check. A tap anywhere on it marks or unmarks the
-// day, once the day's meals and state are known.
+// day, once the day's meals and state are read: right after a log, the ones on
+// screen are old.
 export function DayBar({
   day,
   today,
   meals,
   isCompleted,
-  hasFailed,
+  isRefreshing,
+  couldNotLoadCompleted,
   showDialog,
 }: {
   day: string;
@@ -27,8 +29,8 @@ export function DayBar({
   // Undefined while they load, as is isCompleted.
   meals: DayMeal[] | undefined;
   isCompleted: boolean | undefined;
-  // Whether loading isCompleted failed.
-  hasFailed: boolean;
+  isRefreshing: boolean;
+  couldNotLoadCompleted: boolean;
   showDialog: (content: DialogContent) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -67,7 +69,7 @@ export function DayBar({
     });
   }
 
-  function confirm(mealCount: number) {
+  function askToConfirm(mealCount: number) {
     if (isCompleted) {
       showDialog({
         icon: "check",
@@ -94,23 +96,22 @@ export function DayBar({
     });
   }
 
-  const state =
-    isCompleted === undefined
-      ? undefined
-      : isCompleted
-        ? "Day completed"
-        : canMark
-          ? "Mark day completed"
-          : "Day not completed";
-
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        [state, kcal, macros].filter(Boolean).join(", ") || "Loading"
+        [stateLabel(isCompleted, canMark), kcal, macros]
+          .filter(Boolean)
+          .join(", ") || "Loading"
       }
-      disabled={!canMark || !meals || isCompleted === undefined || isPending}
-      onPress={() => meals && confirm(meals.length)}
+      disabled={
+        !canMark ||
+        !meals ||
+        isCompleted === undefined ||
+        isRefreshing ||
+        isPending
+      }
+      onPress={() => meals && askToConfirm(meals.length)}
       style={({ pressed }) => [
         styles.bar,
         { paddingBottom: 14 + insets.bottom },
@@ -125,7 +126,7 @@ export function DayBar({
             <Text style={styles.small}>{macros}</Text>
           </>
         ) : null}
-        {hasFailed && isCompleted === undefined ? (
+        {couldNotLoadCompleted ? (
           <Text style={styles.barError}>
             Couldn&apos;t load if this day is completed.
           </Text>
@@ -150,4 +151,10 @@ export function DayBar({
       )}
     </Pressable>
   );
+}
+
+function stateLabel(isCompleted: boolean | undefined, canMark: boolean) {
+  if (isCompleted === undefined) return undefined;
+  if (isCompleted) return "Day completed";
+  return canMark ? "Mark day completed" : "Day not completed";
 }
