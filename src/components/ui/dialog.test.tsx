@@ -24,10 +24,16 @@ const removeLunch: DialogContent = {
 afterEach(() => jest.clearAllMocks());
 
 // Holds the open dialog, as a screen does.
-function Host({ content }: { content: DialogContent }) {
+function Host({
+  content,
+  metrics = phone,
+}: {
+  content: DialogContent;
+  metrics?: typeof phone;
+}) {
   const [dialog, setDialog] = useState<DialogContent | null>(content);
   return (
-    <SafeAreaProvider initialMetrics={phone}>
+    <SafeAreaProvider initialMetrics={metrics}>
       <Dialog content={dialog} onClose={() => setDialog(null)} />
     </SafeAreaProvider>
   );
@@ -89,4 +95,14 @@ test("a button can open the next dialog", async () => {
   await userEvent.press(screen.getByRole("button", { name: "OK" }));
 
   expect(screen.queryByText("Saturday is completed")).toBeNull();
+});
+
+test("stays closed on an iPhone in landscape", async () => {
+  const sideways = {
+    ...phone,
+    frame: { x: 0, y: 0, width: 844, height: 390 },
+  };
+  await render(<Host content={removeLunch} metrics={sideways} />);
+
+  expect(screen.queryByText("Remove Lunch?")).toBeNull();
 });

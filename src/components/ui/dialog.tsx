@@ -1,12 +1,16 @@
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  useSafeAreaFrame,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "./icon";
 import { colors, fontSizes } from "./theme";
@@ -38,7 +42,12 @@ export function Dialog({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  if (!content) return null;
+  const frame = useSafeAreaFrame();
+  // A Modal is portrait-only on iPhone unless given supportedOrientations, and
+  // React Native warns it can crash over a landscape-only screen. So a dialog
+  // stays closed there. iOS only: an Android split screen can be wide too.
+  const isIosLandscape = Platform.OS === "ios" && frame.width > frame.height;
+  if (!content || isIosLandscape) return null;
 
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
