@@ -2,10 +2,17 @@ import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 
 import type { DialogContent } from "@/components/ui/dialog";
+import { outsideWeekDialog } from "@/components/ui/outside-week";
 import { replacingLine } from "@/components/ui/replacing-line";
 import { saveFailedDialog } from "@/components/ui/save-failed-dialog";
 import type { LoggedMeal } from "@/lib/data/meal-log";
-import { isInWeekToLog, longDate, useToday, weekdayName } from "@/lib/days";
+import {
+  isInWeekToLog,
+  longDate,
+  todayNow,
+  useToday,
+  weekdayName,
+} from "@/lib/days";
 import { useCompletedDays } from "@/lib/meal-queries";
 
 import type { useRemoveMeal } from "../api";
@@ -35,15 +42,21 @@ export function MealActions({
   }
 
   function remove() {
-    // Read before the removal, which unmarks the day.
-    const wasCompleted = completedDays.data?.includes(day);
+    // Read before the removal, which unmarks the day. Without that read, the
+    // notice says what's true either way.
+    const weekday = weekdayName(day);
+    const unmarked = completedDays.data?.includes(day)
+      ? `${weekday} is no longer completed.`
+      : completedDays.isError
+        ? `If ${weekday} was completed, it no longer is.`
+        : null;
     removal.remove(id, {
       onSuccess: () =>
         showDialog({
           icon: "check",
           title: `${name} removed`,
-          message: wasCompleted
-            ? `${weekdayName(day)} is no longer completed.\nMark it again once it's fully logged.`
+          message: unmarked
+            ? `${unmarked}\nMark it again once it's fully logged.`
             : undefined,
           actions: [{ label: "OK", kind: "confirm" }],
         }),
@@ -70,13 +83,23 @@ export function MealActions({
       params: { day, replace: id },
     });
 
+  // Midnight may have passed since the screen last looked.
+  function ifStillInWeek(act: () => void) {
+    if (isInWeekToLog(day, todayNow(meal.timezone))) act();
+    else showDialog(outsideWeekDialog(day, name));
+  }
+
   const askToReplace = () =>
     showDialog({
       icon: "mic",
       title: `Replace ${name}?`,
       message: `You log it again, for the same time and place:\n“${replacingLine(meal)}”\n\nThe old one goes once the new one is done.`,
       actions: [
-        { label: "Log it again", kind: "confirm", onPress: logAgain },
+        {
+          label: "Log it again",
+          kind: "confirm",
+          onPress: () => ifStillInWeek(logAgain),
+        },
         { label: "Cancel", kind: "cancel" },
       ],
     });
@@ -89,7 +112,7 @@ export function MealActions({
         accessibilityRole="button"
         accessibilityLabel="Replace"
         disabled={removal.isPending}
-        onPress={askToReplace}
+        onPress={() => ifStillInWeek(askToReplace)}
         style={({ pressed }) => [
           styles.detailsButton,
           (pressed || removal.isPending) && styles.pressed,

@@ -4,9 +4,16 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { Dialog, type DialogContent } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
+import { outsideWeekDialog } from "@/components/ui/outside-week";
 import { colors } from "@/components/ui/theme";
 import type { DayMeal, UnfinishedMeal } from "@/lib/data/meal-room";
-import { dayFromParam, isInWeekToLog, oldestDay, useToday } from "@/lib/days";
+import {
+  dayFromParam,
+  isInWeekToLog,
+  oldestDay,
+  todayNow,
+  useToday,
+} from "@/lib/days";
 import { useCompletedDays, useDayMeals } from "@/lib/meal-queries";
 import { useSignUpDay } from "@/lib/queries";
 
@@ -65,7 +72,9 @@ export function MealRoomScreen() {
           <Text style={styles.empty}>Loading…</Text>
         )}
         <View style={styles.actions}>
-          {isInWeekToLog(day, today) ? <LogButton day={day} /> : null}
+          {isInWeekToLog(day, today) ? (
+            <LogButton day={day} showDialog={setDialog} />
+          ) : null}
           <View style={styles.placeholder}>
             <Text style={styles.placeholderText}>
               Your dietitian&apos;s take on your whole day will appear here.
@@ -122,12 +131,25 @@ function DayMeals({ entries }: { entries: TimelineEntry[] }) {
 }
 
 // Logs for the day on screen, whatever the words say (plan §3.3).
-function LogButton({ day }: { day: string }) {
+function LogButton({
+  day,
+  showDialog,
+}: {
+  day: string;
+  showDialog: (content: DialogContent) => void;
+}) {
+  // Midnight may have passed since the screen last looked.
+  function log() {
+    if (isInWeekToLog(day, todayNow()))
+      router.push({ pathname: "/meal-logger", params: { day } });
+    else showDialog(outsideWeekDialog(day));
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Log a meal"
-      onPress={() => router.push({ pathname: "/meal-logger", params: { day } })}
+      onPress={log}
       style={({ pressed }) => [styles.logButton, pressed && styles.pressed]}
     >
       <Icon name="mic" color={colors.onPrimary} />

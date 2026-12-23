@@ -392,6 +392,24 @@ test("'Log a meal' opens the Meal Logger for the day on screen, back to the 6th 
   expect(router.getPathnameWithParams()).toBe("/meal-logger?day=2026-11-21");
 });
 
+test("'Log a meal' checks the week again at the tap", async () => {
+  const router = await renderMealRoom("/meal-room?day=2026-11-21");
+  await screen.findByRole("button", { name: "Log a meal" });
+
+  // Midnight has just passed, before the screen noticed.
+  jest.setSystemTime(new Date(2026, 10, 28, 0, 0, 10));
+  await press("Log a meal");
+
+  expect(
+    await screen.findByText(
+      "A meal can't be logged for Saturday, November 21: only today and the 6 days before can change.",
+    ),
+  ).toBeOnTheScreen();
+  expect(router.getPathnameWithParams()).toBe("/meal-room?day=2026-11-21");
+  await press("OK");
+  expect(screen.queryByRole("button", { name: "Log a meal" })).toBeNull();
+});
+
 test("older days have no 'Log a meal'; the comment's placeholder shows every day", async () => {
   await renderMealRoom("/meal-room?day=2026-11-20");
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, screen, userEvent } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { renderRouter, testRouter } from "expo-router/testing-library";
 import { Text } from "react-native";
@@ -166,6 +166,27 @@ test("Replace explains itself, then logs the meal again", async () => {
   ).toBeOnTheScreen();
 });
 
+test("Replace checks the week again at the tap", async () => {
+  lunch = { ...lunch, day: "2026-11-21" };
+  await openLunch();
+  await press("Replace");
+
+  // Midnight passes with the dialog open.
+  jest.setSystemTime(new Date(2026, 10, 28, 0, 0, 10));
+  await press("Log it again");
+
+  expect(
+    await screen.findByText(
+      "Lunch, eaten Saturday, November 21, can't be changed: only today and the 6 days before can.",
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText(/^Logging for/)).toBeNull();
+  await press("OK");
+  expect(
+    screen.getByText("Older than a week, so it can't change."),
+  ).toBeOnTheScreen();
+});
+
 test("Cancel replaces nothing", async () => {
   await openLunch();
 
@@ -239,6 +260,22 @@ test("the notice says so when the day is no longer completed", async () => {
   await press("OK");
   expect(
     await screen.findByRole("button", { name: /^Mark day completed/ }),
+  ).toBeOnTheScreen();
+});
+
+test("the notice covers a completed day when the completed days couldn't be read", async () => {
+  jest.mocked(listCompletedDays).mockRejectedValue(new Error("No network"));
+  await openLunch();
+  await waitFor(async () => expect(await removeButton()).toBeEnabled());
+
+  await userEvent.press(await removeButton());
+  await confirmRemove();
+
+  expect(await screen.findByText("Lunch removed")).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      "If Thursday was completed, it no longer is.\nMark it again once it's fully logged.",
+    ),
   ).toBeOnTheScreen();
 });
 
