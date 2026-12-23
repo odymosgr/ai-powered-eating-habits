@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Dialog, type DialogContent } from "@/components/ui/dialog";
+import { saveFailedDialog } from "@/components/ui/save-failed-dialog";
 import {
   addDays,
   dayFromParam,
@@ -101,7 +102,7 @@ export function MealLoggerScreen() {
   const dialog =
     thread && isStartingPinned && !startingOver.isStartingOver
       ? startingOver.isError
-        ? couldNotSaveDialog(startPinnedLog)
+        ? saveFailedDialog("pencil", startPinnedLog)
         : unfinishedMealDialog(startPinnedLog)
       : null;
 
@@ -276,18 +277,6 @@ function unfinishedMealDialog(startOver: () => void): DialogContent {
     actions: [
       { label: "Continue", kind: "confirm" },
       { label: "Start over", kind: "danger", onPress: startOver },
-    ],
-  };
-}
-
-function couldNotSaveDialog(retry: () => void): DialogContent {
-  return {
-    icon: "pencil",
-    title: "Couldn't save",
-    message: "Check your internet connection and try again.",
-    actions: [
-      { label: "Try again", kind: "confirm", onPress: retry },
-      { label: "Cancel", kind: "cancel" },
     ],
   };
 }

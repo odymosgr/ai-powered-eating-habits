@@ -3,18 +3,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { DialogContent } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
+import { kcalLabel, macrosLabel } from "@/components/ui/meal-labels";
 import { colors } from "@/components/ui/theme";
+import { useDayMark } from "@/components/ui/use-day-mark";
 import type { DayMeal } from "@/lib/data/meal-room";
-import { isInWeekToLog } from "@/lib/days";
 import { mealTotals } from "@/shared/meal-nutrition";
 
-import { useMarkDay } from "../api";
-import { kcalLabel, macrosLabel, monthDay, weekdayName } from "../format";
 import { styles } from "../styles";
 
-// The day's totals and its check. A tap anywhere on it marks or unmarks the
-// day, once the day's meals and state are read: right after a log, the ones on
-// screen are old.
+// The day's totals and its check. A tap anywhere on it marks or unmarks the day.
 export function DayBar({
   day,
   today,
@@ -34,70 +31,18 @@ export function DayBar({
   showDialog: (content: DialogContent) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { mark, isPending } = useMarkDay();
-  const canMark = isInWeekToLog(day, today);
-  // Read-only days have nothing to wait for.
-  const isBusy = canMark && (isRefreshing || isPending);
+  const { canMark, isBusy, isDisabled, askToConfirm } = useDayMark({
+    day,
+    today,
+    meals,
+    isCompleted,
+    isRefreshing,
+    showDialog,
+  });
   const checkColor = isCompleted ? colors.onPrimary : colors.success;
   const totals = meals && mealTotals(meals.flatMap((meal) => meal.items));
   const kcal = totals && kcalLabel(totals);
   const macros = totals && macrosLabel(totals);
-
-  const name = weekdayName(day);
-  const date = monthDay(day);
-
-  function save(completed: boolean) {
-    mark(day, completed, {
-      onSuccess: completed
-        ? () =>
-            showDialog({
-              icon: "check",
-              title: `${name} is completed`,
-              message: `${date}\nNice work logging the whole day.`,
-              actions: [{ label: "OK", kind: "confirm" }],
-            })
-        : undefined,
-      onError: (retry) =>
-        showDialog({
-          icon: "check",
-          title: completed
-            ? `Couldn't mark ${name} completed`
-            : `Couldn't unmark ${name}`,
-          message: date,
-          actions: [
-            { label: "Try again", kind: "confirm", onPress: retry },
-            { label: "Cancel", kind: "cancel" },
-          ],
-        }),
-    });
-  }
-
-  function askToConfirm(mealCount: number) {
-    if (isCompleted) {
-      showDialog({
-        icon: "check",
-        title: `Unmark ${name}?`,
-        message: `${date}\nIt will no longer count as a completed day.`,
-        actions: [
-          { label: "Unmark", kind: "confirm", onPress: () => save(false) },
-          { label: "Cancel", kind: "cancel" },
-        ],
-      });
-      return;
-    }
-    const isFasting = mealCount === 0;
-    showDialog({
-      icon: "check",
-      title: isFasting ? "Fasting day" : `Mark ${name} completed?`,
-      message: isFasting
-        ? `${date}\nNo meals are logged.\nMark it completed anyway?`
-        : `${date}\n${mealCount} ${mealCount === 1 ? "meal" : "meals"} · ${kcal}`,
-      actions: [
-        { label: "Mark completed", kind: "confirm", onPress: () => save(true) },
-        { label: "Cancel", kind: "cancel" },
-      ],
-    });
-  }
 
   return (
     <Pressable
@@ -107,9 +52,9 @@ export function DayBar({
           .filter(Boolean)
           .join(", ") || "Loading"
       }
-      disabled={!canMark || !meals || isCompleted === undefined || isBusy}
+      disabled={isDisabled}
       accessibilityState={{ busy: isBusy }}
-      onPress={() => meals && askToConfirm(meals.length)}
+      onPress={askToConfirm}
       style={({ pressed }) => [
         styles.bar,
         { paddingBottom: 14 + insets.bottom },

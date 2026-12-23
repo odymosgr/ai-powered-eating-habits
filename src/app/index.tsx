@@ -1,1 +1,1 @@
-export { DayScreen as default } from "@/features/day/day-screen";
+export { HomeScreen as default } from "@/features/home/home-screen";
