@@ -207,7 +207,13 @@ export const styles = StyleSheet.create({
     color: colors.text,
   },
   weekRow: { flexDirection: "row", gap: 4, paddingHorizontal: 6 },
-  weekHeader: { flex: 1, padding: 6, borderRadius: 8, marginBottom: 4 },
+  weekHeader: {
+    flex: 1,
+    paddingHorizontal: 4,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginBottom: 4,
+  },
   weekSmall: { fontSize: fontSizes.tiny, color: colors.muted },
   weekError: {
     fontSize: fontSizes.small,

@@ -53,10 +53,8 @@ export function WeekDayHeader({
       </Text>
       {totals ? (
         <>
-          <Text style={styles.weekSmall}>
-            {/* No-break spaces, so a narrow column wraps only after the dot. */}
-            {`${count} · ${kcalLabel(totals)}`.replace(/(?<!·) /g, "\u00a0")}
-          </Text>
+          <Text style={styles.weekSmall}>{count}</Text>
+          <Text style={styles.weekSmall}>{kcalLabel(totals)}</Text>
           <Text style={styles.weekSmall}>{macrosLabel(totals)}</Text>
         </>
       ) : null}

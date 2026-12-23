@@ -164,7 +164,7 @@ test("opens on the current week, each day with its totals and its meals in time 
     await button(
       "Tuesday, November 24, 2 meals, ≈ 1,250 kcal, P:41 C:100 F:20",
     ),
-  ).toHaveTextContent("Tue 242 meals · ≈ 1,250 kcalP:41 C:100 F:20");
+  ).toHaveTextContent("Tue 242 meals≈ 1,250 kcalP:41 C:100 F:20");
   expect(
     await button("Monday, November 23, 1 meal, ≈ 600 kcal, P:20 C:50 F:10"),
   ).toBeOnTheScreen();
