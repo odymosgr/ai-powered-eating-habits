@@ -133,6 +133,7 @@ export type Database = {
           id: string;
           parse_requested_at: string;
           parse_status: string;
+          pinned_day: string | null;
           started_at: string;
           state: string;
           timezone: string;
@@ -145,6 +146,7 @@ export type Database = {
           id: string;
           parse_requested_at?: string;
           parse_status?: string;
+          pinned_day?: string | null;
           started_at?: string;
           state?: string;
           timezone: string;
@@ -156,6 +158,7 @@ export type Database = {
           id?: string;
           parse_requested_at?: string;
           parse_status?: string;
+          pinned_day?: string | null;
           started_at?: string;
           state?: string;
           timezone?: string;
@@ -499,6 +502,7 @@ export type Database = {
         Args: {
           message_id: string;
           message_text: string;
+          pinned_day?: string;
           thread_id: string;
           timezone: string;
         };

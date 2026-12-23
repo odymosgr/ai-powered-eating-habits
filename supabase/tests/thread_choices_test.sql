@@ -5,6 +5,11 @@ insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'owner@test.local'),
   ('22222222-2222-2222-2222-222222222222', 'other@test.local');
 
+-- Done refuses meals outside the week to log, so the test, whose dates are
+-- fixed, sets the day it is.
+create or replace function private.today(timezone text) returns date
+  language sql stable set search_path = '' as $$ select '2026-12-07'::date $$;
+
 -- An open thread of the owner's whose active parse holds toast (a guess) with
 -- butter (a guess), a coffee (stated) with milk (a guess), and "At home" (a guess).
 create function pg_temp.parsed_thread(thread uuid)

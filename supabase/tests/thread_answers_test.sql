@@ -4,6 +4,11 @@ select plan(6);
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'owner@test.local');
 
+-- Done refuses meals outside the week to log, so the test, whose dates are
+-- fixed, sets the day it is.
+create or replace function private.today(timezone text) returns date
+  language sql stable set search_path = '' as $$ select '2026-12-07'::date $$;
+
 -- An open Athens thread of the owner's, started at 21:00 on 7 December, whose
 -- active parse reads "some eggs and rice earlier": eggs and a serving of rice,
 -- eaten at a time it asks about, and a question of each kind.
