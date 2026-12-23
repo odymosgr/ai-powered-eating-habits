@@ -1,3 +1,5 @@
+import { PART_OF_DAY_LABELS } from "@/components/ui/meal-answers";
+import type { DayMeal } from "@/lib/data/meal-room";
 import { addDays, startOfDay, weekdayName } from "@/lib/days";
 
 // "Today", "Yesterday", or the weekday.
@@ -5,6 +7,21 @@ export function dayTitle(day: string, today: string): string {
   if (day === today) return "Today";
   if (day === addDays(today, -1)) return "Yesterday";
   return weekdayName(day);
+}
+
+// "Nov 27"
+export function shortMonthDay(day: string): string {
+  return startOfDay(day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+// "Fri 27"
+export function weekdayDate(day: string): string {
+  const date = startOfDay(day);
+  const weekday = date.toLocaleDateString("en-US", { weekday: "short" });
+  return `${weekday} ${date.getDate()}`;
 }
 
 // "Fri, Nov 27"
@@ -20,4 +37,10 @@ export function dayDate(day: string): string {
 export function clockTime(minute: number): string {
   const twoDigits = (value: number) => String(value).padStart(2, "0");
   return `${twoDigits(Math.floor(minute / 60) % 24)}:${twoDigits(minute % 60)}`;
+}
+
+// When a meal was eaten. An approximate time shows as the part of the day it
+// came from.
+export function timeLabel({ partOfDay, minute }: DayMeal): string {
+  return partOfDay ? PART_OF_DAY_LABELS[partOfDay] : clockTime(minute);
 }

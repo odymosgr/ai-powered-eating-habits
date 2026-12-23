@@ -16,6 +16,7 @@ import { BodyweightPill } from "./components/bodyweight-pill";
 import { DayBar } from "./components/day-bar";
 import { DayNav } from "./components/day-nav";
 import { Timeline, type TimelineEntry } from "./components/timeline";
+import { WeekPill } from "./components/week-pill";
 import { styles } from "./styles";
 
 export function MealRoomScreen() {
@@ -48,6 +49,7 @@ export function MealRoomScreen() {
         <DayNav day={day} oldest={oldest} today={today} />
         <View style={styles.pills}>
           <BodyweightPill day={day} />
+          <WeekPill />
         </View>
         {/* The unfinished meal is null when there is none. Data already on
             screen stays when a refetch fails. */}

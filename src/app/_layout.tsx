@@ -31,6 +31,7 @@ export default function RootLayout() {
             name="meal-details"
             options={{ title: "", headerBackButtonDisplayMode: "minimal" }}
           />
+          <Stack.Screen name="weekly-meals" options={{ headerShown: false }} />
           <Stack.Screen name="weight-room" options={{ title: "Weight Room" }} />
         </Stack.Protected>
         <Stack.Protected guard={!isSignedIn}>
