@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(33);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'owner@test.local'),
@@ -247,6 +247,62 @@ select throws_ok(
   $$ select public.finish_log_thread('01900000-0000-7000-8000-0000000000c1', '01900000-0000-7000-8000-0000000000e6') $$,
   '42501', null,
   'a signed-out request cannot finish a thread'
+);
+
+-- Done into a completed day unmarks it. The owner completed 5 to 7 December,
+-- then took the 5th back; the second user completed the 6th too.
+reset role;
+-- One thread at a time: this closes the one left unread above.
+update public.log_threads set state = 'abandoned', abandoned_at = now()
+  where id = '01900000-0000-7000-8000-0000000000c1';
+insert into public.day_marks (id, user_id, day, completed, cause) values
+  ('01900000-0000-7000-8000-0000000000f1', '11111111-1111-1111-1111-111111111111', '2026-12-05', true, 'user'),
+  ('01900000-0000-7000-8000-0000000000f2', '11111111-1111-1111-1111-111111111111', '2026-12-05', false, 'user'),
+  ('01900000-0000-7000-8000-0000000000f3', '11111111-1111-1111-1111-111111111111', '2026-12-06', true, 'user'),
+  ('01900000-0000-7000-8000-0000000000f4', '11111111-1111-1111-1111-111111111111', '2026-12-07', true, 'user'),
+  ('01900000-0000-7000-8000-0000000000f5', '22222222-2222-2222-2222-222222222222', '2026-12-06', true, 'user');
+
+-- Logged just after midnight on the 7th in Athens, still the 6th in UTC.
+select pg_temp.eaten_at('01900000-0000-7000-8000-0000000000d1', '2026-12-07 00:30+02',
+  '{"label": "Yesterday, 23:30", "status": "stated", "daysAgo": 1, "time": "23:30", "partOfDay": null}');
+select results_eq(
+  $$ select day, completed, cause from public.day_marks
+     where user_id = '11111111-1111-1111-1111-111111111111' and cause <> 'user' $$,
+  $$ values ('2026-12-06'::date, false, 'meal_logged') $$,
+  'Done unmarks the completed day the meal was eaten on, saying a logged meal did it'
+);
+select results_eq(
+  $$ select user_id, day from public.completed_days
+     where user_id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')
+     order by user_id $$,
+  $$ values
+       ('11111111-1111-1111-1111-111111111111'::uuid, '2026-12-07'::date),
+       ('22222222-2222-2222-2222-222222222222'::uuid, '2026-12-06'::date) $$,
+  'the day of the log and another user''s same day stay completed'
+);
+
+insert into public.day_marks (id, user_id, day, completed, cause) values
+  ('01900000-0000-7000-8000-0000000000f6', '11111111-1111-1111-1111-111111111111', '2026-12-06', true, 'user');
+select pg_temp.done('01900000-0000-7000-8000-0000000000d1', '01900000-0000-7000-8000-0000000000d1');
+select ok(
+  exists (select 1 from public.completed_days
+          where user_id = '11111111-1111-1111-1111-111111111111' and day = '2026-12-06'),
+  'a retried Done leaves a day marked again since completed'
+);
+
+select pg_temp.eaten_at('01900000-0000-7000-8000-0000000000d2', '2026-12-07 10:00+02',
+  '{"label": "2 days ago", "status": "stated", "daysAgo": 2, "time": "20:00", "partOfDay": null}');
+select is(
+  (select count(*) from public.day_marks
+   where user_id = '11111111-1111-1111-1111-111111111111' and day = '2026-12-05')::int, 2,
+  'Done writes no mark for a day the user already unmarked'
+);
+select pg_temp.eaten_at('01900000-0000-7000-8000-0000000000d3', '2026-12-07 10:00+02',
+  '{"label": "3 days ago", "status": "stated", "daysAgo": 3, "time": "20:00", "partOfDay": null}');
+select is(
+  (select count(*) from public.day_marks
+   where user_id = '11111111-1111-1111-1111-111111111111' and day = '2026-12-04')::int, 0,
+  'nor for a day never marked'
 );
 
 select * from finish();
