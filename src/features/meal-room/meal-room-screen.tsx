@@ -111,7 +111,7 @@ function entriesOf(
   }));
   if (unfinished) {
     const { startedAt, timezone, pinnedDay, replaced } = unfinished;
-    const at = clockIn(new Date(replaced?.eatenAt ?? startedAt), timezone);
+    const at = clockIn(replaced?.eatenAt ?? startedAt, timezone);
     if ((pinnedDay ?? at.day) === day) {
       entries.push({
         minute: at.minute,

@@ -7,7 +7,7 @@ import { kcalLabel, macrosLabel } from "@/components/ui/meal-labels";
 import { colors } from "@/components/ui/theme";
 import { useDayMark } from "@/components/ui/use-day-mark";
 import type { DayMeal } from "@/lib/data/meal-room";
-import { mealTotals } from "@/shared/meal-nutrition";
+import { dayTotals } from "@/shared/meal-nutrition";
 
 import { styles } from "../styles";
 
@@ -40,7 +40,7 @@ export function DayBar({
     showDialog,
   });
   const checkColor = isCompleted ? colors.onPrimary : colors.success;
-  const totals = meals && mealTotals(meals.flatMap((meal) => meal.items));
+  const totals = meals && dayTotals(meals);
   const kcal = totals && kcalLabel(totals);
   const macros = totals && macrosLabel(totals);
 

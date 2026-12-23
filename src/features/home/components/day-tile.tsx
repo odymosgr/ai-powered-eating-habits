@@ -10,7 +10,7 @@ import {
 import { colors } from "@/components/ui/theme";
 import { useDayMark } from "@/components/ui/use-day-mark";
 import { useCompletedDays, useDayMeals } from "@/lib/meal-queries";
-import { mealTotals } from "@/shared/meal-nutrition";
+import { dayTotals } from "@/shared/meal-nutrition";
 
 import { styles } from "../styles";
 
@@ -38,8 +38,7 @@ export function DayTile({
     showDialog,
   });
   const checkColor = isCompleted ? colors.onPrimary : colors.success;
-  const totals =
-    meals.data && mealTotals(meals.data.flatMap((meal) => meal.items));
+  const totals = meals.data && dayTotals(meals.data);
   const count = meals.data && mealCountLabel(meals.data.length);
   const kcal = totals && kcalLabel(totals);
   const macros = totals && macrosLabel(totals);

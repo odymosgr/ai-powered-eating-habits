@@ -6,14 +6,10 @@ import {
 } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 
-import {
-  type DayMark,
-  listCompletedDays,
-  listMeals,
-  markDay,
-} from "./data/meal-room";
+import { listCompletedDays, listMeals, markDay } from "./data/meal-room";
 import { phoneTimezone } from "./days";
 import { newId } from "./ids";
+import { type SaveCallbacks, saveRow } from "./save-row";
 
 // The days' meals and marks, which the home screen and the Meal Room share.
 
@@ -50,12 +46,6 @@ export function useCompletedDays(from: string, to: string) {
 
 const markDayKey = ["markDay"];
 
-type MarkCallbacks = {
-  onSuccess?: () => void;
-  // `retry` saves the same mark again, so one that did land isn't doubled.
-  onError: (retry: () => void) => void;
-};
-
 export function useMarkDay() {
   const queryClient = useQueryClient();
   const refreshCompletedDays = () =>
@@ -74,15 +64,12 @@ export function useMarkDay() {
   // Any day's mark: one at a time, so two marks never fight over the dialog.
   const isPending = useIsMutating({ mutationKey: markDayKey }) > 0;
 
-  function save(mark: DayMark, { onSuccess, onError }: MarkCallbacks) {
-    mutate(mark, {
-      onSuccess,
-      onError: () => onError(() => save(mark, { onSuccess, onError })),
-    });
-  }
-
-  function mark(day: string, completed: boolean, callbacks: MarkCallbacks) {
-    save({ id: newId(), day, completed, timezone: phoneTimezone() }, callbacks);
+  function mark(day: string, completed: boolean, callbacks: SaveCallbacks) {
+    saveRow(
+      mutate,
+      { id: newId(), day, completed, timezone: phoneTimezone() },
+      callbacks,
+    );
   }
 
   return { mark, isPending };

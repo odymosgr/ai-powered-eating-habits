@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { PART_OF_DAY_LABELS } from "./part-of-day.ts";
 import type { ReplacedMeal } from "./replaced-meal.ts";
+import { WEEK_TO_LOG_DAYS_BACK } from "./week-to-log.ts";
 
 // The shape the LLM must answer in (spec #10, Parse output shape). Every field
 // is required, some nullable: Anthropic's structured output handles nullable
@@ -38,8 +39,6 @@ export const EATEN_AT_QUESTION_KEY = "eaten-at-when";
 // back. Its answers are days-ago, counted like eatenAt's from the day the log
 // was started, so an answer means the same day whenever it's picked.
 export const EATEN_AT_DAY_QUESTION_KEY = "eaten-at-day";
-// A meal can be logged for today and this many days before (plan §3.3).
-const MAX_DAYS_AGO = 6;
 // Code owns where and with whom: their chips and questions keep these keys
 // across re-parses, so a choice about one always finds it (#19).
 const CONTEXT_KEYS = {
@@ -196,7 +195,7 @@ export function checkParseOutput(
   if (error) return { ok: false, error };
 
   const read = replaced ? withKept(parsed.data, replaced) : parsed.data;
-  const asksDay = !isPinned && read.eatenAt.daysAgo > MAX_DAYS_AGO;
+  const asksDay = !isPinned && read.eatenAt.daysAgo > WEEK_TO_LOG_DAYS_BACK;
   const output = asksDay
     ? withoutDay(read, replied.has(EATEN_AT_DAY_QUESTION_KEY))
     : read;
@@ -307,7 +306,9 @@ const DAY_QUESTION: ParseOutput["questions"][number] = {
   text: "A meal can't be logged more than a week ago. When did you eat it?",
   itemKey: null,
   sets: "day",
-  answers: Array.from({ length: MAX_DAYS_AGO + 1 }, (_, days) => String(days)),
+  answers: Array.from({ length: WEEK_TO_LOG_DAYS_BACK + 1 }, (_, days) =>
+    String(days),
+  ),
 };
 
 // Code asks the day when the words' own can't take a meal, and where and with

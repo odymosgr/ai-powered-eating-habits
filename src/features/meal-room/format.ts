@@ -1,6 +1,6 @@
-import { PART_OF_DAY_LABELS } from "@/components/ui/meal-answers";
 import type { DayMeal } from "@/lib/data/meal-room";
 import { startOfDay } from "@/lib/days";
+import { PART_OF_DAY_LABELS } from "@/shared/part-of-day";
 
 // "Nov 27"
 export function shortMonthDay(day: string): string {

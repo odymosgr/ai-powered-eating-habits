@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { localDay } from "@/shared/local-day";
+import { WEEK_TO_LOG_DAYS_BACK } from "@/shared/week-to-log";
 
 // A day is "YYYY-MM-DD" in the phone's time zone. Strings, unlike Dates,
 // compare equal by value, so the same day never looks like a change.
@@ -58,10 +59,8 @@ export function dayFromParam(
   return day < oldest ? oldest : day;
 }
 
-// Meals, day marks and bodyweights change only for today and the 6 days before
-// (plan §3.3).
 export function isInWeekToLog(day: string, today: string): boolean {
-  return day <= today && day >= addDays(today, -6);
+  return day <= today && day >= addDays(today, -WEEK_TO_LOG_DAYS_BACK);
 }
 
 // The phone's IANA timezone, e.g. Europe/Athens.

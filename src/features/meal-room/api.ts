@@ -2,13 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 
 import { getLoggedMeal } from "@/lib/data/meal-log";
-import {
-  getUnfinishedMeal,
-  type MealRemoval,
-  removeMeal,
-} from "@/lib/data/meal-room";
+import { getUnfinishedMeal, removeMeal } from "@/lib/data/meal-room";
 import { newId } from "@/lib/ids";
 import { mealRoomKeys } from "@/lib/meal-queries";
+import { type SaveCallbacks, saveRow } from "@/lib/save-row";
 
 // Read again whenever the screen comes back into focus, as useDayMeals is.
 export function useUnfinishedMeal() {
@@ -28,12 +25,6 @@ export function useMeal(id: string) {
   });
 }
 
-type RemoveCallbacks = {
-  onSuccess: () => void;
-  // `retry` saves the same removal again, so one that did land isn't doubled.
-  onError: (retry: () => void) => void;
-};
-
 export function useRemoveMeal() {
   const queryClient = useQueryClient();
   const { mutate, isPending, isSuccess } = useMutation({
@@ -46,15 +37,8 @@ export function useRemoveMeal() {
     },
   });
 
-  function save(removal: MealRemoval, { onSuccess, onError }: RemoveCallbacks) {
-    mutate(removal, {
-      onSuccess,
-      onError: () => onError(() => save(removal, { onSuccess, onError })),
-    });
-  }
-
-  function remove(mealEventId: string, callbacks: RemoveCallbacks) {
-    save({ id: newId(), mealEventId }, callbacks);
+  function remove(mealEventId: string, callbacks: SaveCallbacks) {
+    saveRow(mutate, { id: newId(), mealEventId }, callbacks);
   }
 
   return { remove, isPending, isSuccess };

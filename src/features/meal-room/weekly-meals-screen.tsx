@@ -12,11 +12,7 @@ import { WeekTopBar } from "./components/week-top-bar";
 import { lockToLandscape } from "./orientation";
 import { styles } from "./styles";
 import { useTimegrid } from "./timegrid";
-
-export type WeekDay = {
-  day: string;
-  state: "future" | "completed" | "open";
-};
+import type { WeekDay } from "./week-day";
 
 // A week's meals, one column per day, in landscape.
 export function WeeklyMealsScreen() {

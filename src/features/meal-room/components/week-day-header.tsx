@@ -9,11 +9,11 @@ import {
 import { colors } from "@/components/ui/theme";
 import type { DayMeal } from "@/lib/data/meal-room";
 import { longDate } from "@/lib/days";
-import { mealTotals } from "@/shared/meal-nutrition";
+import { dayTotals } from "@/shared/meal-nutrition";
 
 import { weekdayDate } from "../format";
 import { styles } from "../styles";
-import type { WeekDay } from "../weekly-meals-screen";
+import type { WeekDay } from "../week-day";
 
 // A day's name and totals, on top of its column. Opens it in the Meal Room.
 export function WeekDayHeader({
@@ -27,8 +27,7 @@ export function WeekDayHeader({
   meals: DayMeal[] | undefined;
 }) {
   const isFuture = state === "future";
-  const totals =
-    meals && !isFuture ? mealTotals(meals.flatMap((meal) => meal.items)) : null;
+  const totals = meals && !isFuture ? dayTotals(meals) : null;
   const count = meals && mealCountLabel(meals.length);
 
   return (

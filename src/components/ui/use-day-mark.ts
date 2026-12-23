@@ -1,7 +1,7 @@
 import type { DayMeal } from "@/lib/data/meal-room";
 import { isInWeekToLog, monthDay, weekdayName } from "@/lib/days";
 import { useMarkDay } from "@/lib/meal-queries";
-import { mealTotals } from "@/shared/meal-nutrition";
+import { dayTotals } from "@/shared/meal-nutrition";
 
 import type { DialogContent } from "./dialog";
 import { kcalLabel, mealCountLabel } from "./meal-labels";
@@ -63,7 +63,7 @@ export function useDayMark({
       return;
     }
     const isFasting = meals.length === 0;
-    const kcal = kcalLabel(mealTotals(meals.flatMap((meal) => meal.items)));
+    const kcal = kcalLabel(dayTotals(meals));
     showDialog({
       icon: "check",
       title: isFasting ? "Fasting day" : `Mark ${name} completed?`,

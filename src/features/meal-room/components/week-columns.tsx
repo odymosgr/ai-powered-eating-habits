@@ -6,7 +6,7 @@ import type { DayMeal } from "@/lib/data/meal-room";
 import { clockTime, timeLabel } from "../format";
 import { styles } from "../styles";
 import { layoutWeekGrid } from "../week-grid-layout";
-import type { WeekDay } from "../weekly-meals-screen";
+import type { WeekDay } from "../week-day";
 
 // The hour labels' width with Timegrid on.
 export const HOUR_COLUMN = 44;
