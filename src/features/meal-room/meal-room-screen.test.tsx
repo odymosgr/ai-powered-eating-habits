@@ -491,6 +491,26 @@ describe("completed days", () => {
     expect(second[0]).toEqual(first[0]);
   });
 
+  test("the bar shows it's busy while a mark is being saved", async () => {
+    let finishSaving = () => {};
+    jest.mocked(markDay).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishSaving = resolve;
+      }),
+    );
+    await renderMealRoom();
+    expect(await markBar()).not.toBeBusy();
+
+    await userEvent.press(await markBar());
+    await press("Mark completed");
+    expect(await markBar()).toBeBusy();
+    expect(screen.getByTestId("busy")).toBeOnTheScreen();
+
+    await act(async () => finishSaving());
+    await screen.findByText("Friday is completed");
+    expect(await markBar()).not.toBeBusy();
+  });
+
   test("a mark that can't be saved says so at once, without waiting to read the day again", async () => {
     await renderMealRoom();
 

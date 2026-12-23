@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { DialogContent } from "@/components/ui/dialog";
@@ -36,6 +36,9 @@ export function DayBar({
   const insets = useSafeAreaInsets();
   const { mark, isPending } = useMarkDay();
   const canMark = isInWeekToLog(day, today);
+  // Read-only days have nothing to wait for.
+  const isBusy = canMark && (isRefreshing || isPending);
+  const checkColor = isCompleted ? colors.onPrimary : colors.success;
   const totals = meals && mealTotals(meals.flatMap((meal) => meal.items));
   const kcal = totals && kcalLabel(totals);
   const macros = totals && macrosLabel(totals);
@@ -104,13 +107,8 @@ export function DayBar({
           .filter(Boolean)
           .join(", ") || "Loading"
       }
-      disabled={
-        !canMark ||
-        !meals ||
-        isCompleted === undefined ||
-        isRefreshing ||
-        isPending
-      }
+      disabled={!canMark || !meals || isCompleted === undefined || isBusy}
+      accessibilityState={{ busy: isBusy }}
       onPress={() => meals && askToConfirm(meals.length)}
       style={({ pressed }) => [
         styles.bar,
@@ -142,11 +140,11 @@ export function DayBar({
             isCompleted && styles.checkFilled,
           ]}
         >
-          <Icon
-            name="check"
-            size={26}
-            color={isCompleted ? colors.onPrimary : colors.success}
-          />
+          {isBusy ? (
+            <ActivityIndicator testID="busy" color={checkColor} />
+          ) : (
+            <Icon name="check" size={26} color={checkColor} />
+          )}
         </View>
       )}
     </Pressable>
