@@ -1,6 +1,16 @@
-import { type ComponentRef, useRef } from "react";
+import { useLocalSearchParams } from "expo-router";
+import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Dialog, type DialogContent } from "@/components/ui/dialog";
+import {
+  addDays,
+  dayFromParam,
+  isInWeekToLog,
+  longDate,
+  useToday,
+} from "@/lib/days";
 
 import {
   useFinishLogThread,
@@ -20,9 +30,22 @@ import { useKeyboardOverlap } from "./use-keyboard-overlap";
 import { WaveDots } from "./components/wave-dots";
 
 export function MealLoggerScreen() {
+  const { day: dayParam } = useLocalSearchParams<{ day?: string }>();
+  const today = useToday();
   const { data: thread, isError } = useOpenThread();
+  // The day the next new log is pinned to, or null for none: the one the Meal
+  // Room opened this for, then the last log's own.
+  const [nextDay, setNextDay] = useState(() =>
+    dayParam === undefined
+      ? null
+      : dayFromParam(dayParam, addDays(today, -6), today),
+  );
+  // Opened to start a pinned log: a thread already open must be continued or
+  // abandoned first.
+  const [isStartingPinned, setIsStartingPinned] = useState(nextDay !== null);
+  const pinnedDay = thread ? thread.pinnedDay : nextDay;
   const parsing = useParseLogThread();
-  const sending = useSendLogMessage(thread?.id, parsing.parse);
+  const sending = useSendLogMessage(thread?.id, pinnedDay, parsing.parse);
   const finishing = useFinishLogThread(thread?.id);
   const startingOver = useStartOver();
   const insets = useSafeAreaInsets();
@@ -57,6 +80,30 @@ export function MealLoggerScreen() {
   }
 
   const isFull = !!thread && isLogFull(thread);
+  const isPastDay = pinnedDay !== null && pinnedDay < today;
+  const openingLine = isPastDay
+    ? `Logging a meal for ${longDate(pinnedDay)}`
+    : null;
+
+  // The next log keeps this one's day, unless that day can't take meals anymore.
+  function keepPinnedDay() {
+    const canLog = pinnedDay !== null && isInWeekToLog(pinnedDay, today);
+    setNextDay(canLog ? pinnedDay : null);
+  }
+
+  function startPinnedLog() {
+    if (!thread) return;
+    // Until it works, so a failure asks again.
+    setIsStartingPinned(true);
+    startingOver.startOver(thread.id);
+  }
+
+  const dialog =
+    thread && isStartingPinned && !startingOver.isStartingOver
+      ? startingOver.isError
+        ? couldNotSaveDialog(startPinnedLog)
+        : unfinishedMealDialog(startPinnedLog)
+      : null;
 
   return (
     <View
@@ -69,13 +116,18 @@ export function MealLoggerScreen() {
       ]}
     >
       <View style={styles.topRow}>
-        <Text style={styles.small}>Today · new meal</Text>
+        <Text style={styles.small}>
+          {isPastDay ? longDate(pinnedDay) : "Today"} · new meal
+        </Text>
         {thread ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Start over"
             disabled={startingOver.isStartingOver || finishing.isFinishing}
-            onPress={() => startingOver.startOver(thread.id)}
+            onPress={() => {
+              keepPinnedDay();
+              startingOver.startOver(thread.id);
+            }}
           >
             <Text style={styles.startOver}>Start over</Text>
           </Pressable>
@@ -88,6 +140,7 @@ export function MealLoggerScreen() {
       ) : null}
       {!thread ? (
         <View style={styles.empty}>
+          {openingLine ? <Text style={styles.body}>{openingLine}</Text> : null}
           <Text style={styles.emptyTitle}>What did you eat?</Text>
           <Text style={styles.muted}>
             Tap the mic and say it in one sentence
@@ -99,6 +152,11 @@ export function MealLoggerScreen() {
           contentContainerStyle={styles.thread}
           onContentSizeChange={() => scroll.current?.scrollToEnd()}
         >
+          {openingLine ? (
+            <View style={styles.aiBubble}>
+              <Text style={styles.body}>{openingLine}</Text>
+            </View>
+          ) : null}
           <View style={styles.aiBubble}>
             <Text style={styles.body}>What did you eat?</Text>
           </View>
@@ -141,11 +199,17 @@ export function MealLoggerScreen() {
                     )}
                     <DoneButton
                       isFinishing={finishing.isFinishing}
-                      onPress={finishing.finish}
+                      onPress={() => {
+                        keepPinnedDay();
+                        finishing.finish();
+                      }}
                     />
                     {finishing.isError ? (
                       <Text style={styles.error}>
-                        Couldn&apos;t finish the log. Tap Done to try again.
+                        {thread.pinnedDay &&
+                        !isInWeekToLog(thread.pinnedDay, today)
+                          ? "This day is more than a week ago, so its meals can't change. Tap Start over."
+                          : "Couldn't finish the log. Tap Done to try again."}
                       </Text>
                     ) : null}
                   </>
@@ -183,7 +247,11 @@ export function MealLoggerScreen() {
       ) : null}
       {isFull ? null : (
         <InputRow
-          onSend={sending.send}
+          onSend={(...message) => {
+            // The thread open from here on is this screen's own.
+            setIsStartingPinned(false);
+            sending.send(...message);
+          }}
           onRetry={sending.retry}
           isPending={
             sending.isPending ||
@@ -194,6 +262,32 @@ export function MealLoggerScreen() {
           isFailed={sending.isError}
         />
       )}
+      {/* Closing it any other way than Start over continues the meal. */}
+      <Dialog content={dialog} onClose={() => setIsStartingPinned(false)} />
     </View>
   );
+}
+
+function unfinishedMealDialog(startOver: () => void): DialogContent {
+  return {
+    icon: "pencil",
+    title: "You have an unfinished meal",
+    message: "Continue it, or start over?",
+    actions: [
+      { label: "Continue", kind: "confirm" },
+      { label: "Start over", kind: "danger", onPress: startOver },
+    ],
+  };
+}
+
+function couldNotSaveDialog(retry: () => void): DialogContent {
+  return {
+    icon: "pencil",
+    title: "Couldn't save",
+    message: "Check your internet connection and try again.",
+    actions: [
+      { label: "Try again", kind: "confirm", onPress: retry },
+      { label: "Cancel", kind: "cancel" },
+    ],
+  };
 }

@@ -6,7 +6,7 @@ import { Dialog, type DialogContent } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { colors } from "@/components/ui/theme";
 import type { DayMeal, UnfinishedMeal } from "@/lib/data/meal-room";
-import { dayFromParam, oldestDay, useToday } from "@/lib/days";
+import { dayFromParam, isInWeekToLog, oldestDay, useToday } from "@/lib/days";
 import { useSignUpDay } from "@/lib/queries";
 
 import { useCompletedDays, useDayMeals, useUnfinishedMeal } from "./api";
@@ -62,7 +62,7 @@ export function MealRoomScreen() {
           <Text style={styles.empty}>Loading…</Text>
         )}
         <View style={styles.actions}>
-          {day === today ? <LogButton /> : null}
+          {isInWeekToLog(day, today) ? <LogButton day={day} /> : null}
           <View style={styles.placeholder}>
             <Text style={styles.placeholderText}>
               Your dietitian&apos;s take on your whole day will appear here.
@@ -84,8 +84,8 @@ export function MealRoomScreen() {
   );
 }
 
-// The day's meals, and the unfinished one if it was started that day, in time
-// order. Meals at the same minute keep the order they were logged in.
+// The day's meals, and the unfinished one on its pinned day, else the day it
+// was started, in time order. Meals at the same minute keep the order they were logged in.
 function entriesOf(
   day: string,
   meals: DayMeal[],
@@ -100,7 +100,7 @@ function entriesOf(
       new Date(unfinished.startedAt),
       unfinished.timezone,
     );
-    if (started.day === day) {
+    if ((unfinished.pinnedDay ?? started.day) === day) {
       entries.push({ minute: started.minute, meal: "unfinished" });
     }
   }
@@ -114,12 +114,13 @@ function DayMeals({ entries }: { entries: TimelineEntry[] }) {
   return <Timeline entries={entries} />;
 }
 
-function LogButton() {
+// Logs for the day on screen, whatever the words say (plan §3.3).
+function LogButton({ day }: { day: string }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Log a meal"
-      onPress={() => router.push("/meal-logger")}
+      onPress={() => router.push({ pathname: "/meal-logger", params: { day } })}
       style={({ pressed }) => [styles.logButton, pressed && styles.pressed]}
     >
       <Icon name="mic" color={colors.onPrimary} />

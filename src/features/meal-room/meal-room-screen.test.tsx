@@ -242,6 +242,7 @@ describe("the unfinished meal", () => {
   const unfinished = {
     startedAt: "2026-11-27T14:10:00+00:00",
     timezone: "Europe/Athens",
+    pinnedDay: null,
   };
 
   test("sits at the time it was started, in no total, and opens the Meal Logger", async () => {
@@ -267,6 +268,7 @@ describe("the unfinished meal", () => {
     jest.mocked(getUnfinishedMeal).mockResolvedValue({
       startedAt: "2026-11-26T22:30:00+00:00",
       timezone: "Europe/Athens",
+      pinnedDay: null,
     });
     await renderMealRoom();
 
@@ -277,6 +279,22 @@ describe("the unfinished meal", () => {
       await screen.findByText("No meals logged for this day."),
     ).toBeOnTheScreen();
   });
+});
+
+test("a pinned unfinished meal shows on its pinned day, at the time it was started", async () => {
+  jest.mocked(getUnfinishedMeal).mockResolvedValue({
+    startedAt: "2026-11-27T14:10:00+00:00",
+    timezone: "Europe/Athens",
+    pinnedDay: "2026-11-26",
+  });
+  await renderMealRoom();
+
+  expect(
+    await screen.findByText("No meals logged for this day."),
+  ).toBeOnTheScreen();
+  await userEvent.press(previousDay());
+
+  expect(await card("16:10, Unfinished meal")).toBeOnTheScreen();
 });
 
 test("tapping a card opens its Meal details view, which goes back to the day", async () => {
@@ -336,8 +354,17 @@ test("'Log a meal' opens the Meal Logger, and the new meal shows on return", asy
   expect(await card(breakfastCard)).toBeOnTheScreen();
 });
 
-test("'Log a meal' shows only today; the comment's placeholder every day", async () => {
-  await renderMealRoom("/meal-room?day=2026-11-26");
+test("'Log a meal' opens the Meal Logger for the day on screen, back to the 6th before today", async () => {
+  const router = await renderMealRoom("/meal-room?day=2026-11-21");
+
+  await press("Log a meal");
+
+  expect(await screen.findByText("The Meal Logger")).toBeOnTheScreen();
+  expect(router.getPathnameWithParams()).toBe("/meal-logger?day=2026-11-21");
+});
+
+test("older days have no 'Log a meal'; the comment's placeholder shows every day", async () => {
+  await renderMealRoom("/meal-room?day=2026-11-20");
 
   expect(
     await screen.findByText(

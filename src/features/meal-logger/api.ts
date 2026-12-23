@@ -111,9 +111,11 @@ function hasUnreadWords(thread: OpenThread) {
 }
 
 // Saves the words, then has the AI read them: save, then call, then wait
-// (spec #10, Flow). threadId is the open thread's, or undefined to start a new one.
+// (spec #10, Flow). threadId is the open thread's, or undefined to start a new
+// one, pinned to pinnedDay if there is one.
 export function useSendLogMessage(
   threadId: string | undefined,
+  pinnedDay: string | null,
   parse: (threadId: string) => void,
 ) {
   const queryClient = useQueryClient();
@@ -133,6 +135,7 @@ export function useSendLogMessage(
         messageId: newId(),
         text,
         timezone: phoneTimezone(),
+        pinnedDay,
       },
       options,
     );

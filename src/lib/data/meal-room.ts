@@ -105,17 +105,28 @@ export async function markDay(mark: DayMark): Promise<void> {
   if (error) throw error;
 }
 
-export type UnfinishedMeal = { startedAt: string; timezone: string };
+export type UnfinishedMeal = {
+  startedAt: string;
+  timezone: string;
+  // The day it's pinned to, if it is.
+  pinnedDay: string | null;
+};
 
 // The open log thread, if there is one: when it was started, and the timezone
 // Done will work its day out in.
 export async function getUnfinishedMeal(): Promise<UnfinishedMeal | null> {
   const { data, error } = await supabase
     .from("log_threads")
-    .select("started_at, timezone")
+    .select("started_at, timezone, pinned_day")
     .eq("state", "open")
     .maybeSingle();
 
   if (error) throw error;
-  return data && { startedAt: data.started_at, timezone: data.timezone };
+  return (
+    data && {
+      startedAt: data.started_at,
+      timezone: data.timezone,
+      pinnedDay: data.pinned_day,
+    }
+  );
 }

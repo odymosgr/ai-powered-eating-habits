@@ -23,6 +23,8 @@ export type ThreadParse = {
 };
 export type OpenThread = {
   id: string;
+  // The day its meal lands on, whatever the words say; null leaves it to them.
+  pinnedDay: string | null;
   parseStatus: ParseStatus;
   messages: LogMessage[];
   // The parses that read the words, oldest first; failed ones are left out.
@@ -35,7 +37,7 @@ export async function getOpenThread(): Promise<OpenThread | null> {
   const { data, error } = await supabase
     .from("log_threads")
     .select(
-      "id, parse_status, log_messages(id, text), thread_parses(id, message_id, output, is_active), thread_choices(parse_id, kind, target_key, value)",
+      "id, pinned_day, parse_status, log_messages(id, text), thread_parses(id, message_id, output, is_active), thread_choices(parse_id, kind, target_key, value)",
     )
     .eq("state", "open")
     .eq("thread_parses.outcome", "parsed")
@@ -50,6 +52,7 @@ export async function getOpenThread(): Promise<OpenThread | null> {
   if (!data) return null;
   return {
     id: data.id,
+    pinnedDay: data.pinned_day,
     // The database's check constraints allow only these.
     parseStatus: data.parse_status as ParseStatus,
     messages: data.log_messages,
@@ -74,6 +77,8 @@ export type NewLogMessage = {
   messageId: string;
   text: string;
   timezone: string;
+  // Counts only when the message starts the thread: a pin never changes.
+  pinnedDay: string | null;
 };
 
 // Starts the thread too if it's new. Retries reuse both IDs, so a retry whose
@@ -84,6 +89,7 @@ export async function sendLogMessage(message: NewLogMessage): Promise<void> {
     message_id: message.messageId,
     message_text: message.text,
     timezone: message.timezone,
+    pinned_day: message.pinnedDay ?? undefined,
   });
 
   if (error) throw error;
