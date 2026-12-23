@@ -1,5 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, userEvent } from "@testing-library/react-native";
+import { Stack } from "expo-router";
+import { renderRouter, testRouter } from "expo-router/testing-library";
+import { Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
@@ -97,7 +100,11 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => jest.clearAllMocks());
+afterEach(() => {
+  // renderRouter turns fake timers on.
+  jest.useRealTimers();
+  jest.clearAllMocks();
+});
 
 const phone = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -753,6 +760,38 @@ test("Log another meal starts afresh", async () => {
     screen.getByText("Tap the mic and say it in one sentence"),
   ).toBeOnTheScreen();
   expect(screen.queryByText("Breakfast")).not.toBeOnTheScreen();
+});
+
+test("Go back returns to the screen the log was opened from", async () => {
+  jest
+    .mocked(getOpenThread)
+    .mockResolvedValueOnce(threadWith("Toast and coffee"))
+    .mockResolvedValue(null);
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { gcTime: Infinity },
+    },
+  });
+  await renderRouter(
+    {
+      _layout: () => (
+        <QueryClientProvider client={queryClient}>
+          <Stack />
+        </QueryClientProvider>
+      ),
+      "meal-room": () => <Text>The Meal Room</Text>,
+      "meal-logger": MealLoggerScreen,
+    },
+    { initialUrl: "/meal-room" },
+  );
+  await testRouter.push("/meal-logger");
+
+  await userEvent.press(await screen.findByRole("button", { name: "Done" }));
+  await userEvent.press(await screen.findByRole("button", { name: "Go back" }));
+
+  expect(await screen.findByText("The Meal Room")).toBeOnTheScreen();
+  expect(screen).toHavePathname("/meal-room");
 });
 
 test("a Done that failed says so, and tapping Done again reuses the meal event's ID", async () => {

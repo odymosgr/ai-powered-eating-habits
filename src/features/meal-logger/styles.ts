@@ -212,8 +212,16 @@ export const styles = StyleSheet.create({
   confettiLongPiece: { width: 6, height: 12 },
   footer: {
     padding: 16,
+    gap: 10,
     borderTopWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.background,
   },
+  // Outlined, so Log another meal stands out.
+  backButton: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  backButtonText: { color: colors.text },
 });
