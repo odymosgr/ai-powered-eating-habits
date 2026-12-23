@@ -9,10 +9,14 @@ import {
   type ParseOutput,
 } from "./parse-output.ts";
 import { SYSTEM_PROMPT } from "./parse-prompt.ts";
+import { PART_OF_DAY_LABELS } from "./part-of-day.ts";
 
 export type ThreadToParse = {
   // IANA, e.g. Europe/Athens.
   timezone: string;
+  // The day the user logs the meal for, "YYYY-MM-DD"; it beats the words. Null
+  // when the words say the day.
+  pinnedDay: string | null;
   messages: { id: string; text: string; sentAt: string }[];
   previousParse: ParseOutput | null;
   // The user's choices on earlier parses, oldest first: the latest per key wins.
@@ -50,7 +54,11 @@ export async function parseThread(
   const replies = latestReplies(thread.choices);
   const checked = checkParseOutput(reply, new Set(replies.keys()));
   if (!checked.ok) return { outcome: "failed", error: checked.error };
-  const output = withAnswersKept(checked.output, thread, replies);
+  const output = withAnswersKept(
+    withPinnedDay(checked.output, thread),
+    thread,
+    replies,
+  );
   return { outcome: "parsed", output: withLogTime(output, thread) };
 }
 
@@ -134,6 +142,44 @@ function allKeys(output: ParseOutput): string[] {
   ];
 }
 
+// Done puts a pinned thread's meal on its pinned day, so the parse says the
+// same: its days-ago and its label name that day, and only today can be "now".
+function withPinnedDay(
+  output: ParseOutput,
+  { pinnedDay, messages, timezone }: ThreadToParse,
+): ParseOutput {
+  if (!pinnedDay) return output;
+  const { eatenAt } = output;
+  const daysAgo = daysBetween(
+    pinnedDay,
+    localDay(messages[0].sentAt, timezone),
+  );
+  const when =
+    eatenAt.time ??
+    (eatenAt.partOfDay && PART_OF_DAY_LABELS[eatenAt.partOfDay]);
+  return {
+    ...output,
+    eatenAt: { ...eatenAt, daysAgo, label: pinnedLabel(pinnedDay, when) },
+    questions:
+      daysAgo === 0 ? output.questions : output.questions.map(withoutNow),
+  };
+}
+
+function withoutNow(question: Question): Question {
+  if (question.sets !== "partOfDay") return question;
+  const answers = question.answers.filter((answer) => answer !== "now");
+  return {
+    ...question,
+    answers: answers.length > 0 ? answers : [...PARTS_OF_DAY],
+  };
+}
+
+// "Thu · Evening"
+function pinnedLabel(pinnedDay: string, when: string | null): string {
+  const weekday = formatDay(pinnedDay, { weekday: "short" });
+  return when ? `${weekday} · ${when}` : weekday;
+}
+
 function promptFor(thread: ThreadToParse): string {
   const words = thread.messages
     .map((m) => `[sent ${localTime(m.sentAt, thread.timezone)}] ${m.text}`)
@@ -149,7 +195,14 @@ function promptFor(thread: ThreadToParse): string {
         choicesFor(thread.choices, thread.previousParse),
       )}`
     : "";
-  return `The user's words, oldest first:\n${words}${previous}`;
+  const pinned = thread.pinnedDay
+    ? `The user logs this meal for ${formatDay(thread.pinnedDay, {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      })}.\n\n`
+    : "";
+  return `${pinned}The user's words, oldest first:\n${words}${previous}`;
 }
 
 const CHOICE_WORDS = {
@@ -196,7 +249,11 @@ function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
       ...eatenAt,
       status: "inferred",
       time,
-      label: today ? "Just now" : `${dayLabel(eatenAt.daysAgo)}, ${time}`,
+      label: today
+        ? "Just now"
+        : thread.pinnedDay
+          ? pinnedLabel(thread.pinnedDay, time)
+          : `${dayLabel(eatenAt.daysAgo)}, ${time}`,
     },
     questions: [
       ...output.questions,
@@ -218,6 +275,30 @@ function localTime(instant: string, timezone: string): string {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(new Date(instant));
+}
+
+// "YYYY-MM-DD" on the timezone's calendar.
+function localDay(instant: string, timezone: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(instant));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+// Days as strings parse as midnight UTC, so UTC reads them back unshifted.
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat("en-US", {
+    ...options,
+    timeZone: "UTC",
+  }).format(new Date(day));
 }
 
 function dayLabel(daysAgo: number): string {

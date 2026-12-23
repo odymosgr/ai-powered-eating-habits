@@ -86,7 +86,7 @@ export default {
     const [thread, messages, active, choices] = await Promise.all([
       reader
         .from("log_threads")
-        .select("timezone")
+        .select("timezone, pinned_day")
         .eq("user_id", userId)
         .eq("id", threadId)
         .single(),
@@ -123,6 +123,7 @@ export default {
     const result = await parseThread(
       {
         timezone: thread.data.timezone,
+        pinnedDay: thread.data.pinned_day,
         messages: messages.data.map((m) => ({
           id: m.id,
           text: m.text,

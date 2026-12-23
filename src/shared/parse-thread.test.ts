@@ -3,6 +3,7 @@ import { type Llm, parseThread, type ThreadToParse } from "./parse-thread";
 
 const thread: ThreadToParse = {
   timezone: "Europe/Athens",
+  pinnedDay: null,
   messages: [
     {
       id: "message-1",
@@ -708,6 +709,141 @@ test("a re-parse sends only the choices about what the previous parse holds", as
 
   const [[request]] = llm.mock.calls;
   expect(request.prompt).toContain('[{"key":"butter","choice":"dropped"}]');
+});
+
+// The words were sent on Monday 7 December.
+describe("a log pinned to a day", () => {
+  const thursday = { ...thread, pinnedDay: "2026-12-03" };
+  const eatenAt = async (pinned: ThreadToParse, output: ParseOutput) => {
+    const result = await parseThread(pinned, replying(output));
+    return result.outcome === "parsed" && result.output.eatenAt;
+  };
+
+  test("gives the AI the day as a fact", async () => {
+    const llm = jest.fn(replying(breakfast()));
+    await parseThread(thursday, llm);
+    await parseThread(thread, llm);
+
+    const [[pinned], [unpinned]] = llm.mock.calls;
+    const fact = "The user logs this meal for Thursday, December 3.";
+    expect(pinned.prompt).toContain(fact);
+    expect(unpinned.prompt).not.toContain("The user logs this meal for");
+  });
+
+  test("is on that day whatever day the words name, at the words' time", async () => {
+    const output = withEatenAt({
+      label: "Yesterday evening",
+      daysAgo: 1,
+      partOfDay: "evening",
+    });
+
+    expect(await eatenAt(thursday, output)).toEqual({
+      label: "Thu · Evening",
+      status: "stated",
+      daysAgo: 4,
+      time: null,
+      partOfDay: "evening",
+    });
+  });
+
+  test("shows a clock time beside the day", async () => {
+    const output = withEatenAt({ time: "20:15", partOfDay: null });
+
+    expect(await eatenAt(thursday, output)).toMatchObject({
+      label: "Thu · 20:15",
+      time: "20:15",
+    });
+  });
+
+  test("with no time in the words, guesses the log's clock time on that day", async () => {
+    const output = withEatenAt({ time: null, partOfDay: null });
+
+    expect(await eatenAt(thursday, output)).toMatchObject({
+      label: "Thu · 08:12",
+      status: "inferred",
+      time: "08:12",
+    });
+    expect(
+      await eatenAt({ ...thread, pinnedDay: "2026-12-07" }, output),
+    ).toMatchObject({ label: "Just now", daysAgo: 0 });
+  });
+
+  test("counts its days from the day the words were sent, on the user's clock", async () => {
+    // Already Monday in Athens, still Sunday in UTC.
+    const justAfterMidnight = {
+      ...thursday,
+      messages: [{ ...thread.messages[0], sentAt: "2026-12-06T22:30:00Z" }],
+    };
+
+    expect(await eatenAt(justAfterMidnight, breakfast())).toMatchObject({
+      daysAgo: 4,
+    });
+  });
+
+  test("a past day is never now", async () => {
+    const asking = (answers: string[]) => ({
+      ...withEatenAt({ time: null, partOfDay: null }),
+      questions: [
+        {
+          key: "when",
+          text: "When did you eat this?",
+          itemKey: null,
+          sets: "partOfDay" as const,
+          answers,
+        },
+      ],
+    });
+    const answersFor = async (pinnedDay: string, answers: string[]) => {
+      const result = await parseThread(
+        { ...thread, pinnedDay },
+        replying(asking(answers)),
+      );
+      return result.outcome === "parsed" && result.output.questions[0].answers;
+    };
+
+    expect(await answersFor("2026-12-03", ["now", "morning"])).toEqual([
+      "morning",
+    ]);
+    expect(await answersFor("2026-12-03", ["now"])).toEqual([
+      "morning",
+      "lunchtime",
+      "afternoon",
+      "evening",
+      "lateNight",
+    ]);
+    expect(await answersFor("2026-12-07", ["now", "morning"])).toEqual([
+      "now",
+      "morning",
+    ]);
+  });
+
+  test("an answer about when still counts after a re-parse", async () => {
+    const whenQuestion = {
+      key: "when",
+      text: "When did you eat this?",
+      itemKey: null,
+      sets: "partOfDay" as const,
+      answers: ["morning", "evening"],
+    };
+    const asked = withEatenAt({ time: null, partOfDay: null });
+    asked.questions = [whenQuestion];
+    const first = await parseThread(thursday, replying(asked));
+    const again = withEatenAt({ time: null, partOfDay: null });
+    again.questions = [];
+
+    const result = await parseThread(
+      {
+        ...thursday,
+        previousParse: first.outcome === "parsed" ? first.output : null,
+        choices: [{ kind: "answer", targetKey: "when", value: "evening" }],
+      },
+      replying(again),
+    );
+
+    expect(
+      result.outcome === "parsed" && result.output.questions,
+    ).toContainEqual(whenQuestion);
+  });
 });
 
 function withItem(

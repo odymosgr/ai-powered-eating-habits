@@ -1,6 +1,6 @@
 // The prompt the parse function sends with every thread. Change PROMPT_VERSION
 // with any change to the text: each parse stores the version it ran on (spec #10).
-export const PROMPT_VERSION = "parse-2026-12-19-1";
+export const PROMPT_VERSION = "parse-2026-12-24-1";
 // The parse function and the evals run the same model.
 export const PARSE_MODEL = "claude-haiku-5-5";
 
@@ -29,6 +29,7 @@ When the meal was eaten
 - When the words hint at another time without giving one ("earlier", "for lunch" sent at night), ask a question with sets "partOfDay", itemKey null, and answers taken from: now, morning, lunchtime, afternoon, evening, lateNight.
 - When nothing hints at a time, leave time and partOfDay null and ask no question about when: code uses the time the meal was logged, and asks the user itself if they reject that guess.
 - label is the chip text, e.g. "This morning" or "Yesterday, 20:00".
+- When the user logs the meal for a given day, that day is a fact: the meal was eaten on it, even if the words name another day. Set daysAgo to 0, which code replaces, and never ask about the day. The words still set time and partOfDay, as above, within that day.
 
 Context
 - Facts about the meal as chips, each with a kind: "place" (where: "At home", "At work"), "company" (with whom: "Alone", "With friends") or "other".

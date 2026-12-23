@@ -26,6 +26,7 @@ function athens(
     metadata: {
       thread: {
         timezone: "Europe/Athens",
+        pinnedDay: null,
         messages: messages.map((m, i) => ({
           id: `message-${i + 1}`,
           text: m.text,

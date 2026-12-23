@@ -1,5 +1,5 @@
 import type { LoggedMeal, LoggedMealItem } from "@/lib/data/meal-log";
-import type { PartOfDay } from "@/shared/part-of-day";
+import { PART_OF_DAY_LABELS, type PartOfDay } from "@/shared/part-of-day";
 import type {
   COMPANY,
   ParseOutput,
@@ -9,13 +9,7 @@ import type {
 
 type Question = ParseOutput["questions"][number];
 
-export const PART_OF_DAY_LABELS: Record<PartOfDay, string> = {
-  morning: "Morning",
-  lunchtime: "Lunchtime",
-  afternoon: "Afternoon",
-  evening: "Evening",
-  lateNight: "Late night",
-};
+export { PART_OF_DAY_LABELS };
 
 // Answers that set a field are its values ("onTheGo"), shown as words. Other
 // answers are the AI's own words, and numbers stay numbers.
