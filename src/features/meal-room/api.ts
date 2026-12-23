@@ -14,7 +14,7 @@ import { newId } from "@/lib/ids";
 
 // Every key starts with "mealRoom", so a change can refresh them all by that prefix.
 const mealRoomKeys = {
-  meals: (day: string) => ["mealRoom", "meals", day] as const,
+  meals: (from: string, to: string) => ["mealRoom", "meals", from, to] as const,
   completedDays: ["mealRoom", "completedDays"] as const,
   unfinishedMeal: ["mealRoom", "unfinishedMeal"] as const,
   meal: (id: string) => ["mealRoom", "meal", id] as const,
@@ -22,12 +22,16 @@ const mealRoomKeys = {
 
 // The Meal Logger changes all of these while the Meal Room waits under it, so
 // they're read again whenever the screen comes back into focus.
-export function useDayMeals(day: string) {
+export function useMeals(from: string, to: string) {
   return useQuery({
-    queryKey: mealRoomKeys.meals(day),
-    queryFn: () => listMeals(day, day),
+    queryKey: mealRoomKeys.meals(from, to),
+    queryFn: () => listMeals(from, to),
     subscribed: useIsFocused(),
   });
+}
+
+export function useDayMeals(day: string) {
+  return useMeals(day, day);
 }
 
 export function useCompletedDays(from: string, to: string) {

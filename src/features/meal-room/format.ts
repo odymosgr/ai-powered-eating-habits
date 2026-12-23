@@ -1,3 +1,5 @@
+import { PART_OF_DAY_LABELS } from "@/components/ui/meal-answers";
+import type { DayMeal } from "@/lib/data/meal-room";
 import { startOfDay, addDays } from "@/lib/days";
 import type { Nutrition } from "@/shared/meal-nutrition";
 
@@ -20,6 +22,21 @@ export function monthDay(day: string): string {
   });
 }
 
+// "Nov 27"
+export function shortMonthDay(day: string): string {
+  return startOfDay(day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+// "Fri 27"
+export function weekdayDate(day: string): string {
+  const date = startOfDay(day);
+  const weekday = date.toLocaleDateString("en-US", { weekday: "short" });
+  return `${weekday} ${date.getDate()}`;
+}
+
 // "Fri, Nov 27"
 export function dayDate(day: string): string {
   return startOfDay(day).toLocaleDateString("en-US", {
@@ -33,6 +50,16 @@ export function dayDate(day: string): string {
 export function clockTime(minute: number): string {
   const twoDigits = (value: number) => String(value).padStart(2, "0");
   return `${twoDigits(Math.floor(minute / 60) % 24)}:${twoDigits(minute % 60)}`;
+}
+
+// When a meal was eaten. An approximate time shows as the part of the day it
+// came from.
+export function timeLabel({ partOfDay, minute }: DayMeal): string {
+  return partOfDay ? PART_OF_DAY_LABELS[partOfDay] : clockTime(minute);
+}
+
+export function mealCount(count: number): string {
+  return `${count} ${count === 1 ? "meal" : "meals"}`;
 }
 
 export function kcalLabel({ kcal }: Nutrition): string {

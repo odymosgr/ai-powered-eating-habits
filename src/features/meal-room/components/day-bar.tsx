@@ -9,7 +9,13 @@ import { isInWeekToLog } from "@/lib/days";
 import { mealTotals } from "@/shared/meal-nutrition";
 
 import { useMarkDay } from "../api";
-import { kcalLabel, macrosLabel, monthDay, weekdayName } from "../format";
+import {
+  kcalLabel,
+  macrosLabel,
+  mealCount as mealCountLabel,
+  monthDay,
+  weekdayName,
+} from "../format";
 import { styles } from "../styles";
 
 // The day's totals and its check. A tap anywhere on it marks or unmarks the
@@ -91,7 +97,7 @@ export function DayBar({
       title: isFasting ? "Fasting day" : `Mark ${name} completed?`,
       message: isFasting
         ? `${date}\nNo meals are logged.\nMark it completed anyway?`
-        : `${date}\n${mealCount} ${mealCount === 1 ? "meal" : "meals"} · ${kcal}`,
+        : `${date}\n${mealCountLabel(mealCount)} · ${kcal}`,
       actions: [
         { label: "Mark completed", kind: "confirm", onPress: () => save(true) },
         { label: "Cancel", kind: "cancel" },

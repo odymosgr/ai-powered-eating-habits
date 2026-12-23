@@ -2,22 +2,17 @@ import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
-import { PART_OF_DAY_LABELS } from "@/components/ui/meal-answers";
 import { colors } from "@/components/ui/theme";
 import type { DayMeal } from "@/lib/data/meal-room";
 import { mealTotals } from "@/shared/meal-nutrition";
 
-import { clockTime, kcalLabel, macrosLabel } from "../format";
+import { clockTime, kcalLabel, macrosLabel, timeLabel } from "../format";
 import { styles } from "../styles";
 
 // A meal's card on the timeline. Opens its Meal details view.
 export function MealEventCard({ meal }: { meal: DayMeal }) {
   const totals = mealTotals(meal.items);
-  // An approximate time shows as the part of the day it came from.
-  const time = meal.partOfDay
-    ? PART_OF_DAY_LABELS[meal.partOfDay]
-    : clockTime(meal.minute);
-  const heading = [time, meal.name, kcalLabel(totals)];
+  const heading = [timeLabel(meal), meal.name, kcalLabel(totals)];
   const details = [...meal.mainItems, macrosLabel(totals)];
 
   return (
