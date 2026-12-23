@@ -1,7 +1,8 @@
 import { Pressable, Text, View } from "react-native";
 
+import { answerLabel } from "@/components/ui/meal-answers";
+
 import { useAnswerQuestion } from "../api";
-import { answerLabel } from "../answers";
 import { styles } from "../styles";
 import type { Question, Reply } from "../thread-entries";
 

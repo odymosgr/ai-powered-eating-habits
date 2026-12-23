@@ -1,3 +1,4 @@
+import { latestReply } from "@/components/ui/meal-answers";
 import type { OpenThread, ThreadChoice } from "@/lib/data/meal-log";
 import {
   EATEN_AT_KEY,
@@ -5,8 +6,6 @@ import {
   MAX_QUESTIONS,
   type ParseOutput,
 } from "@/shared/parse-output";
-
-import { latestReply } from "./answers";
 
 // A log takes the first words plus this many Add mores, so one log stays one
 // meal; the database refuses more (spec #10, Schema).

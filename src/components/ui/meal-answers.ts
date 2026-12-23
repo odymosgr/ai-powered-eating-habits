@@ -1,8 +1,13 @@
 import type { LoggedMeal, LoggedMealItem } from "@/lib/data/meal-log";
 import type { PartOfDay } from "@/shared/part-of-day";
-import type { COMPANY, PLACES, PORTIONS } from "@/shared/parse-output";
+import type {
+  COMPANY,
+  ParseOutput,
+  PLACES,
+  PORTIONS,
+} from "@/shared/parse-output";
 
-import type { Question } from "./thread-entries";
+type Question = ParseOutput["questions"][number];
 
 // Answers that set a field are its values ("onTheGo"), shown as words. Other
 // answers are the AI's own words, and numbers stay numbers.
