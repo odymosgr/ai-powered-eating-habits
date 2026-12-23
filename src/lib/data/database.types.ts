@@ -242,6 +242,13 @@ export type Database = {
             referencedColumns: ["user_id", "id"];
           },
           {
+            foreignKeyName: "meal_items_meal_event_fkey";
+            columns: ["user_id", "meal_event_id"];
+            isOneToOne: false;
+            referencedRelation: "visible_meal_events";
+            referencedColumns: ["user_id", "id"];
+          },
+          {
             foreignKeyName: "meal_items_parent_fkey";
             columns: ["user_id", "meal_event_id", "parent_key"];
             isOneToOne: false;
@@ -367,6 +374,60 @@ export type Database = {
         };
         ComputedFields: never;
         Relationships: [];
+      };
+      visible_meal_events: {
+        Row: {
+          comment: string;
+          day: string | null;
+          eaten_at: string;
+          eaten_time: string | null;
+          id: string;
+          logged_at: string;
+          name: string;
+          occasion: string;
+          part_of_day: string | null;
+          thread_id: string;
+          timezone: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          comment?: string | null;
+          day?: never;
+          eaten_at?: string | null;
+          eaten_time?: never;
+          id?: string | null;
+          logged_at?: string | null;
+          name?: string | null;
+          occasion?: string | null;
+          part_of_day?: string | null;
+          thread_id?: string | null;
+          timezone?: string | null;
+          user_id?: string | null;
+        };
+        Update: {
+          comment?: string | null;
+          day?: never;
+          eaten_at?: string | null;
+          eaten_time?: never;
+          id?: string | null;
+          logged_at?: string | null;
+          name?: string | null;
+          occasion?: string | null;
+          part_of_day?: string | null;
+          thread_id?: string | null;
+          timezone?: string | null;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meal_events_thread_fkey";
+            columns: ["user_id", "thread_id"];
+            isOneToOne: true;
+            referencedRelation: "log_threads";
+            referencedColumns: ["user_id", "id"];
+          },
+        ];
       };
     };
     Functions: {
