@@ -1159,6 +1159,60 @@ describe("words that point more than a week back", () => {
       expect(again.questions[0]).toEqual(dayQuestion);
     });
 
+    test("keeps the time the added words give, though they still point too far back", async () => {
+      const again = await outputOf(
+        withEatenAt({
+          label: "10 days ago, 20:00",
+          daysAgo: 10,
+          time: "20:00",
+          partOfDay: null,
+        }),
+        await answeredThread(),
+      );
+
+      // The answer says the day, so the chip names only the time.
+      expect(again.eatenAt).toEqual({
+        label: "At 20:00",
+        status: "stated",
+        daysAgo: 10,
+        time: "20:00",
+        partOfDay: null,
+      });
+      expect(again.questions[0]).toEqual(dayQuestion);
+      expect(keysOf(again)).not.toContain("eaten-at-when");
+    });
+
+    test("keeps the part of the day the words give", async () => {
+      const again = await outputOf(
+        withEatenAt({
+          label: "10 days ago, evening",
+          daysAgo: 10,
+          partOfDay: "evening",
+        }),
+        await answeredThread(),
+      );
+
+      expect(again.eatenAt).toMatchObject({
+        label: "Evening",
+        status: "stated",
+        partOfDay: "evening",
+      });
+    });
+
+    test("without a time in the words, still guesses the log's clock time", async () => {
+      const again = await outputOf(
+        withEatenAt({ label: "10 days ago", daysAgo: 10, partOfDay: null }),
+        await answeredThread(),
+      );
+
+      expect(again.eatenAt).toMatchObject({
+        label: "At 08:12",
+        status: "inferred",
+        time: "08:12",
+      });
+      expect(keysOf(again).at(-1)).toBe("eaten-at-when");
+    });
+
     test("is gone when the new words give a day in the week", async () => {
       const again = await outputOf(
         withEatenAt({ daysAgo: 1 }),

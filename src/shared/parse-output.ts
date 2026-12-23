@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { PART_OF_DAY_LABELS } from "./part-of-day.ts";
 import type { ReplacedMeal } from "./replaced-meal.ts";
 
 // The shape the LLM must answer in (spec #10, Parse output shape). Every field
@@ -196,7 +197,9 @@ export function checkParseOutput(
 
   const read = replaced ? withKept(parsed.data, replaced) : parsed.data;
   const asksDay = !isPinned && read.eatenAt.daysAgo > MAX_DAYS_AGO;
-  const output = asksDay ? withoutTime(read) : read;
+  const output = asksDay
+    ? withoutDay(read, replied.has(EATEN_AT_DAY_QUESTION_KEY))
+    : read;
 
   return {
     ok: true,
@@ -280,18 +283,21 @@ function withKept(output: ParseOutput, replaced: ReplacedMeal): ParseOutput {
   };
 }
 
-// The day the words give can't take a meal, so their time in it says nothing.
-// daysAgo stays: until the question is answered, Done refuses the meal instead
-// of logging it on a day the user never gave.
-function withoutTime(output: ParseOutput): ParseOutput {
+// The day the words give can't take a meal. Until the question about it is
+// answered, their time says nothing either; then it's the time on the answer's
+// day, and the label names only that. daysAgo stays: Done refuses the meal
+// without an answer, instead of logging it on a day the user never gave.
+function withoutDay(output: ParseOutput, isAnswered: boolean): ParseOutput {
+  const { eatenAt } = output;
+  const when = eatenAt.time
+    ? `At ${eatenAt.time}`
+    : eatenAt.partOfDay && PART_OF_DAY_LABELS[eatenAt.partOfDay];
   return {
     ...output,
-    eatenAt: {
-      ...output.eatenAt,
-      status: "inferred",
-      time: null,
-      partOfDay: null,
-    },
+    eatenAt:
+      isAnswered && when
+        ? { ...eatenAt, label: when }
+        : { ...eatenAt, status: "inferred", time: null, partOfDay: null },
     questions: output.questions.filter((q) => q.sets !== "partOfDay"),
   };
 }
