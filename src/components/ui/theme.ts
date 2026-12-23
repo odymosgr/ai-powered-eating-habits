@@ -17,6 +17,8 @@ export const colors = {
   aiBubble: "#f1f3f7",
   canvas: "#f6f7fa",
   onPrimary: "#ffffff",
+  // A soft circle on the app blue.
+  onPrimaryFill: "rgba(255, 255, 255, 0.18)",
   error: "#c62828",
   success: "#2e9d5b",
   successFill: "#effaf3",

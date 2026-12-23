@@ -1,12 +1,17 @@
 import { router } from "expo-router";
 import { Pressable, Text } from "react-native";
 
+import {
+  kcalLabel,
+  macrosLabel,
+  mealCountLabel,
+} from "@/components/ui/meal-labels";
 import { colors } from "@/components/ui/theme";
 import type { DayMeal } from "@/lib/data/meal-room";
 import { longDate } from "@/lib/days";
 import { mealTotals } from "@/shared/meal-nutrition";
 
-import { kcalLabel, macrosLabel, mealCount, weekdayDate } from "../format";
+import { weekdayDate } from "../format";
 import { styles } from "../styles";
 import type { WeekDay } from "../weekly-meals-screen";
 
@@ -24,7 +29,7 @@ export function WeekDayHeader({
   const isFuture = state === "future";
   const totals =
     meals && !isFuture ? mealTotals(meals.flatMap((meal) => meal.items)) : null;
-  const count = meals && mealCount(meals.length);
+  const count = meals && mealCountLabel(meals.length);
 
   return (
     <Pressable

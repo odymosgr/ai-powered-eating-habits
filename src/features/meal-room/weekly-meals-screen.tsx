@@ -3,9 +3,9 @@ import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { dayFromParam, oldestDay, useToday, weekOf } from "@/lib/days";
+import { useCompletedDays, useMeals } from "@/lib/meal-queries";
 import { useSignUpDay } from "@/lib/queries";
 
-import { useCompletedDays, useMeals } from "./api";
 import { HOUR_COLUMN, WeekColumns } from "./components/week-columns";
 import { WeekDayHeader } from "./components/week-day-header";
 import { WeekTopBar } from "./components/week-top-bar";

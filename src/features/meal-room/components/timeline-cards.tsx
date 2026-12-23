@@ -2,11 +2,12 @@ import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
+import { kcalLabel, macrosLabel } from "@/components/ui/meal-labels";
 import { colors } from "@/components/ui/theme";
 import type { DayMeal } from "@/lib/data/meal-room";
 import { mealTotals } from "@/shared/meal-nutrition";
 
-import { clockTime, kcalLabel, macrosLabel, timeLabel } from "../format";
+import { clockTime, timeLabel } from "../format";
 import { styles } from "../styles";
 
 // A meal's card on the timeline. Opens its Meal details view.
