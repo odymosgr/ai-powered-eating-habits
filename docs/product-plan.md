@@ -367,8 +367,8 @@ _Notes: p13–14, p29–33._ Mobile first; UX takes priority.
 | Advice bubbles | Animated and floating. Hold → more info and actions (mark done, go to its page). Tap 4× → a fun destruction, replaced by a different bubble. Users do both once at sign-up. Outline colour = source (below) |
 | Dietitian Room | New-session button: gray and locked, with a weekly unlock bar showing the days left; colourful when open |
 | [Meal Logger](../GLOSSARY.md#meals) | Big button beneath the Dietitian Room |
-| [Meal Room](../GLOSSARY.md#meals) | Button next to the Meal Logger ([§8.4](#84-meal-room)) |
-| Completed day | Two buttons in a row, "Mark Yesterday Completed" and "Mark Today Completed", each a ✓ once marked ([§3.5](#35-reminders)) |
+| [Meal Room](../GLOSSARY.md#meals) | Button beneath the Meal Logger, beside the Weight Room ([§8.4](#84-meal-room)) |
+| Completed day | Two tiles in a row, Yesterday and Today, each with its meal count, calories and macros. A tap marks or unmarks the day; a completed one turns light green ([§3.5](#35-reminders)) |
 | Weight Room | Small scale button, two states: logged today or not ([§8.3](#83-weight-room)) |
 | Library | Small book button |
 | Supply | Small cart button, one state |

@@ -1,39 +1,14 @@
 import type { LoggedMeal, LoggedMealItem } from "@/lib/data/meal-log";
-import type { PartOfDay } from "@/shared/part-of-day";
-import type {
-  COMPANY,
-  ParseOutput,
-  PLACES,
-  PORTIONS,
-} from "@/shared/parse-output";
+import { addDays, weekdayName } from "@/lib/days";
+import { contextWords } from "@/shared/context-words";
+import { PART_OF_DAY_LABELS, type PartOfDay } from "@/shared/part-of-day";
+import type { ParseOutput, PORTIONS } from "@/shared/parse-output";
 
 type Question = ParseOutput["questions"][number];
-
-export const PART_OF_DAY_LABELS: Record<PartOfDay, string> = {
-  morning: "Morning",
-  lunchtime: "Lunchtime",
-  afternoon: "Afternoon",
-  evening: "Evening",
-  lateNight: "Late night",
-};
 
 // Answers that set a field are its values ("onTheGo"), shown as words. Other
 // answers are the AI's own words, and numbers stay numbers.
 const WORDS = {
-  place: {
-    home: "Home",
-    work: "Work",
-    restaurant: "Restaurant",
-    onTheGo: "On the go",
-    elsewhere: "Elsewhere",
-  } satisfies Record<(typeof PLACES)[number], string>,
-  company: {
-    alone: "Alone",
-    family: "Family",
-    friends: "Friends",
-    colleagues: "Colleagues",
-    others: "Others",
-  } satisfies Record<(typeof COMPANY)[number], string>,
   partOfDay: {
     now: "Just now",
     ...PART_OF_DAY_LABELS,
@@ -46,9 +21,24 @@ const WORDS = {
   } satisfies Record<(typeof PORTIONS)[number], string>,
 };
 
-// An answer's button, and my bubble once it's picked.
-export function answerLabel(question: Question, value: string): string {
+// The day an answer to the day question means: a days-ago, counted from the
+// day the log was started.
+export function answeredDay(value: string, startDay: string): string {
+  return addDays(startDay, -Number(value));
+}
+
+// An answer's button, and my bubble once it's picked. nameDay says how to name
+// the day an answer to the day question means.
+export function answerLabel(
+  question: Question,
+  value: string,
+  startDay: string,
+  nameDay: (day: string) => string,
+): string {
+  if (question.sets === "day") return nameDay(answeredDay(value, startDay));
   if (question.sets === null || question.sets === "quantity") return value;
+  if (question.sets === "place" || question.sets === "company")
+    return contextWords(question.sets, value)?.answer ?? value;
   const words: Record<string, string> = WORDS[question.sets];
   return words[value] ?? value;
 }
@@ -117,7 +107,8 @@ export function mealAnswers(
                 value,
                 meal.items.find((item) => item.key === question.itemKey),
               )
-            : answerLabel(question, value),
+            : // Looked at on any later day, so never "Today".
+              answerLabel(question, value, meal.startDay, weekdayName),
       },
     ];
   });

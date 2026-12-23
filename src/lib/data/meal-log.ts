@@ -1,6 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import { EATEN_AT_KEY, type ParseOutput } from "@/shared/parse-output";
+import { localDay, localTime } from "@/shared/local-day";
 import type { Nutrition, Portion } from "@/shared/meal-nutrition";
+import type { PartOfDay } from "@/shared/part-of-day";
+import { contextLabel } from "@/shared/replaced-meal";
 
 export type LogMessage = { id: string; text: string };
 export type ParseStatus = "pending" | "parsed" | "failed";
@@ -23,6 +26,14 @@ export type ThreadParse = {
 };
 export type OpenThread = {
   id: string;
+  // The timezone it was started in, and the day it was there: Done counts
+  // days-ago back from it.
+  timezone: string;
+  startDay: string;
+  // The day its meal lands on, whatever the words say; null leaves it to them.
+  pinnedDay: string | null;
+  // The meal Done puts this one in the place of, if any; its day is the pinned one.
+  replacedMealId: string | null;
   parseStatus: ParseStatus;
   messages: LogMessage[];
   // The parses that read the words, oldest first; failed ones are left out.
@@ -35,7 +46,7 @@ export async function getOpenThread(): Promise<OpenThread | null> {
   const { data, error } = await supabase
     .from("log_threads")
     .select(
-      "id, parse_status, log_messages(id, text), thread_parses(id, message_id, output, is_active), thread_choices(parse_id, kind, target_key, value)",
+      "id, timezone, started_at, pinned_day, replaced_meal_event_id, parse_status, log_messages(id, text), thread_parses(id, message_id, output, is_active), thread_choices(parse_id, kind, target_key, value)",
     )
     .eq("state", "open")
     .eq("thread_parses.outcome", "parsed")
@@ -50,6 +61,10 @@ export async function getOpenThread(): Promise<OpenThread | null> {
   if (!data) return null;
   return {
     id: data.id,
+    timezone: data.timezone,
+    startDay: localDay(data.started_at, data.timezone),
+    pinnedDay: data.pinned_day,
+    replacedMealId: data.replaced_meal_event_id,
     // The database's check constraints allow only these.
     parseStatus: data.parse_status as ParseStatus,
     messages: data.log_messages,
@@ -74,6 +89,10 @@ export type NewLogMessage = {
   messageId: string;
   text: string;
   timezone: string;
+  // These two count only when the message starts the thread, and never change.
+  // A replacement must take the replaced meal's day and timezone.
+  pinnedDay: string | null;
+  replacedMealId: string | null;
 };
 
 // Starts the thread too if it's new. Retries reuse both IDs, so a retry whose
@@ -84,6 +103,8 @@ export async function sendLogMessage(message: NewLogMessage): Promise<void> {
     message_id: message.messageId,
     message_text: message.text,
     timezone: message.timezone,
+    pinned_day: message.pinnedDay ?? undefined,
+    replaced_meal_event_id: message.replacedMealId ?? undefined,
   });
 
   if (error) throw error;
@@ -165,6 +186,15 @@ export type LoggedMealItem = {
 };
 export type LoggedMeal = {
   id: string;
+  // The day its log was started: an answer about the day counts back from it.
+  startDay: string;
+  // The calendar day it was eaten, on its own timezone's clock.
+  day: string;
+  timezone: string;
+  // "HH:MM" on that clock, approximate when it came from a part of the day.
+  time: string;
+  partOfDay: PartOfDay | null;
+  isRemoved: boolean;
   name: string;
   // In the parse's order.
   items: LoggedMealItem[];
@@ -175,6 +205,9 @@ export type LoggedMeal = {
     label: string;
     status: "stated" | "inferred";
   }[];
+  // What a replacement keeps, as chip texts, e.g. "At work"; null for none.
+  place: string | null;
+  company: string | null;
   // The active parse's questions, and the answers (or null for a skip) to
   // them and to earlier ones, oldest first: the latest per question wins.
   questions: ParseOutput["questions"];
@@ -191,7 +224,7 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   const { data, error } = await supabase
     .from("meal_events")
     .select(
-      "id, name, comment, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output), thread_choices(kind, target_key, value))",
+      "id, name, comment, eaten_at, timezone, part_of_day, meal_event_removals(id), meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads!meal_events_thread_fkey(started_at, timezone, thread_parses(output), thread_choices(kind, target_key, value))",
     )
     .eq("id", id)
     .eq("log_threads.thread_parses.is_active", true)
@@ -203,14 +236,27 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   if (error) throw error;
   // Done writes a meal only from an active parse, which holds a checked parse
   // output, and a done thread's active parse never changes.
-  const output = data.log_threads?.thread_parses[0]?.output;
-  if (!output) throw new Error(`meal event ${id} has no active parse`);
+  const thread = data.log_threads;
+  const output = thread?.thread_parses[0]?.output;
+  if (!thread || !output)
+    throw new Error(`meal event ${id} has no active parse`);
   const parse = output as ParseOutput;
-  const choices = data.log_threads?.thread_choices ?? [];
+  const choices = thread.thread_choices.map((choice) => ({
+    kind: choice.kind as ChoiceKind,
+    targetKey: choice.target_key,
+    value: choice.value,
+  }));
   const order = parse.items.map((item) => item.key);
   const labels = new Map(parse.items.map((item) => [item.key, item.label]));
   return {
     id: data.id,
+    startDay: localDay(thread.started_at, thread.timezone),
+    day: localDay(data.eaten_at, data.timezone),
+    timezone: data.timezone,
+    time: localTime(data.eaten_at, data.timezone),
+    // The database's check constraint allows only these.
+    partOfDay: data.part_of_day as PartOfDay | null,
+    isRemoved: data.meal_event_removals !== null,
     name: data.name,
     items: data.meal_items
       .map((item) => ({
@@ -244,15 +290,17 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
         status,
       })),
     ],
+    place: contextLabel("place", parse, choices),
+    company: contextLabel("company", parse, choices),
     questions: parse.questions,
     replies: choices
       .filter((choice) => choice.kind === "answer" || choice.kind === "skip")
-      .map((choice) => ({ targetKey: choice.target_key, value: choice.value })),
+      .map(({ targetKey, value }) => ({ targetKey, value })),
     guessChoices: choices.flatMap((choice) =>
       choice.kind === "drop" ||
       choice.kind === "restore" ||
       choice.kind === "lock"
-        ? [{ kind: choice.kind, targetKey: choice.target_key }]
+        ? [{ kind: choice.kind, targetKey: choice.targetKey }]
         : [],
     ),
     comment: data.comment,

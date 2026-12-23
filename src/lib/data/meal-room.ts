@@ -22,7 +22,7 @@ export async function listMeals(from: string, to: string): Promise<DayMeal[]> {
     .from("visible_meal_events")
     .select(
       // Only the parse knows its items' order.
-      "id, day, eaten_time, part_of_day, name, meal_items(key, parent_key, name, quantity, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(items:output->items))",
+      "id, day, eaten_time, part_of_day, name, meal_items(key, parent_key, name, quantity, portion, kcal, protein_g, carbs_g, fat_g), log_threads!meal_events_thread_fkey(thread_parses(items:output->items))",
     )
     .eq("log_threads.thread_parses.is_active", true)
     .gte("day", from)
@@ -105,17 +105,51 @@ export async function markDay(mark: DayMark): Promise<void> {
   if (error) throw error;
 }
 
-export type UnfinishedMeal = { startedAt: string; timezone: string };
+export type MealRemoval = { id: string; mealEventId: string };
+
+// A retry with the same ID changes nothing if its first try landed.
+export async function removeMeal(removal: MealRemoval): Promise<void> {
+  const { error } = await supabase.rpc("remove_meal", {
+    removal_id: removal.id,
+    meal_event_id: removal.mealEventId,
+  });
+
+  // The duplicate key error 23505: the meal was already removed, e.g. on
+  // another phone, so trying again could never help.
+  if (error && error.code !== "23505") throw error;
+}
+
+export type UnfinishedMeal = {
+  startedAt: string;
+  timezone: string;
+  // The day it's pinned to, if it is.
+  pinnedDay: string | null;
+  // When the meal it replaces was eaten, which it's pinned to too; null if none.
+  replaced: { eatenAt: string; partOfDay: PartOfDay | null } | null;
+};
 
 // The open log thread, if there is one: when it was started, and the timezone
 // Done will work its day out in.
 export async function getUnfinishedMeal(): Promise<UnfinishedMeal | null> {
   const { data, error } = await supabase
     .from("log_threads")
-    .select("started_at, timezone")
+    .select(
+      "started_at, timezone, pinned_day, replaced:meal_events!log_threads_replaced_meal_event_fkey(eaten_at, part_of_day)",
+    )
     .eq("state", "open")
     .maybeSingle();
 
   if (error) throw error;
-  return data && { startedAt: data.started_at, timezone: data.timezone };
+  return (
+    data && {
+      startedAt: data.started_at,
+      timezone: data.timezone,
+      pinnedDay: data.pinned_day,
+      replaced: data.replaced && {
+        eatenAt: data.replaced.eaten_at,
+        // The database's check constraint allows only these.
+        partOfDay: data.replaced.part_of_day as PartOfDay | null,
+      },
+    }
+  );
 }

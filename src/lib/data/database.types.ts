@@ -133,6 +133,8 @@ export type Database = {
           id: string;
           parse_requested_at: string;
           parse_status: string;
+          pinned_day: string | null;
+          replaced_meal_event_id: string | null;
           started_at: string;
           state: string;
           timezone: string;
@@ -145,6 +147,8 @@ export type Database = {
           id: string;
           parse_requested_at?: string;
           parse_status?: string;
+          pinned_day?: string | null;
+          replaced_meal_event_id?: string | null;
           started_at?: string;
           state?: string;
           timezone: string;
@@ -156,12 +160,76 @@ export type Database = {
           id?: string;
           parse_requested_at?: string;
           parse_status?: string;
+          pinned_day?: string | null;
+          replaced_meal_event_id?: string | null;
           started_at?: string;
           state?: string;
           timezone?: string;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "log_threads_replaced_meal_event_fkey";
+            columns: ["user_id", "replaced_meal_event_id"];
+            isOneToOne: false;
+            referencedRelation: "meal_events";
+            referencedColumns: ["user_id", "id"];
+          },
+          {
+            foreignKeyName: "log_threads_replaced_meal_event_fkey";
+            columns: ["user_id", "replaced_meal_event_id"];
+            isOneToOne: false;
+            referencedRelation: "visible_meal_events";
+            referencedColumns: ["user_id", "id"];
+          },
+        ];
+      };
+      meal_event_removals: {
+        Row: {
+          id: string;
+          meal_event_id: string;
+          removed_at: string;
+          replacing_thread_id: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id: string;
+          meal_event_id: string;
+          removed_at?: string;
+          replacing_thread_id?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          id?: string;
+          meal_event_id?: string;
+          removed_at?: string;
+          replacing_thread_id?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meal_event_removals_meal_event_fkey";
+            columns: ["user_id", "meal_event_id"];
+            isOneToOne: true;
+            referencedRelation: "meal_events";
+            referencedColumns: ["user_id", "id"];
+          },
+          {
+            foreignKeyName: "meal_event_removals_meal_event_fkey";
+            columns: ["user_id", "meal_event_id"];
+            isOneToOne: true;
+            referencedRelation: "visible_meal_events";
+            referencedColumns: ["user_id", "id"];
+          },
+          {
+            foreignKeyName: "meal_event_removals_replacing_thread_fkey";
+            columns: ["user_id", "replacing_thread_id"];
+            isOneToOne: true;
+            referencedRelation: "log_threads";
+            referencedColumns: ["user_id", "id"];
+          },
+        ];
       };
       meal_events: {
         Row: {
@@ -481,6 +549,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      remove_meal: {
+        Args: { meal_event_id: string; removal_id: string };
+        Returns: undefined;
+      };
       save_thread_parse: {
         Args: {
           error: string;
@@ -499,6 +571,8 @@ export type Database = {
         Args: {
           message_id: string;
           message_text: string;
+          pinned_day?: string;
+          replaced_meal_event_id?: string;
           thread_id: string;
           timezone: string;
         };

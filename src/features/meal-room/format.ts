@@ -1,23 +1,20 @@
-import { startOfDay, addDays } from "@/lib/days";
-import type { Nutrition } from "@/shared/meal-nutrition";
+import type { DayMeal } from "@/lib/data/meal-room";
+import { startOfDay } from "@/lib/days";
+import { PART_OF_DAY_LABELS } from "@/shared/part-of-day";
 
-// "Today", "Yesterday", or the weekday.
-export function dayTitle(day: string, today: string): string {
-  if (day === today) return "Today";
-  if (day === addDays(today, -1)) return "Yesterday";
-  return weekdayName(day);
-}
-
-export function weekdayName(day: string): string {
-  return startOfDay(day).toLocaleDateString("en-US", { weekday: "long" });
-}
-
-// "November 27"
-export function monthDay(day: string): string {
+// "Nov 27"
+export function shortMonthDay(day: string): string {
   return startOfDay(day).toLocaleDateString("en-US", {
-    month: "long",
+    month: "short",
     day: "numeric",
   });
+}
+
+// "Fri 27"
+export function weekdayDate(day: string): string {
+  const date = startOfDay(day);
+  const weekday = date.toLocaleDateString("en-US", { weekday: "short" });
+  return `${weekday} ${date.getDate()}`;
 }
 
 // "Fri, Nov 27"
@@ -35,10 +32,10 @@ export function clockTime(minute: number): string {
   return `${twoDigits(Math.floor(minute / 60) % 24)}:${twoDigits(minute % 60)}`;
 }
 
-export function kcalLabel({ kcal }: Nutrition): string {
-  return `≈ ${Math.round(kcal).toLocaleString("en-US")} kcal`;
-}
+export type MealTime = Pick<DayMeal, "partOfDay" | "minute">;
 
-export function macrosLabel({ proteinG, carbsG, fatG }: Nutrition): string {
-  return `P:${Math.round(proteinG)} C:${Math.round(carbsG)} F:${Math.round(fatG)}`;
+// When a meal was eaten. An approximate time shows as the part of the day it
+// came from.
+export function timeLabel({ partOfDay, minute }: MealTime): string {
+  return partOfDay ? PART_OF_DAY_LABELS[partOfDay] : clockTime(minute);
 }

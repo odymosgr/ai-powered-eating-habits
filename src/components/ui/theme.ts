@@ -17,10 +17,14 @@ export const colors = {
   aiBubble: "#f1f3f7",
   canvas: "#f6f7fa",
   onPrimary: "#ffffff",
+  // A soft circle on the app blue.
+  onPrimaryFill: "rgba(255, 255, 255, 0.18)",
   error: "#c62828",
+  errorOutline: "#f1c4c4",
   success: "#2e9d5b",
   successFill: "#effaf3",
   completedDay: "#e3f6e9",
+  futureDay: "#eeeeee",
 };
 
 // Celebration pieces, e.g. the confetti after a meal is logged.
@@ -34,6 +38,8 @@ export const confettiColors = [
 ];
 
 export const fontSizes = {
+  // Weekly Meals only, where seven columns share the screen.
+  tiny: 11,
   small: 12,
   body: 15,
   button: 17,

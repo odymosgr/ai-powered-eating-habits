@@ -35,3 +35,9 @@ export function mealTotals(items: readonly ScalableItem[]): Nutrition {
   }
   return totals;
 }
+
+export function dayTotals(
+  meals: readonly { items: readonly ScalableItem[] }[],
+): Nutrition {
+  return mealTotals(meals.flatMap((meal) => meal.items));
+}

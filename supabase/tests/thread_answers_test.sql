@@ -1,8 +1,13 @@
 begin;
-select plan(6);
+select plan(11);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'owner@test.local');
+
+-- Done refuses meals outside the week to log, so the test, whose dates are
+-- fixed, sets the day it is.
+create or replace function private.today(timezone text) returns date
+  language sql stable set search_path = '' as $$ select '2026-12-07'::date $$;
 
 -- An open Athens thread of the owner's, started at 21:00 on 7 December, whose
 -- active parse reads "some eggs and rice earlier": eggs and a serving of rice,
@@ -131,6 +136,56 @@ select results_eq(
   $$ select * from pg_temp.eaten_when('01900000-0000-7000-8000-0000000000b3', null) $$,
   $$ values ('2026-12-07 21:00+02'::timestamptz, null::text) $$,
   'Done eats at the log time when the time question is skipped'
+);
+
+-- The day question, for words that point more than a week back: its answer is
+-- a days-ago counted from the day the log was started, whenever it's picked.
+create function pg_temp.eaten_day(thread uuid, answer text, days_ago integer)
+  returns timestamptz
+  language plpgsql
+as $$
+begin
+  perform pg_temp.asked_thread(thread);
+  update public.thread_parses set output = output || jsonb_build_object(
+      'eatenAt', jsonb_build_object('label', 'At 21:00', 'status', 'inferred',
+        'daysAgo', days_ago, 'time', '21:00', 'partOfDay', null),
+      'questions', jsonb_build_array(jsonb_build_object('key', 'eaten-at-day', 'text', 'When did you eat it?',
+        'itemKey', null, 'sets', 'day', 'answers', jsonb_build_array('0', '1', '2', '3', '4', '5', '6'))))
+    where user_id = '11111111-1111-1111-1111-111111111111' and id = thread;
+  if answer is not null then
+    perform pg_temp.choose(thread, thread, 'eaten-at-day', answer);
+  end if;
+  perform pg_temp.done(thread);
+  return (select e.eaten_at from public.meal_events e
+    where e.user_id = '11111111-1111-1111-1111-111111111111' and e.id = thread);
+end;
+$$;
+
+select is(
+  pg_temp.eaten_day('01900000-0000-7000-8000-0000000000d1', '3', 10), '2026-12-04 21:00+02'::timestamptz,
+  'Done applies a day answer as the meal''s days-ago'
+);
+select throws_ok(
+  $$ select pg_temp.eaten_day('01900000-0000-7000-8000-0000000000d2', null, 10) $$,
+  '23514', null,
+  'Done refuses a meal more than a week back whose day wasn''t answered'
+);
+
+-- Midnight passes with the log still open: it's the 8th.
+create or replace function private.today(timezone text) returns date
+  language sql stable set search_path = '' as $$ select '2026-12-08'::date $$;
+select is(
+  pg_temp.eaten_day('01900000-0000-7000-8000-0000000000d3', '0', 10), '2026-12-07 21:00+02'::timestamptz,
+  'after midnight, a day answer still counts from the day the log was started'
+);
+select is(
+  pg_temp.eaten_day('01900000-0000-7000-8000-0000000000d4', '5', 10), '2026-12-02 21:00+02'::timestamptz,
+  'the oldest day still in the week is logged'
+);
+select throws_ok(
+  $$ select pg_temp.eaten_day('01900000-0000-7000-8000-0000000000d5', '6', 10) $$,
+  '23514', null,
+  'Done refuses a day answer that has left the week since the log was started'
 );
 
 select * from finish();

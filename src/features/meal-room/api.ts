@@ -2,42 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 
 import { getLoggedMeal } from "@/lib/data/meal-log";
-import {
-  type DayMark,
-  getUnfinishedMeal,
-  listCompletedDays,
-  listMeals,
-  markDay,
-} from "@/lib/data/meal-room";
-import { phoneTimezone } from "@/lib/days";
+import { getUnfinishedMeal, removeMeal } from "@/lib/data/meal-room";
 import { newId } from "@/lib/ids";
+import { mealRoomKeys } from "@/lib/meal-queries";
+import { type SaveCallbacks, saveRow } from "@/lib/save-row";
 
-// Every key starts with "mealRoom", so a change can refresh them all by that prefix.
-const mealRoomKeys = {
-  meals: (day: string) => ["mealRoom", "meals", day] as const,
-  completedDays: ["mealRoom", "completedDays"] as const,
-  unfinishedMeal: ["mealRoom", "unfinishedMeal"] as const,
-  meal: (id: string) => ["mealRoom", "meal", id] as const,
-};
-
-// The Meal Logger changes all of these while the Meal Room waits under it, so
-// they're read again whenever the screen comes back into focus.
-export function useDayMeals(day: string) {
-  return useQuery({
-    queryKey: mealRoomKeys.meals(day),
-    queryFn: () => listMeals(day, day),
-    subscribed: useIsFocused(),
-  });
-}
-
-export function useCompletedDays(from: string, to: string) {
-  return useQuery({
-    queryKey: [...mealRoomKeys.completedDays, from, to],
-    queryFn: () => listCompletedDays(from, to),
-    subscribed: useIsFocused(),
-  });
-}
-
+// Read again whenever the screen comes back into focus, as useDayMeals is.
 export function useUnfinishedMeal() {
   return useQuery({
     queryKey: mealRoomKeys.unfinishedMeal,
@@ -46,46 +16,30 @@ export function useUnfinishedMeal() {
   });
 }
 
+// Read again on focus too: the meal never changes, but it can be removed.
 export function useMeal(id: string) {
   return useQuery({
     queryKey: mealRoomKeys.meal(id),
     queryFn: () => getLoggedMeal(id),
-    // A meal is written once, by Done, and never changes.
-    staleTime: Infinity,
+    subscribed: useIsFocused(),
   });
 }
 
-type MarkCallbacks = {
-  onSuccess?: () => void;
-  // `retry` saves the same mark again, so one that did land isn't doubled.
-  onError: (retry: () => void) => void;
-};
-
-export function useMarkDay() {
+export function useRemoveMeal() {
   const queryClient = useQueryClient();
-  const refreshCompletedDays = () =>
-    queryClient.invalidateQueries({ queryKey: mealRoomKeys.completedDays });
-  const { mutate, isPending } = useMutation({
-    mutationFn: markDay,
-    // Returning the refetch keeps the mark pending until the day shows it.
-    onSuccess: refreshCompletedDays,
-    // The mark may have landed, with only its reply lost. Not returned: offline,
-    // the refetch retries for seconds, and the failure must show at once.
-    onError: () => {
-      void refreshCompletedDays();
+  const { mutate, isPending, isSuccess } = useMutation({
+    mutationFn: removeMeal,
+    // The day, its totals, its mark and the meal itself. After a failure too:
+    // the removal may have landed, with only its reply lost. Not returned, so
+    // the outcome shows at once.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: mealRoomKeys.all });
     },
   });
 
-  function save(mark: DayMark, { onSuccess, onError }: MarkCallbacks) {
-    mutate(mark, {
-      onSuccess,
-      onError: () => onError(() => save(mark, { onSuccess, onError })),
-    });
+  function remove(mealEventId: string, callbacks: SaveCallbacks) {
+    saveRow(mutate, { id: newId(), mealEventId }, callbacks);
   }
 
-  function mark(day: string, completed: boolean, callbacks: MarkCallbacks) {
-    save({ id: newId(), day, completed, timezone: phoneTimezone() }, callbacks);
-  }
-
-  return { mark, isPending };
+  return { remove, isPending, isSuccess };
 }

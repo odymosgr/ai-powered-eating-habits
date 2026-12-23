@@ -5,6 +5,19 @@ insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'owner@test.local'),
   ('22222222-2222-2222-2222-222222222222', 'other@test.local');
 
+-- Done refuses meals outside the week to log, so the tests, whose dates are
+-- fixed, set the day it is.
+create function pg_temp.set_today(day date)
+  returns void
+  language plpgsql
+as $$
+begin
+  execute format('create or replace function private.today(timezone text) returns date
+    language sql stable set search_path = '''' as $body$ select %L::date $body$', day);
+end;
+$$;
+select pg_temp.set_today('2026-12-07');
+
 -- An open Athens thread, started at `started`, whose active parse eats at `eaten_at`
 -- (the parse output's eatenAt) and holds toast with butter, and a coffee.
 create function pg_temp.parsed_thread(thread uuid, started timestamptz, eaten_at jsonb)
@@ -154,6 +167,7 @@ select results_eq(
   'with nothing giving a time, the meal takes the log time'
 );
 -- Athens left summer time (UTC+3) for UTC+2 on 25 October 2026.
+select pg_temp.set_today('2026-10-26');
 select results_eq(
   $$ select * from pg_temp.eaten_at('01900000-0000-7000-8000-0000000000b4', '2026-10-26 09:00+02',
        '{"label": "2 days ago", "status": "stated", "daysAgo": 2, "time": null, "partOfDay": null}') $$,
@@ -166,6 +180,8 @@ select results_eq(
   $$ values ('2026-10-24 20:00+03'::timestamptz, null::text) $$,
   'a clock time days ago is read on that day''s clock across a daylight-saving change'
 );
+
+select pg_temp.set_today('2026-12-07');
 
 -- Done refuses a thread that isn't parsed.
 select pg_temp.parsed_thread('01900000-0000-7000-8000-0000000000c1', '2026-12-07 10:00+02',

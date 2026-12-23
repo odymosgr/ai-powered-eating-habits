@@ -1,18 +1,27 @@
 // Run by the parse Edge Function, and later by the evals, with the LLM passed in.
 // Imports carry their .ts extension, which Deno requires.
+import { localDay, localTime } from "./local-day.ts";
 import {
   checkParseOutput,
-  isContextQuestion,
+  isCodeOwned,
+  EATEN_AT_DAY_QUESTION_KEY,
   EATEN_AT_KEY,
   EATEN_AT_QUESTION_KEY,
   PARTS_OF_DAY,
   type ParseOutput,
 } from "./parse-output.ts";
 import { SYSTEM_PROMPT } from "./parse-prompt.ts";
+import { PART_OF_DAY_LABELS } from "./part-of-day.ts";
+import type { ReplacedMeal } from "./replaced-meal.ts";
 
 export type ThreadToParse = {
   // IANA, e.g. Europe/Athens.
   timezone: string;
+  // The day the user logs the meal for, "YYYY-MM-DD"; it beats the words. Null
+  // when the words say the day.
+  pinnedDay: string | null;
+  // The meal this one replaces, on the pinned day; null for any other log.
+  replacedMeal: ReplacedMeal | null;
   messages: { id: string; text: string; sentAt: string }[];
   previousParse: ParseOutput | null;
   // The user's choices on earlier parses, oldest first: the latest per key wins.
@@ -48,9 +57,17 @@ export async function parseThread(
   }
 
   const replies = latestReplies(thread.choices);
-  const checked = checkParseOutput(reply, new Set(replies.keys()));
+  const checked = checkParseOutput(reply, {
+    replied: new Set(replies.keys()),
+    isPinned: thread.pinnedDay !== null,
+    replaced: thread.replacedMeal,
+  });
   if (!checked.ok) return { outcome: "failed", error: checked.error };
-  const output = withAnswersKept(checked.output, thread, replies);
+  const output = withAnswersKept(
+    withPinnedDay(checked.output, thread),
+    thread,
+    replies,
+  );
   return { outcome: "parsed", output: withLogTime(output, thread) };
 }
 
@@ -69,7 +86,7 @@ function latestReplies(choices: ThreadChoice[]) {
 // active parse's questions, so an answered question stays in it, whether the
 // AI kept it or code brings it back, as long as what its answer sets is
 // unchanged since the previous parse: had the new words changed it, they win.
-// Place and company are code's, asked afresh under fixed keys.
+// Place, company and day are code's, asked afresh under fixed keys.
 function withAnswersKept(
   output: ParseOutput,
   thread: ThreadToParse,
@@ -102,6 +119,7 @@ function withAnswersKept(
       }
       case "place":
       case "company":
+      case "day":
         return true;
       case null:
         return question.itemKey === null || !!item(output, question.itemKey);
@@ -118,7 +136,7 @@ function withAnswersKept(
     (question) =>
       isAnswered(question) &&
       question.key !== EATEN_AT_QUESTION_KEY &&
-      !isContextQuestion(question) &&
+      !isCodeOwned(question) &&
       !taken.has(question.key) &&
       unchanged(question),
   );
@@ -134,22 +152,80 @@ function allKeys(output: ParseOutput): string[] {
   ];
 }
 
+// Done puts a pinned thread's meal on its pinned day, so the parse says the
+// same: its days-ago and its label name that day, and only today can be "now".
+function withPinnedDay(
+  output: ParseOutput,
+  { pinnedDay, messages, timezone }: ThreadToParse,
+): ParseOutput {
+  if (!pinnedDay) return output;
+  const { eatenAt } = output;
+  const daysAgo = daysBetween(
+    pinnedDay,
+    localDay(messages[0].sentAt, timezone),
+  );
+  const when =
+    eatenAt.time ??
+    (eatenAt.partOfDay && PART_OF_DAY_LABELS[eatenAt.partOfDay]);
+  return {
+    ...output,
+    eatenAt: { ...eatenAt, daysAgo, label: pinnedLabel(pinnedDay, when) },
+    questions:
+      daysAgo === 0 ? output.questions : output.questions.map(withoutNow),
+  };
+}
+
+function withoutNow(question: Question): Question {
+  if (question.sets !== "partOfDay") return question;
+  const answers = question.answers.filter((answer) => answer !== "now");
+  return {
+    ...question,
+    answers: answers.length > 0 ? answers : [...PARTS_OF_DAY],
+  };
+}
+
+// "Thu · Evening"
+function pinnedLabel(pinnedDay: string, when: string | null): string {
+  const weekday = formatDay(pinnedDay, { weekday: "short" });
+  return when ? `${weekday} · ${when}` : weekday;
+}
+
 function promptFor(thread: ThreadToParse): string {
   const words = thread.messages
     .map((m) => `[sent ${localTime(m.sentAt, thread.timezone)}] ${m.text}`)
     .join("\n");
-  // Code adds its question about when afresh to every parse.
+  // Code adds its questions about when afresh to every parse.
   const previous = thread.previousParse
     ? `\n\nThe previous parse of this thread:\n${JSON.stringify({
         ...thread.previousParse,
         questions: thread.previousParse.questions.filter(
-          (q) => q.key !== EATEN_AT_QUESTION_KEY,
+          (q) =>
+            q.key !== EATEN_AT_QUESTION_KEY &&
+            q.key !== EATEN_AT_DAY_QUESTION_KEY,
         ),
       })}\n\nThe user's choices on it, the latest per key:\n${JSON.stringify(
         choicesFor(thread.choices, thread.previousParse),
       )}`
     : "";
-  return `The user's words, oldest first:\n${words}${previous}`;
+  const pinned = thread.pinnedDay
+    ? `The user logs this meal for ${formatDay(thread.pinnedDay, {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      })}.\n\n`
+    : "";
+  return `${pinned}${replacedFacts(thread.replacedMeal)}The user's words, oldest first:\n${words}${previous}`;
+}
+
+function replacedFacts(replaced: ReplacedMeal | null): string {
+  if (!replaced) return "";
+  const { time, partOfDay, place, company } = replaced;
+  const facts = [
+    `Time: ${partOfDay ? PART_OF_DAY_LABELS[partOfDay] : time}`,
+    ...(place ? [`Place: ${place}`] : []),
+    ...(company ? [`Company: ${company}`] : []),
+  ];
+  return `It replaces a meal they logged before, whose facts are:\n${facts.join("\n")}\n\n`;
 }
 
 const CHOICE_WORDS = {
@@ -181,7 +257,8 @@ function choicesFor(choices: ThreadChoice[], previous: ParseOutput) {
 // Only when nothing gives a time does the meal take the log's clock time, as a
 // guess (spec #10, When eaten). A part-of-day question leaves it to the answer.
 // The guess comes with code's own question about when, which the phone asks
-// only if the guess is dropped: skipped, the log time stands.
+// only if the guess is dropped: skipped, the log time stands. While code asks
+// for the day, the guess names only the time.
 function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
   const { eatenAt } = output;
   const asksWhen = output.questions.some((q) => q.sets === "partOfDay");
@@ -190,13 +267,20 @@ function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
   if (!isGuess || eatenAt.partOfDay !== null || asksWhen) return output;
   const time = localTime(thread.messages[0].sentAt, thread.timezone);
   const today = eatenAt.daysAgo === 0;
+  const asksDay = output.questions.some((q) => q.sets === "day");
   return {
     ...output,
     eatenAt: {
       ...eatenAt,
       status: "inferred",
       time,
-      label: today ? "Just now" : `${dayLabel(eatenAt.daysAgo)}, ${time}`,
+      label: today
+        ? "Just now"
+        : thread.pinnedDay
+          ? pinnedLabel(thread.pinnedDay, time)
+          : asksDay
+            ? `At ${time}`
+            : `${dayLabel(eatenAt.daysAgo)}, ${time}`,
     },
     questions: [
       ...output.questions,
@@ -211,13 +295,16 @@ function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
   };
 }
 
-function localTime(instant: string, timezone: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(instant));
+// Days as strings parse as midnight UTC, so UTC reads them back unshifted.
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat("en-US", {
+    ...options,
+    timeZone: "UTC",
+  }).format(new Date(day));
 }
 
 function dayLabel(daysAgo: number): string {

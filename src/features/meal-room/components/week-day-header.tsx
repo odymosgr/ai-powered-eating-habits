@@ -1,0 +1,67 @@
+import { router } from "expo-router";
+import { Pressable, Text } from "react-native";
+
+import {
+  kcalLabel,
+  macrosLabel,
+  mealCountLabel,
+} from "@/components/ui/meal-labels";
+import { colors } from "@/components/ui/theme";
+import type { DayMeal } from "@/lib/data/meal-room";
+import { longDate } from "@/lib/days";
+import { dayTotals } from "@/shared/meal-nutrition";
+
+import { weekdayDate } from "../format";
+import { styles } from "../styles";
+import type { WeekDay } from "../week-day";
+
+// A day's name and totals, on top of its column. Opens it in the Meal Room.
+export function WeekDayHeader({
+  weekDay: { day, state },
+  isToday,
+  meals,
+}: {
+  weekDay: WeekDay;
+  isToday: boolean;
+  // Undefined while they load.
+  meals: DayMeal[] | undefined;
+}) {
+  const isFuture = state === "future";
+  const totals = meals && !isFuture ? dayTotals(meals) : null;
+  const count = meals && mealCountLabel(meals.length);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[
+        longDate(day),
+        state === "completed" && "completed",
+        totals && [count, kcalLabel(totals), macrosLabel(totals)].join(", "),
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      accessibilityHint={
+        isFuture ? undefined : "Opens the day in the Meal Room"
+      }
+      accessibilityState={{ disabled: isFuture }}
+      disabled={isFuture}
+      onPress={() => router.push({ pathname: "/meal-room", params: { day } })}
+      style={({ pressed }) => [
+        styles.weekHeader,
+        styles[`${state}Day`],
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={[styles.bold, isToday && { color: colors.primary }]}>
+        {weekdayDate(day)}
+      </Text>
+      {totals ? (
+        <>
+          <Text style={styles.weekSmall}>{count}</Text>
+          <Text style={styles.weekSmall}>{kcalLabel(totals)}</Text>
+          <Text style={styles.weekSmall}>{macrosLabel(totals)}</Text>
+        </>
+      ) : null}
+    </Pressable>
+  );
+}

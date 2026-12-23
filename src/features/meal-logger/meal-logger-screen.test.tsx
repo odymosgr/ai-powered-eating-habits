@@ -16,6 +16,7 @@ import {
   saveThreadChoices,
   sendLogMessage,
 } from "@/lib/data/meal-log";
+import { phoneTimezone, toDay } from "@/lib/days";
 import type { ParseOutput } from "@/shared/parse-output";
 
 import { MealLoggerScreen } from "./meal-logger-screen";
@@ -38,6 +39,14 @@ jest.mock("./speech", () => ({ listen: jest.fn() }));
 // Toast with butter, and a coffee: 189 kcal, protein 6.3 g, carbs 30 g, fat 5.075 g.
 const breakfast: LoggedMeal = {
   id: "meal-1",
+  startDay: "2026-12-19",
+  day: "2026-12-19",
+  timezone: "Europe/Athens",
+  time: "08:30",
+  partOfDay: null,
+  place: "At home",
+  company: null,
+  isRemoved: false,
   name: "Breakfast",
   items: [
     {
@@ -131,14 +140,47 @@ async function renderScreen(
   return queryClient;
 }
 
+// The screen as its route, for tests of its params.
+const renderFor = (initialUrl: string) => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { gcTime: Infinity },
+    },
+  });
+  return renderRouter(
+    {
+      _layout: () => (
+        <QueryClientProvider client={queryClient}>
+          <Stack />
+        </QueryClientProvider>
+      ),
+      "meal-logger": MealLoggerScreen,
+    },
+    { initialUrl },
+  );
+};
+
+const press = async (name: string) =>
+  // The dialog comes after the screen it covers.
+  userEvent.press((await screen.findAllByRole("button", { name })).at(-1)!);
+
 const field = () => screen.getByPlaceholderText("Two eggs and toast…");
 const sendButton = () => screen.getByRole("button", { name: "Send" });
 const sentMessages = () =>
   jest.mocked(sendLogMessage).mock.calls.map(([message]) => message);
 
+const startedNow = () => ({
+  timezone: phoneTimezone(),
+  startDay: toDay(new Date()),
+});
+
 function threadWith(...texts: string[]): OpenThread {
   return {
     id: "thread-1",
+    ...startedNow(),
+    pinnedDay: null,
+    replacedMealId: null,
     parseStatus: "parsed",
     messages: texts.map((text, i) => ({ id: `message-${i}`, text })),
     // Read, with nothing guessed: the thread is at the confirm step.
@@ -178,6 +220,9 @@ test("with no open thread, asks what you ate", async () => {
 test("reopens the open thread with its words", async () => {
   jest.mocked(getOpenThread).mockResolvedValue({
     id: "thread-1",
+    ...startedNow(),
+    pinnedDay: null,
+    replacedMealId: null,
     parseStatus: "parsed",
     messages: [
       { id: "message-1", text: "Two eggs and toast" },
@@ -213,6 +258,8 @@ test("sending saves the words in a new thread, then shows them as my bubble", as
     messageId: expect.any(String),
     text: "Two eggs and toast",
     timezone: expect.any(String),
+    pinnedDay: null,
+    replacedMealId: null,
   });
   expect(sent.threadId).not.toBe(sent.messageId);
 });
@@ -1882,4 +1929,727 @@ test("up to the 5th Add more, more can be added", async () => {
     await screen.findByText("Type or speak below to add more."),
   ).toBeOnTheScreen();
   expect(field()).toBeOnTheScreen();
+});
+
+describe("a log pinned to a day", () => {
+  // Today is Saturday 19 December 2026.
+  const openedForThursday = "/meal-logger?day=2026-12-17";
+  const openingLine = "Logging a meal for Thursday, December 17";
+  // The one open thread, as the database keeps it.
+  let open: OpenThread | null;
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 19, 21, 0) });
+    open = null;
+    jest.mocked(getOpenThread).mockImplementation(async () => open);
+    jest.mocked(sendLogMessage).mockImplementation(async (message) => {
+      open ??= {
+        ...threadWith(message.text),
+        id: message.threadId,
+        pinnedDay: message.pinnedDay,
+        replacedMealId: message.replacedMealId,
+      };
+    });
+    jest.mocked(abandonLogThread).mockImplementation(async () => {
+      open = null;
+    });
+    jest.mocked(finishLogThread).mockImplementation(async () => {
+      open = null;
+    });
+  });
+
+  const unfinished = () => screen.queryByText("You have an unfinished meal");
+
+  test("opens with its day, and pins the thread to it", async () => {
+    await renderFor(openedForThursday);
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    expect(screen.getByText("What did you eat?")).toBeOnTheScreen();
+    expect(
+      screen.getByText("Thursday, December 17 · new meal"),
+    ).toBeOnTheScreen();
+
+    await say("Pasta");
+
+    expect(await screen.findByText("Pasta")).toBeOnTheScreen();
+    expect(screen.getByText(openingLine)).toBeOnTheScreen();
+    expect(sentMessages()).toEqual([
+      expect.objectContaining({ text: "Pasta", pinnedDay: "2026-12-17" }),
+    ]);
+    // Its own thread isn't an unfinished meal in its way.
+    expect(unfinished()).toBeNull();
+  });
+
+  test("pinned to today, it opens as any other log", async () => {
+    await renderFor("/meal-logger?day=2026-12-19");
+
+    expect(await screen.findByText("Today · new meal")).toBeOnTheScreen();
+    expect(screen.queryByText(/^Logging a meal for/)).toBeNull();
+    await say("Pasta");
+
+    expect(sentMessages()[0].pinnedDay).toBe("2026-12-19");
+  });
+
+  test("a pinned thread reopened from anywhere still says its day", async () => {
+    open = { ...threadWith("Pasta"), pinnedDay: "2026-12-17" };
+    await renderFor("/meal-logger");
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    expect(unfinished()).toBeNull();
+  });
+
+  test("with everything stated, still shows the day it lands on before Done", async () => {
+    const stated: ParseOutput = {
+      ...allStated,
+      eatenAt: { ...allStated.eatenAt, label: "Thu · Evening" },
+    };
+    open = { ...guessingThread([], stated), pinnedDay: "2026-12-17" };
+    await renderFor("/meal-logger");
+
+    expect(await screen.findByText("Thu · Evening")).toBeOnTheScreen();
+    expect(screen.getByText("Here's what I understood:")).toBeOnTheScreen();
+    // Nothing to keep or drop, so Done is there at once.
+    expect(doneButton()).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Lock info" })).toBeNull();
+  });
+
+  test("after Add more, shows when it was eaten again only if that changed", async () => {
+    const at = (label: string): ParseOutput => ({
+      ...allStated,
+      eatenAt: { ...allStated.eatenAt, label },
+    });
+    const twice = (second: string): OpenThread => ({
+      ...threadWith("Toast", "and jam"),
+      pinnedDay: "2026-12-17",
+      parses: [
+        {
+          id: "parse-1",
+          messageId: "message-0",
+          output: at("Thu · Evening"),
+          isActive: false,
+        },
+        {
+          id: "parse-2",
+          messageId: "message-1",
+          output: at(second),
+          isActive: true,
+        },
+      ],
+    });
+    open = twice("Thu · Evening");
+    const view = await renderFor("/meal-logger");
+    expect(await screen.findAllByText("Thu · Evening")).toHaveLength(1);
+    expect(screen.getAllByText("Here's what I understood:")).toHaveLength(1);
+    await view.unmount();
+
+    open = twice("Thu · 20:00");
+    await renderFor("/meal-logger");
+    expect(await screen.findByText("Thu · 20:00")).toBeOnTheScreen();
+    expect(screen.getByText("Thu · Evening")).toBeOnTheScreen();
+  });
+
+  test("Continue keeps the unfinished meal, on its own day", async () => {
+    open = threadWith("Soup");
+    await renderFor(openedForThursday);
+
+    expect(
+      await screen.findByText("You have an unfinished meal"),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("Continue it, or start over?")).toBeOnTheScreen();
+    await press("Continue");
+
+    expect(unfinished()).toBeNull();
+    expect(screen.getByText("Soup")).toBeOnTheScreen();
+    expect(screen.queryByText(openingLine)).toBeNull();
+    expect(abandonLogThread).not.toHaveBeenCalled();
+
+    // Logged today; the next one is too.
+    await press("Done");
+    await press("Log another meal");
+    expect(await screen.findByText("Today · new meal")).toBeOnTheScreen();
+  });
+
+  test("Start over abandons the unfinished meal and starts the pinned one", async () => {
+    open = threadWith("Soup");
+    await renderFor(openedForThursday);
+    await screen.findByText("You have an unfinished meal");
+
+    await press("Start over");
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    expect(abandonLogThread).toHaveBeenCalledWith("thread-1");
+    expect(screen.queryByText("Soup")).toBeNull();
+    await say("Pasta");
+    expect(await screen.findByText("Pasta")).toBeOnTheScreen();
+    expect(sentMessages()[0].pinnedDay).toBe("2026-12-17");
+    expect(unfinished()).toBeNull();
+  });
+
+  test("a Start over that can't be saved says so, and tries again", async () => {
+    open = threadWith("Soup");
+    jest.mocked(abandonLogThread).mockRejectedValueOnce(new Error("offline"));
+    await renderFor(openedForThursday);
+    await screen.findByText("You have an unfinished meal");
+
+    await press("Start over");
+    expect(await screen.findByText("Couldn't save")).toBeOnTheScreen();
+    expect(
+      screen.getByText("Check your internet connection and try again."),
+    ).toBeOnTheScreen();
+    await press("Try again");
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    expect(screen.queryByText("Couldn't save")).toBeNull();
+  });
+
+  test("starting a pinned log over keeps its day", async () => {
+    open = { ...threadWith("Pasta"), pinnedDay: "2026-12-17" };
+    await renderFor("/meal-logger");
+    await screen.findByText("Pasta");
+
+    await press("Start over");
+
+    expect(
+      await screen.findByText("Tap the mic and say it in one sentence"),
+    ).toBeOnTheScreen();
+    expect(screen.getByText(openingLine)).toBeOnTheScreen();
+  });
+
+  const refusal =
+    "A meal can't be logged for Saturday, December 12: only today and the 6 days before can change.";
+
+  test("a day outside the week to log says so, and starts nothing", async () => {
+    await renderFor("/meal-logger?day=2026-12-12");
+
+    expect(await screen.findByText(refusal)).toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText("Two eggs and toast…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Go back" })).toBeOnTheScreen();
+  });
+
+  test("a day outside the week to log leaves the unfinished meal alone", async () => {
+    open = threadWith("Soup");
+    await renderFor("/meal-logger?day=2026-12-12");
+
+    expect(await screen.findByText(refusal)).toBeOnTheScreen();
+    expect(unfinished()).toBeNull();
+    expect(abandonLogThread).not.toHaveBeenCalled();
+  });
+
+  test("a day that leaves the week while the screen is open can't be logged anymore", async () => {
+    await renderFor("/meal-logger?day=2026-12-13");
+    expect(
+      await screen.findByText("Logging a meal for Sunday, December 13"),
+    ).toBeOnTheScreen();
+
+    jest.setSystemTime(new Date(2026, 11, 20, 0, 1));
+    await act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+
+    expect(
+      screen.getByText(
+        "A meal can't be logged for Sunday, December 13: only today and the 6 days before can change.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText("Two eggs and toast…")).toBeNull();
+  });
+
+  test("Log another meal keeps a past day", async () => {
+    await renderFor(openedForThursday);
+    await say("Pasta");
+    await press("Done");
+    await press("Log another meal");
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    await say("Rice");
+    expect(sentMessages()[1].pinnedDay).toBe("2026-12-17");
+  });
+
+  test("Log another meal after one pinned to today leaves the day to the words", async () => {
+    await renderFor("/meal-logger?day=2026-12-19");
+    await say("Pasta");
+    await press("Done");
+    await press("Log another meal");
+    await screen.findByText("Today · new meal");
+    await say("Last night I had pizza");
+
+    expect(sentMessages()[1].pinnedDay).toBeNull();
+  });
+
+  test("names the day by the log's own timezone, not the phone's", async () => {
+    // Already the 20th on Kiritimati, 14 hours ahead of UTC.
+    jest.setSystemTime(new Date("2026-12-19T12:00Z"));
+    open = {
+      ...threadWith("Pasta"),
+      timezone: "Pacific/Kiritimati",
+      pinnedDay: "2026-12-19",
+    };
+    await renderFor("/meal-logger");
+
+    expect(
+      await screen.findByText("Logging a meal for Saturday, December 19"),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText("Saturday, December 19 · new meal"),
+    ).toBeOnTheScreen();
+  });
+
+  test("Done on a day that left the week to log says why, and starts over on today", async () => {
+    open = { ...threadWith("Pasta"), pinnedDay: "2026-12-12" };
+    jest.mocked(finishLogThread).mockRejectedValue(new Error("refused"));
+    await renderFor("/meal-logger");
+
+    await press("Done");
+    expect(
+      await screen.findByText(
+        "This day is more than a week ago, so its meals can't change. Tap Start over.",
+      ),
+    ).toBeOnTheScreen();
+    await press("Start over");
+
+    expect(await screen.findByText("Today · new meal")).toBeOnTheScreen();
+  });
+});
+
+describe("a log that replaces a meal", () => {
+  // Today is Saturday 19 December 2026, in Athens too.
+  const replacingLunch = "/meal-logger?day=2026-12-17&replace=lunch";
+  const openingLine =
+    "Replacing Lunch, eaten Thursday, December 17 · 13:00 · at work · with colleagues";
+  let lunch: LoggedMeal;
+  let open: OpenThread | null;
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date("2026-12-19T12:00Z") });
+    lunch = {
+      ...breakfast,
+      id: "lunch",
+      name: "Lunch",
+      day: "2026-12-17",
+      time: "13:00",
+      place: "At work",
+      company: "With colleagues",
+    };
+    open = null;
+    jest
+      .mocked(getLoggedMeal)
+      .mockImplementation(async (id) => (id === "lunch" ? lunch : breakfast));
+    jest.mocked(getOpenThread).mockImplementation(async () => open);
+    jest.mocked(sendLogMessage).mockImplementation(async (message) => {
+      open ??= {
+        ...threadWith(message.text),
+        id: message.threadId,
+        timezone: message.timezone,
+        pinnedDay: message.pinnedDay,
+        replacedMealId: message.replacedMealId,
+      };
+    });
+    jest.mocked(abandonLogThread).mockImplementation(async () => {
+      open = null;
+    });
+    jest.mocked(finishLogThread).mockImplementation(async () => {
+      open = null;
+    });
+  });
+
+  const replacement = (): OpenThread => ({
+    ...threadWith("Pasta"),
+    timezone: "Europe/Athens",
+    pinnedDay: "2026-12-17",
+    replacedMealId: "lunch",
+  });
+
+  test("opens saying what it replaces, on that meal's day and clock", async () => {
+    lunch = { ...lunch, timezone: "Asia/Tokyo" };
+    await renderFor(replacingLunch);
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    expect(
+      screen.getByText("Thursday, December 17 · new meal"),
+    ).toBeOnTheScreen();
+
+    await say("Pasta");
+
+    expect(await screen.findByText("Pasta")).toBeOnTheScreen();
+    expect(screen.getByText(openingLine)).toBeOnTheScreen();
+    expect(sentMessages()).toEqual([
+      expect.objectContaining({
+        text: "Pasta",
+        pinnedDay: "2026-12-17",
+        replacedMealId: "lunch",
+        timezone: "Asia/Tokyo",
+      }),
+    ]);
+  });
+
+  test("names only what the old meal had, its time as it was given", async () => {
+    lunch = {
+      ...lunch,
+      partOfDay: "lateNight",
+      time: "23:30",
+      place: "Nikos's place",
+      company: null,
+    };
+    await renderFor(replacingLunch);
+
+    expect(
+      await screen.findByText(
+        "Replacing Lunch, eaten Thursday, December 17 · Late night · Nikos's place",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  test("reopened from anywhere, still says so, even if the old meal was removed", async () => {
+    open = replacement();
+    lunch = { ...lunch, isRemoved: true };
+    await renderFor("/meal-logger");
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    expect(screen.queryByText("You have an unfinished meal")).toBeNull();
+  });
+
+  test("asks about an unfinished meal first, and Start over begins the replacement", async () => {
+    open = threadWith("Soup");
+    await renderFor(replacingLunch);
+
+    expect(
+      await screen.findByText("You have an unfinished meal"),
+    ).toBeOnTheScreen();
+    await press("Start over");
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    await say("Pasta");
+    expect(sentMessages()[0].replacedMealId).toBe("lunch");
+  });
+
+  test("Continue leaves the unfinished meal a log of its own", async () => {
+    open = threadWith("Soup");
+    await renderFor(replacingLunch);
+    await press("Continue");
+
+    expect(screen.getByText("Soup")).toBeOnTheScreen();
+    expect(screen.queryByText(openingLine)).toBeNull();
+    await press("Start over");
+    await screen.findByText("Tap the mic and say it in one sentence");
+    await say("Rice");
+
+    expect(sentMessages()[0]).toMatchObject({
+      pinnedDay: null,
+      replacedMealId: null,
+    });
+  });
+
+  test("started over, it still replaces the meal", async () => {
+    open = replacement();
+    await renderFor("/meal-logger");
+    await screen.findByText("Pasta");
+
+    await press("Start over");
+    await screen.findByText("Tap the mic and say it in one sentence");
+    expect(screen.getByText(openingLine)).toBeOnTheScreen();
+    await say("Rice");
+
+    expect(sentMessages()[0]).toMatchObject({
+      text: "Rice",
+      pinnedDay: "2026-12-17",
+      replacedMealId: "lunch",
+    });
+  });
+
+  test("started over once the old meal is gone, it's a log for the day", async () => {
+    open = replacement();
+    await renderFor("/meal-logger");
+    await screen.findByText("Pasta");
+    lunch = { ...lunch, isRemoved: true };
+
+    await press("Start over");
+
+    expect(
+      await screen.findByText("Logging a meal for Thursday, December 17"),
+    ).toBeOnTheScreen();
+    await say("Rice");
+    expect(sentMessages()[0]).toMatchObject({
+      pinnedDay: "2026-12-17",
+      replacedMealId: null,
+    });
+  });
+
+  test("the next meal after Done replaces nothing", async () => {
+    open = replacement();
+    await renderFor("/meal-logger");
+
+    await press("Done");
+    await press("Log another meal");
+
+    expect(
+      await screen.findByText("Logging a meal for Thursday, December 17"),
+    ).toBeOnTheScreen();
+    await say("Rice");
+    expect(sentMessages()[0].replacedMealId).toBeNull();
+  });
+
+  const tooLate =
+    "Lunch, eaten Thursday, December 17, can't be changed: only today and the 6 days before can.";
+  // As the database does: a check it makes fails.
+  const refuse = Object.assign(new Error("refused"), { code: "23514" });
+
+  test("a meal whose day left the week, on its own clock, can't be replaced", async () => {
+    // Still the 23rd in Athens, the week's last day; the 24th on Kiritimati.
+    jest.setSystemTime(new Date("2026-12-23T12:00Z"));
+    lunch = { ...lunch, timezone: "Pacific/Kiritimati" };
+    await renderFor(replacingLunch);
+
+    expect(await screen.findByText(tooLate)).toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText("Two eggs and toast…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Go back" })).toBeOnTheScreen();
+  });
+
+  test("a meal removed elsewhere before the first words are sent is logged for its day instead", async () => {
+    await renderFor(replacingLunch);
+    await screen.findByText(openingLine);
+    lunch = { ...lunch, isRemoved: true };
+    jest.mocked(sendLogMessage).mockRejectedValueOnce(refuse);
+
+    await say("Pasta");
+
+    expect(await screen.findByText("Pasta")).toBeOnTheScreen();
+    expect(
+      screen.getByText("Logging a meal for Thursday, December 17"),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(openingLine)).toBeNull();
+    const [refused, resent] = sentMessages();
+    expect(refused.replacedMealId).toBe("lunch");
+    expect(resent).toEqual({ ...refused, replacedMealId: null });
+  });
+
+  test("a refused replacement whose day left the week says why, without a Retry", async () => {
+    await renderFor(replacingLunch);
+    await screen.findByText(openingLine);
+    // The database's clock is ahead of the phone's.
+    jest.mocked(sendLogMessage).mockRejectedValue(refuse);
+
+    await say("Pasta");
+
+    expect(await screen.findByText(tooLate)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Go back" })).toBeOnTheScreen();
+    expect(sendLogMessage).toHaveBeenCalledTimes(1);
+  });
+
+  test("a meal removed elsewhere, its day out of the week too, starts nothing", async () => {
+    await renderFor(replacingLunch);
+    await screen.findByText(openingLine);
+    lunch = { ...lunch, isRemoved: true };
+    jest.mocked(sendLogMessage).mockRejectedValue(refuse);
+    // Midnight passes with the words typed: the 17th is out, in Athens too.
+    await userEvent.type(field(), "Pasta");
+    jest.setSystemTime(new Date("2026-12-24T12:00Z"));
+    await userEvent.press(sendButton());
+
+    expect(
+      await screen.findByText(
+        "A meal can't be logged for Thursday, December 17: only today and the 6 days before can change.",
+      ),
+    ).toBeOnTheScreen();
+    expect(sendLogMessage).toHaveBeenCalledTimes(1);
+  });
+
+  test("a replacement that fails to send for another reason keeps its Retry", async () => {
+    await renderFor(replacingLunch);
+    await screen.findByText(openingLine);
+    jest.mocked(sendLogMessage).mockRejectedValueOnce(new Error("offline"));
+
+    await say("Pasta");
+    expect(
+      await screen.findByText("Couldn't save that. Tap Retry."),
+    ).toBeOnTheScreen();
+    await press("Retry");
+
+    expect(await screen.findByText("Pasta")).toBeOnTheScreen();
+    const [first, retry] = sentMessages();
+    expect(retry).toEqual(first);
+    expect(screen.getByText(openingLine)).toBeOnTheScreen();
+  });
+
+  test("says so when the old meal can't load, instead of logging a second one", async () => {
+    jest.mocked(getLoggedMeal).mockRejectedValue(new Error("offline"));
+    await renderFor(replacingLunch);
+
+    expect(
+      await screen.findByText("Couldn't load your meal log."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText("Two eggs and toast…")).toBeNull();
+  });
+});
+
+describe("a log whose words point more than a week back", () => {
+  const dayQuestion: ParseOutput["questions"][number] = {
+    key: "eaten-at-day",
+    text: "A meal can't be logged more than a week ago. When did you eat it?",
+    itemKey: null,
+    sets: "day",
+    answers: ["0", "1", "2", "3", "4", "5", "6"],
+  };
+  const tooOld: ParseOutput = {
+    ...allStated,
+    eatenAt: { ...allStated.eatenAt, daysAgo: 10 },
+    questions: [dayQuestion],
+  };
+  // Started in Athens on Saturday 19 December 2026.
+  const startedOnSaturday = (
+    choices: OpenThread["choices"] = [],
+    output = tooOld,
+  ): OpenThread => ({
+    ...askingThread(choices, output),
+    timezone: "Europe/Athens",
+    startDay: "2026-12-19",
+  });
+  const openAt = async (now: string, thread: OpenThread) => {
+    jest.useFakeTimers({ now: new Date(now) });
+    jest.mocked(getOpenThread).mockResolvedValue(thread);
+    await renderScreen();
+    await screen.findByText("Start over");
+  };
+  const days = () =>
+    screen
+      .getAllByRole("button", { name: /day$/ })
+      .map((button) => button.props.accessibilityLabel);
+
+  test("asks which day, by name, and saves the one tapped", async () => {
+    await openAt("2026-12-19T21:00+02:00", startedOnSaturday());
+
+    expect(await screen.findByText(dayQuestion.text)).toBeOnTheScreen();
+    expect(days()).toEqual([
+      "Today",
+      "Yesterday",
+      "Thursday",
+      "Wednesday",
+      "Tuesday",
+      "Monday",
+      "Sunday",
+    ]);
+    // Without a day, Done would refuse the meal.
+    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+
+    await press("Thursday");
+
+    expect(savedChoices()).toEqual([
+      [
+        expect.objectContaining({
+          kind: "answer",
+          targetKey: "eaten-at-day",
+          value: "2",
+        }),
+      ],
+    ]);
+  });
+
+  test("after midnight, names the same days from the new today, without the one that left the week", async () => {
+    await openAt("2026-12-20T00:10+02:00", startedOnSaturday());
+
+    await screen.findByText(dayQuestion.text);
+    expect(days()).toEqual([
+      "Yesterday",
+      "Friday",
+      "Thursday",
+      "Wednesday",
+      "Tuesday",
+      "Monday",
+    ]);
+
+    await press("Yesterday");
+
+    // Saturday, the day the log was started.
+    expect(savedChoices()[0][0].value).toBe("0");
+  });
+
+  test("goes by the log's timezone, not the phone's", async () => {
+    // Already the 20th on Kiritimati, 14 hours ahead of UTC.
+    await openAt("2026-12-19T12:00Z", {
+      ...startedOnSaturday(),
+      timezone: "Pacific/Kiritimati",
+    });
+
+    await screen.findByText(dayQuestion.text);
+    expect(days()[0]).toBe("Yesterday");
+  });
+
+  test("an answer given before midnight keeps its day", async () => {
+    await openAt(
+      "2026-12-20T00:10+02:00",
+      startedOnSaturday([answered("eaten-at-day", "0")]),
+    );
+
+    expect(await screen.findByText("Yesterday")).toBeOnTheScreen();
+  });
+
+  test("a log too old for any of its days says so", async () => {
+    await openAt("2026-12-26T09:00+02:00", startedOnSaturday());
+
+    expect(
+      await screen.findByText(
+        "This log was started more than a week ago, so it can't be finished. Tap Start over.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryAllByRole("button", { name: /day$/ })).toEqual([]);
+  });
+
+  const leftTheWeek =
+    "This meal was eaten more than a week ago, so it can't be logged anymore. Tap Start over.";
+  const tryAgain = "Couldn't finish the log. Tap Done to try again.";
+  const eaten = (daysAgo: number): ParseOutput => ({
+    ...allStated,
+    eatenAt: { ...allStated.eatenAt, daysAgo },
+  });
+
+  test.each([
+    ["words", startedOnSaturday([], eaten(3)), leftTheWeek],
+    ["words still in the week", startedOnSaturday([], eaten(2)), tryAgain],
+    [
+      "day answer",
+      startedOnSaturday([answered("eaten-at-day", "3")]),
+      leftTheWeek,
+    ],
+    [
+      "day answer still in the week",
+      startedOnSaturday([answered("eaten-at-day", "2")]),
+      tryAgain,
+    ],
+  ])(
+    "4 days on, a refused Done says why, going by the %s",
+    async (_, thread, message) => {
+      jest.mocked(finishLogThread).mockRejectedValue(new Error("refused"));
+      await openAt("2026-12-23T09:00+02:00", thread);
+
+      await press("Done");
+
+      expect(await screen.findByText(message)).toBeOnTheScreen();
+    },
+  );
+
+  test("the meal card names the day answered beside the guessed time", async () => {
+    jest.mocked(getLoggedMeal).mockResolvedValue({
+      ...breakfast,
+      context: [
+        {
+          key: "eaten-at",
+          kind: "eatenAt",
+          label: "At 21:00",
+          status: "inferred",
+        },
+      ],
+      questions: [dayQuestion],
+      replies: [{ targetKey: "eaten-at-day", value: "0" }],
+    });
+    await openAt(
+      "2026-12-19T21:00+02:00",
+      startedOnSaturday([answered("eaten-at-day", "0")]),
+    );
+
+    await press("Done");
+
+    expect(
+      await screen.findByLabelText("At 21:00, Saturday"),
+    ).toBeOnTheScreen();
+  });
 });

@@ -4,17 +4,26 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { Dialog, type DialogContent } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
+import { outsideWeekDialog } from "@/components/ui/outside-week";
 import { colors } from "@/components/ui/theme";
 import type { DayMeal, UnfinishedMeal } from "@/lib/data/meal-room";
-import { dayFromParam, oldestDay, useToday } from "@/lib/days";
+import {
+  dayFromParam,
+  isInWeekToLog,
+  oldestDay,
+  todayNow,
+  useToday,
+} from "@/lib/days";
+import { useCompletedDays, useDayMeals } from "@/lib/meal-queries";
 import { useSignUpDay } from "@/lib/queries";
 
-import { useCompletedDays, useDayMeals, useUnfinishedMeal } from "./api";
+import { useUnfinishedMeal } from "./api";
 import { clockIn } from "./clock-in";
 import { BodyweightPill } from "./components/bodyweight-pill";
 import { DayBar } from "./components/day-bar";
 import { DayNav } from "./components/day-nav";
 import { Timeline, type TimelineEntry } from "./components/timeline";
+import { WeekPill } from "./components/week-pill";
 import { styles } from "./styles";
 
 export function MealRoomScreen() {
@@ -47,6 +56,7 @@ export function MealRoomScreen() {
         <DayNav day={day} oldest={oldest} today={today} />
         <View style={styles.pills}>
           <BodyweightPill day={day} />
+          <WeekPill />
         </View>
         {/* The unfinished meal is null when there is none. Data already on
             screen stays when a refetch fails. */}
@@ -62,7 +72,9 @@ export function MealRoomScreen() {
           <Text style={styles.empty}>Loading…</Text>
         )}
         <View style={styles.actions}>
-          {day === today ? <LogButton /> : null}
+          {isInWeekToLog(day, today) ? (
+            <LogButton day={day} showDialog={setDialog} />
+          ) : null}
           <View style={styles.placeholder}>
             <Text style={styles.placeholderText}>
               Your dietitian&apos;s take on your whole day will appear here.
@@ -84,8 +96,9 @@ export function MealRoomScreen() {
   );
 }
 
-// The day's meals, and the unfinished one if it was started that day, in time
-// order. Meals at the same minute keep the order they were logged in.
+// The day's meals, and the unfinished one on its pinned day, else the day it
+// was started, in time order. One that replaces a meal sits at that meal's
+// time. Meals at the same minute keep the order they were logged in.
 function entriesOf(
   day: string,
   meals: DayMeal[],
@@ -93,15 +106,18 @@ function entriesOf(
 ): TimelineEntry[] {
   const entries: TimelineEntry[] = meals.map((meal) => ({
     minute: meal.minute,
+    partOfDay: meal.partOfDay,
     meal,
   }));
   if (unfinished) {
-    const started = clockIn(
-      new Date(unfinished.startedAt),
-      unfinished.timezone,
-    );
-    if (started.day === day) {
-      entries.push({ minute: started.minute, meal: "unfinished" });
+    const { startedAt, timezone, pinnedDay, replaced } = unfinished;
+    const at = clockIn(replaced?.eatenAt ?? startedAt, timezone);
+    if ((pinnedDay ?? at.day) === day) {
+      entries.push({
+        minute: at.minute,
+        partOfDay: replaced?.partOfDay ?? null,
+        meal: "unfinished",
+      });
     }
   }
   return entries.sort((a, b) => a.minute - b.minute);
@@ -114,12 +130,26 @@ function DayMeals({ entries }: { entries: TimelineEntry[] }) {
   return <Timeline entries={entries} />;
 }
 
-function LogButton() {
+// Logs for the day on screen, whatever the words say (plan §3.3).
+function LogButton({
+  day,
+  showDialog,
+}: {
+  day: string;
+  showDialog: (content: DialogContent) => void;
+}) {
+  // Midnight may have passed since the screen last looked.
+  function log() {
+    if (isInWeekToLog(day, todayNow()))
+      router.push({ pathname: "/meal-logger", params: { day } });
+    else showDialog(outsideWeekDialog(day));
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Log a meal"
-      onPress={() => router.push("/meal-logger")}
+      onPress={log}
       style={({ pressed }) => [styles.logButton, pressed && styles.pressed]}
     >
       <Icon name="mic" color={colors.onPrimary} />

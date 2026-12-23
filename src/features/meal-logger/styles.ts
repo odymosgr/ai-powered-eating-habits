@@ -17,7 +17,7 @@ export const styles = StyleSheet.create({
   body: { fontSize: fontSizes.body, color: colors.text },
   error: { fontSize: fontSizes.body, color: colors.error },
   dimmed: { opacity: 0.4 },
-  message: { padding: 24 },
+  message: { padding: 24, gap: 16 },
 
   // Screen
   screen: { flex: 1, backgroundColor: colors.background },

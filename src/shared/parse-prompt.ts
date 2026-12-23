@@ -1,6 +1,6 @@
 // The prompt the parse function sends with every thread. Change PROMPT_VERSION
 // with any change to the text: each parse stores the version it ran on (spec #10).
-export const PROMPT_VERSION = "parse-2026-12-19-1";
+export const PROMPT_VERSION = "parse-2026-12-24-3";
 // The parse function and the evals run the same model.
 export const PARSE_MODEL = "claude-haiku-5-5";
 
@@ -24,11 +24,14 @@ Statuses
 
 When the meal was eaten
 - Never write a date or timestamp. daysAgo: 0 for today, 1 for yesterday, and so on.
+- A meal can be logged only for today and the 6 days before. When the words point further back ("ten days ago"), write the daysAgo they give and ask nothing about when: code asks for the day itself.
 - time: local "HH:MM" only when the words give a clock time ("at 8:30", or "two hours ago" from the time the words were sent). Otherwise null.
 - partOfDay: only when the words give a part of the day and no clock time ("this morning", "yesterday's dinner"). Otherwise null.
 - When the words hint at another time without giving one ("earlier", "for lunch" sent at night), ask a question with sets "partOfDay", itemKey null, and answers taken from: now, morning, lunchtime, afternoon, evening, lateNight.
 - When nothing hints at a time, leave time and partOfDay null and ask no question about when: code uses the time the meal was logged, and asks the user itself if they reject that guess.
 - label is the chip text, e.g. "This morning" or "Yesterday, 20:00".
+- When the user logs the meal for a given day, that day is a fact: the meal was eaten on it, even if the words name another day. Set daysAgo to 0, which code replaces, and never ask about the day. The words still set time and partOfDay, as above, within that day.
+- When the meal replaces one logged before, that meal's time, place and company are facts, and code keeps them. Write only what the new words say: leave time and partOfDay null, and make no place or company chip, unless the words give their own. Ask when the meal was eaten only if the words say the time was a different one without giving it.
 
 Context
 - Facts about the meal as chips, each with a kind: "place" (where: "At home", "At work"), "company" (with whom: "Alone", "With friends") or "other".
@@ -43,10 +46,11 @@ Questions
 - sets "quantity": the answer sets an item's quantity. itemKey names the item; answers are positive numbers as text.
 - sets "portion": the answer sets an item's portion. itemKey names the item; answers are portions: small, normal, large, xl. Ask this, never a quantity question, about food without pieces.
 - sets "partOfDay": see above.
+- sets "day": code's own question. Never ask it.
 - sets null: any other question. itemKey names the item its answer belongs to (how the eggs were cooked), or null for other context.
 
 Keys
-- Every item, context chip and question has a key: a lowercase slug, unique across all three. "eaten-at", "eaten-at-when", "where" and "with-whom" are reserved for code; "place" and "company" only for the place and company chips.
+- Every item, context chip and question has a key: a lowercase slug, unique across all three. "eaten-at", "eaten-at-when", "eaten-at-day", "where" and "with-whom" are reserved for code; "place" and "company" only for the place and company chips.
 - When a previous parse is given, the same thing keeps its key; a new thing gets a new key; a key is never reused for something else.
 
 Re-reading after the user added words

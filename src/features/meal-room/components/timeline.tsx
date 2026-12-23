@@ -3,12 +3,12 @@ import { View, Text } from "react-native";
 
 import type { DayMeal } from "@/lib/data/meal-room";
 
-import { clockTime } from "../format";
+import { clockTime, type MealTime } from "../format";
 import { styles } from "../styles";
 import { groupByMinute, layoutTimeline } from "../timeline-layout";
 import { MealEventCard, UnfinishedCard } from "./timeline-cards";
 
-export type TimelineEntry = { minute: number; meal: DayMeal | "unfinished" };
+export type TimelineEntry = MealTime & { meal: DayMeal | "unfinished" };
 
 // A card's likely height, until it's measured.
 const CARD_HEIGHT = 60;
@@ -58,9 +58,9 @@ export function Timeline({ entries }: { entries: TimelineEntry[] }) {
           }}
           style={[styles.group, { top: centres[i] - heightOf(group) / 2 }]}
         >
-          {group.entries.map(({ minute, meal }) =>
+          {group.entries.map(({ meal, ...time }) =>
             meal === "unfinished" ? (
-              <UnfinishedCard key="unfinished" minute={minute} />
+              <UnfinishedCard key="unfinished" time={time} />
             ) : (
               <MealEventCard key={meal.id} meal={meal} />
             ),
