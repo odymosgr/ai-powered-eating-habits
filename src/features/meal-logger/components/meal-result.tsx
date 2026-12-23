@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   Animated,
@@ -194,6 +195,16 @@ export function MealResult({
           style={styles.primaryButton}
         >
           <Text style={styles.primaryButtonText}>Log another meal</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => router.back()}
+          style={[styles.primaryButton, styles.backButton]}
+        >
+          <Text style={[styles.primaryButtonText, styles.backButtonText]}>
+            Go back
+          </Text>
         </Pressable>
       </View>
     </Animated.View>

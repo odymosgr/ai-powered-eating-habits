@@ -61,7 +61,9 @@ export function MealCard({ meal }: { meal: LoggedMeal }) {
         </View>
       ))}
       <View style={[styles.section, styles.totals]}>
-        <Text style={styles.kcal}>≈ {Math.round(totals.kcal)} kcal</Text>
+        <Text style={styles.kcal}>
+          ≈ {Math.round(totals.kcal).toLocaleString("en-US")} kcal
+        </Text>
         <Text style={styles.body}>
           Protein {Math.round(totals.proteinG)} g · Carbs{" "}
           {Math.round(totals.carbsG)} g · Fat {Math.round(totals.fatG)} g

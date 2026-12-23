@@ -8,10 +8,11 @@ test("shows the 'Today is:' label", async () => {
   expect(screen.getByText("Today is:")).toBeOnTheScreen();
 });
 
-test("links to the Meal Logger above the Weight Room", async () => {
+test("links to the Meal Logger, the Meal Room and the Weight Room", async () => {
   await render(<DayScreen />);
 
-  const [first, second] = screen.getAllByRole("link");
+  const [first, second, third] = screen.getAllByRole("link");
   expect(first).toHaveTextContent("Meal Logger");
-  expect(second).toHaveTextContent("Weight Room");
+  expect(second).toHaveTextContent("Meal Room");
+  expect(third).toHaveTextContent("Weight Room");
 });

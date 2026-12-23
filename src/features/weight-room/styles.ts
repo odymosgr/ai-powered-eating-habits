@@ -157,9 +157,13 @@ export const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.muted,
   },
-  letter: { fontSize: fontSizes.body, fontWeight: "700", color: colors.text },
-  readOnlyLetter: {
-    fontSize: fontSizes.body,
+  dayLabel: {
+    fontSize: fontSizes.small,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  readOnlyDayLabel: {
+    fontSize: fontSizes.small,
     fontWeight: "400",
     color: colors.readOnly,
   },

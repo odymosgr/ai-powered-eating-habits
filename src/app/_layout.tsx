@@ -26,6 +26,11 @@ export default function RootLayout() {
             options={{ title: "Today", headerRight: () => <SignOutButton /> }}
           />
           <Stack.Screen name="meal-logger" options={{ title: "Meal Logger" }} />
+          <Stack.Screen name="meal-room" options={{ title: "Meal Room" }} />
+          <Stack.Screen
+            name="meal-details"
+            options={{ title: "", headerBackButtonDisplayMode: "minimal" }}
+          />
           <Stack.Screen name="weight-room" options={{ title: "Weight Room" }} />
         </Stack.Protected>
         <Stack.Protected guard={!isSignedIn}>

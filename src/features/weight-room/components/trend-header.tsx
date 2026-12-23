@@ -5,7 +5,7 @@ import type { Bodyweight } from "@/lib/data/bodyweight";
 import { startOfDay } from "@/lib/days";
 
 import { recentTrend, weekLabel, weeklyTrend } from "../bodyweights";
-import { Arrow } from "./chevron";
+import { Arrow } from "./arrow";
 import { styles } from "../styles";
 
 export function TrendHeader({

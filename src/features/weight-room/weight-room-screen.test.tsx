@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderRouter } from "expo-router/testing-library";
 import {
-  render,
   screen,
   userEvent,
   waitFor,
@@ -37,7 +37,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-async function renderScreen() {
+async function renderScreen(initialUrl = "/weight-room") {
   // With gcTime Infinity, TanStack schedules no cleanup timer to outlive the test.
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -45,10 +45,15 @@ async function renderScreen() {
       mutations: { gcTime: Infinity },
     },
   });
-  await render(
-    <QueryClientProvider client={queryClient}>
-      <WeightRoomScreen />
-    </QueryClientProvider>,
+  await renderRouter(
+    {
+      "weight-room": () => (
+        <QueryClientProvider client={queryClient}>
+          <WeightRoomScreen />
+        </QueryClientProvider>
+      ),
+    },
+    { initialUrl },
   );
 }
 
@@ -91,6 +96,24 @@ test("shows today's bodyweight", async () => {
   await renderScreen();
 
   expect(await dayButton("Friday, November 27, 80.5 kg")).toBeOnTheScreen();
+});
+
+test.each([
+  ["2026-11-15", "Monday, November 9, 82 kg", "a Sunday, its week's last day"],
+  ["2026-11-09", "Monday, November 9, 82 kg", "a Monday, its week's first day"],
+  ["2027-01-01", "Friday, November 27, 80.5 kg", "a day ahead"],
+  ["nonsense", "Friday, November 27, 80.5 kg", "something that isn't a day"],
+])("opened with the day %s, shows %s (%s)", async (day, shown) => {
+  jest
+    .mocked(listBodyweights)
+    .mockResolvedValue([
+      bodyweight("2026-11-09", 82),
+      bodyweight("2026-11-27", 80.5),
+    ]);
+  await renderScreen(`/weight-room?day=${day}`);
+
+  // By label: a day over a week old isn't a button.
+  expect(await screen.findByLabelText(shown)).toBeOnTheScreen();
 });
 
 test("says so when the bodyweights can't load", async () => {
@@ -365,7 +388,7 @@ describe("confirmation pop-ups", () => {
 });
 
 describe("week chart", () => {
-  test("shows a bar per day of the current week, '?' for a missing day, and only the letter for days ahead", async () => {
+  test("shows a bar per day of the current week, '?' for a missing day, and only the letter and date for days ahead", async () => {
     jest
       .mocked(listBodyweights)
       .mockResolvedValue([
@@ -378,7 +401,7 @@ describe("week chart", () => {
 
     const monday = await dayButton("Monday, November 23, 80 kg");
     expect(within(monday).getByText("80")).toBeOnTheScreen();
-    expect(within(monday).getByText("M")).toBeOnTheScreen();
+    expect(within(monday).getByText("M · 23")).toBeOnTheScreen();
     const tuesday = await dayButton("Tuesday, November 24, no bodyweight");
     expect(within(tuesday).getByText("?")).toBeOnTheScreen();
     expect(
@@ -392,19 +415,20 @@ describe("week chart", () => {
     expect(
       screen.queryByRole("button", { name: /Saturday|Sunday/ }),
     ).toBeNull();
-    expect(screen.getAllByText("S")).toHaveLength(2);
+    expect(screen.getByText("S · 28")).toBeOnTheScreen();
+    expect(screen.getByText("S · 29")).toBeOnTheScreen();
   });
 
-  test("editable days have a thick black letter; days ahead a thinner gray one", async () => {
+  test("editable days have a thick black label; days ahead a thinner gray one", async () => {
     jest.mocked(listBodyweights).mockResolvedValue([]);
     await renderScreen();
 
     const friday = await dayButton("Friday, November 27, no bodyweight");
-    expect(within(friday).getByText("F")).toHaveStyle({
+    expect(within(friday).getByText("F · 27")).toHaveStyle({
       fontWeight: "700",
       color: "#111111",
     });
-    for (const letter of screen.getAllByText("S")) {
+    for (const letter of screen.getAllByText(/^S · /)) {
       expect(letter).toHaveStyle({ fontWeight: "400", color: "#9e9e9e" });
     }
   });
@@ -446,7 +470,7 @@ describe("week chart", () => {
     jest.mocked(listBodyweights).mockResolvedValue([]);
     await renderScreen();
 
-    await userEvent.press((await screen.findAllByText("S"))[0]);
+    await userEvent.press(await screen.findByText("S · 28"));
 
     expect(screen.queryByPlaceholderText("Weight in kg")).toBeNull();
   });
@@ -759,7 +783,7 @@ describe("week picker", () => {
     expect(screen.queryByText("90")).toBeNull();
     const monday = screen.getByLabelText("Monday, November 16, 78 kg");
     expect(within(monday).getByText("78")).toBeOnTheScreen();
-    expect(within(monday).getByText("M")).toHaveStyle({
+    expect(within(monday).getByText(/^M · /)).toHaveStyle({
       fontWeight: "400",
       color: "#9e9e9e",
     });

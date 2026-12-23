@@ -1,10 +1,10 @@
 import { Pressable, Text, View } from "react-native";
 
+import { ChevronButton } from "@/components/ui/chevron-button";
 import type { Bodyweight } from "@/lib/data/bodyweight";
 import { addDays } from "@/lib/days";
 
 import { pickerCards, type WeekCard } from "../bodyweights";
-import { Chevron } from "./chevron";
 import { styles } from "../styles";
 
 export function WeekPicker({
@@ -24,7 +24,8 @@ export function WeekPicker({
 
   return (
     <View style={styles.picker}>
-      <Arrow
+      <ChevronButton
+        style={styles.arrow}
         label="Previous week"
         direction="left"
         disabled={selected <= first}
@@ -38,7 +39,8 @@ export function WeekPicker({
           onPress={() => onSelect(card.monday)}
         />
       ))}
-      <Arrow
+      <ChevronButton
+        style={styles.arrow}
         label="Next week"
         direction="right"
         disabled={selected >= current}
@@ -89,35 +91,6 @@ function Card({
       <Text style={card.isLocked ? styles.lockedLabel : styles.cardLabel}>
         {card.label.week}
       </Text>
-    </Pressable>
-  );
-}
-
-function Arrow({
-  label,
-  direction,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  direction: "left" | "right";
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={8}
-      style={({ pressed }) => [
-        styles.arrow,
-        (pressed || disabled) && styles.dimmed,
-      ]}
-    >
-      <Chevron direction={direction} size={28} />
     </Pressable>
   );
 }

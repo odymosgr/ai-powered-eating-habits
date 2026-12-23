@@ -1,0 +1,162 @@
+import { StyleSheet } from "react-native";
+
+import { colors, fontSizes } from "@/components/ui/theme";
+
+const AXIS_LEFT = 52;
+const AXIS_WIDTH = 2;
+const DOT = 10;
+
+export const styles = StyleSheet.create({
+  // Shared
+  small: { fontSize: fontSizes.small, color: colors.muted },
+  body: { fontSize: fontSizes.body, color: colors.text },
+  bold: { fontSize: fontSizes.body, fontWeight: "600", color: colors.text },
+  pressed: { opacity: 0.5 },
+  // A line in place of the meals.
+  empty: {
+    fontSize: fontSizes.body,
+    color: colors.muted,
+    textAlign: "center",
+    marginVertical: 40,
+  },
+  error: {
+    fontSize: fontSizes.body,
+    color: colors.error,
+    textAlign: "center",
+    marginVertical: 40,
+  },
+
+  // Meal Room
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: 16, paddingBottom: 24 },
+  nav: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  navArrow: { padding: 10 },
+  navDay: { alignItems: "center" },
+  dayTitle: {
+    fontSize: fontSizes.title,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  pills: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 10,
+  },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: colors.background,
+  },
+  actions: { gap: 14, marginTop: 28 },
+  logButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 14,
+    paddingVertical: 14,
+    backgroundColor: colors.primary,
+  },
+  logText: {
+    fontSize: fontSizes.button,
+    fontWeight: "600",
+    color: colors.onPrimary,
+  },
+  placeholder: {
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 14,
+  },
+  placeholderText: {
+    fontSize: fontSizes.small,
+    color: colors.muted,
+    textAlign: "center",
+  },
+  bar: {
+    // Keeps its height while the totals load.
+    minHeight: 72,
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  totalKcal: {
+    fontSize: fontSizes.title,
+    fontWeight: "700",
+    color: colors.text,
+  },
+
+  // Timeline
+  timeline: { marginTop: 12 },
+  gridLine: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    borderTopWidth: 1,
+    borderTopColor: colors.gridLine,
+  },
+  hour: {
+    width: AXIS_LEFT - 8,
+    fontSize: fontSizes.small,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  axis: {
+    position: "absolute",
+    left: AXIS_LEFT,
+    width: AXIS_WIDTH,
+    backgroundColor: colors.axis,
+  },
+  // Centred on the axis, and on the time its top is set to.
+  dot: {
+    position: "absolute",
+    left: AXIS_LEFT + AXIS_WIDTH / 2 - DOT / 2,
+    marginTop: -DOT / 2,
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
+    backgroundColor: colors.primary,
+  },
+  group: { position: "absolute", left: 80, right: 0, gap: 8 },
+  card: {
+    gap: 3,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.cardOutline,
+    backgroundColor: colors.aiBubble,
+  },
+  unfinishedCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderStyle: "dashed",
+    borderColor: colors.primary,
+    backgroundColor: colors.background,
+  },
+  parts: { flexDirection: "row", flexWrap: "wrap", flexShrink: 1 },
+
+  // Meal details view
+  details: { padding: 20, gap: 16 },
+  // Regular and muted: on an old meal the comment is background, not news.
+  commentText: {
+    fontSize: fontSizes.body,
+    color: colors.muted,
+    textAlign: "center",
+  },
+});

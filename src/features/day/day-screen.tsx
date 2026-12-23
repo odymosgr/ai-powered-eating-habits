@@ -14,6 +14,9 @@ export function DayScreen() {
       <Link href="/meal-logger" style={styles.link}>
         Meal Logger
       </Link>
+      <Link href="/meal-room" style={styles.link}>
+        Meal Room
+      </Link>
       <Link href="/weight-room" style={styles.link}>
         Weight Room
       </Link>

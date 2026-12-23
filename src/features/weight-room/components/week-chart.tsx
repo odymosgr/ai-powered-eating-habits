@@ -54,18 +54,25 @@ export function WeekChart({
         {week.map((day) => {
           const bodyweight = bodyweightOn(bodyweights, day);
           const editable = isEditable(day, today);
-          const letter = (
-            <Text style={editable ? styles.letter : styles.readOnlyLetter}>
-              {startOfDay(day).toLocaleDateString("en-US", {
-                weekday: "narrow",
-              })}
+          const date = startOfDay(day);
+          const letter = date.toLocaleDateString("en-US", {
+            weekday: "narrow",
+          });
+          const dayLabel = (
+            <Text
+              // One line on narrow phones and with large system text.
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={editable ? styles.dayLabel : styles.readOnlyDayLabel}
+            >
+              {`${letter} · ${date.getDate()}`}
             </Text>
           );
           if (day > today) {
             return (
               <View key={day} style={styles.column}>
                 <View style={styles.plot} />
-                {letter}
+                {dayLabel}
               </View>
             );
           }
@@ -98,12 +105,12 @@ export function WeekChart({
               style={({ pressed }) => [styles.column, pressed && styles.dimmed]}
             >
               {plot}
-              {letter}
+              {dayLabel}
             </Pressable>
           ) : (
             <View key={day} accessibilityLabel={label} style={styles.column}>
               {plot}
-              {letter}
+              {dayLabel}
             </View>
           );
         })}

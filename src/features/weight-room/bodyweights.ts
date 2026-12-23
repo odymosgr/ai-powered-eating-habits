@@ -1,5 +1,5 @@
 import type { Bodyweight } from "@/lib/data/bodyweight";
-import { addDays, startOfDay } from "@/lib/days";
+import { addDays, oldestDay, startOfDay, weekOf } from "@/lib/days";
 
 export function bodyweightOn(
   bodyweights: Bodyweight[],
@@ -40,12 +40,6 @@ function latestBodyweightBefore(
     if (bodyweight !== null) return bodyweight;
   }
   return null;
-}
-
-export function weekOf(day: string): string[] {
-  // getDay() counts from Sunday = 0.
-  const monday = addDays(day, -((startOfDay(day).getDay() + 6) % 7));
-  return Array.from({ length: 7 }, (_, count) => addDays(monday, count));
 }
 
 export function isEditable(day: string, today: string): boolean {
@@ -119,14 +113,12 @@ export type WeekCard = {
   isLocked: boolean;
 };
 
-// From the week before the sign-up week, so users can log the days just
-// before they joined (spec #1).
 export function pickerRange(
   signUpDay: string,
   today: string,
 ): { first: string; current: string } {
   return {
-    first: addDays(weekOf(signUpDay)[0], -7),
+    first: oldestDay(signUpDay),
     current: weekOf(today)[0],
   };
 }
