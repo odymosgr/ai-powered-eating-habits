@@ -187,6 +187,23 @@ test("Replace checks the week again at the tap", async () => {
   ).toBeOnTheScreen();
 });
 
+test("Remove checks the week again at the tap", async () => {
+  lunch = { ...lunch, day: "2026-11-21" };
+  await openLunch();
+  await userEvent.press(await removeButton());
+
+  // Midnight passes with the dialog open.
+  jest.setSystemTime(new Date(2026, 10, 28, 0, 0, 10));
+  await confirmRemove();
+
+  expect(
+    await screen.findByText(
+      "Lunch, eaten Saturday, November 21, can't be changed: only today and the 6 days before can.",
+    ),
+  ).toBeOnTheScreen();
+  expect(removeMeal).not.toHaveBeenCalled();
+});
+
 test("Cancel replaces nothing", async () => {
   await openLunch();
 

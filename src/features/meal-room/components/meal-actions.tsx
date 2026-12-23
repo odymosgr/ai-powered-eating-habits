@@ -70,7 +70,11 @@ export function MealActions({
       title: `Remove ${name}?`,
       message: `${longDate(day)}\nIt leaves the day and every total.`,
       actions: [
-        { label: "Remove", kind: "danger", onPress: remove },
+        {
+          label: "Remove",
+          kind: "danger",
+          onPress: () => ifStillInWeek(remove),
+        },
         { label: "Cancel", kind: "cancel" },
       ],
     });
@@ -125,7 +129,7 @@ export function MealActions({
         accessibilityLabel="Remove"
         accessibilityState={{ busy: removal.isPending }}
         disabled={isDisabled}
-        onPress={askToRemove}
+        onPress={() => ifStillInWeek(askToRemove)}
         style={({ pressed }) => [
           styles.detailsButton,
           styles.removeButton,
