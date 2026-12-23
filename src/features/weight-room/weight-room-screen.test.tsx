@@ -388,7 +388,7 @@ describe("confirmation pop-ups", () => {
 });
 
 describe("week chart", () => {
-  test("shows a bar per day of the current week, '?' for a missing day, and only the letter for days ahead", async () => {
+  test("shows a bar per day of the current week, '?' for a missing day, and only the letter and date for days ahead", async () => {
     jest
       .mocked(listBodyweights)
       .mockResolvedValue([
@@ -401,7 +401,7 @@ describe("week chart", () => {
 
     const monday = await dayButton("Monday, November 23, 80 kg");
     expect(within(monday).getByText("80")).toBeOnTheScreen();
-    expect(within(monday).getByText("M")).toBeOnTheScreen();
+    expect(within(monday).getByText("M · 23")).toBeOnTheScreen();
     const tuesday = await dayButton("Tuesday, November 24, no bodyweight");
     expect(within(tuesday).getByText("?")).toBeOnTheScreen();
     expect(
@@ -415,19 +415,20 @@ describe("week chart", () => {
     expect(
       screen.queryByRole("button", { name: /Saturday|Sunday/ }),
     ).toBeNull();
-    expect(screen.getAllByText("S")).toHaveLength(2);
+    expect(screen.getByText("S · 28")).toBeOnTheScreen();
+    expect(screen.getByText("S · 29")).toBeOnTheScreen();
   });
 
-  test("editable days have a thick black letter; days ahead a thinner gray one", async () => {
+  test("editable days have a thick black label; days ahead a thinner gray one", async () => {
     jest.mocked(listBodyweights).mockResolvedValue([]);
     await renderScreen();
 
     const friday = await dayButton("Friday, November 27, no bodyweight");
-    expect(within(friday).getByText("F")).toHaveStyle({
+    expect(within(friday).getByText("F · 27")).toHaveStyle({
       fontWeight: "700",
       color: "#111111",
     });
-    for (const letter of screen.getAllByText("S")) {
+    for (const letter of screen.getAllByText(/^S · /)) {
       expect(letter).toHaveStyle({ fontWeight: "400", color: "#9e9e9e" });
     }
   });
@@ -469,7 +470,7 @@ describe("week chart", () => {
     jest.mocked(listBodyweights).mockResolvedValue([]);
     await renderScreen();
 
-    await userEvent.press((await screen.findAllByText("S"))[0]);
+    await userEvent.press(await screen.findByText("S · 28"));
 
     expect(screen.queryByPlaceholderText("Weight in kg")).toBeNull();
   });
@@ -782,7 +783,7 @@ describe("week picker", () => {
     expect(screen.queryByText("90")).toBeNull();
     const monday = screen.getByLabelText("Monday, November 16, 78 kg");
     expect(within(monday).getByText("78")).toBeOnTheScreen();
-    expect(within(monday).getByText("M")).toHaveStyle({
+    expect(within(monday).getByText(/^M · /)).toHaveStyle({
       fontWeight: "400",
       color: "#9e9e9e",
     });
