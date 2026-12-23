@@ -56,7 +56,9 @@ export type Reply = { value: string | null };
 // What the thread shows after each of the user's words, as the user saw it
 // (spec #10, UI): the guesses bubble, the questions one at a time, and the
 // confirm step of the parse that read them. A guesses bubble shows only chips
-// no earlier bubble showed; a question answered earlier isn't asked again.
+// no earlier bubble showed; a question answered earlier isn't asked again. With
+// no new guesses there's no bubble, except on a pinned thread, whose words may
+// name another day: when it was eaten always shows before Done.
 // Only the latest step is interactive; the screen adds the reading dots.
 export type ThreadEntry =
   | { kind: "words"; id: string; text: string }
@@ -95,8 +97,11 @@ export function threadEntries(thread: OpenThread): ThreadEntry[] {
     const hadNewGuesses = chipsOf(parse.output, before).some(isNew);
     const chips = chipsOf(parse.output, upTo);
     const isCurrent = chips.some(isNew);
+    const hidesDay =
+      thread.pinnedDay !== null &&
+      chips.some((chip) => chip.key === EATEN_AT_KEY && !shown.has(seen(chip)));
 
-    if (hadNewGuesses) {
+    if (hadNewGuesses || hidesDay) {
       entries.push({
         kind: "guesses",
         parseId: parse.id,

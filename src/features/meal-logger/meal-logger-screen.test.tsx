@@ -1998,6 +1998,56 @@ describe("a log pinned to a day", () => {
     expect(unfinished()).toBeNull();
   });
 
+  test("with everything stated, still shows the day it lands on before Done", async () => {
+    const stated: ParseOutput = {
+      ...allStated,
+      eatenAt: { ...allStated.eatenAt, label: "Thu · Evening" },
+    };
+    open = { ...guessingThread([], stated), pinnedDay: "2026-12-17" };
+    await renderFor("/meal-logger");
+
+    expect(await screen.findByText("Thu · Evening")).toBeOnTheScreen();
+    expect(screen.getByText("Here's what I understood:")).toBeOnTheScreen();
+    // Nothing to keep or drop, so Done is there at once.
+    expect(doneButton()).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Lock info" })).toBeNull();
+  });
+
+  test("after Add more, shows when it was eaten again only if that changed", async () => {
+    const at = (label: string): ParseOutput => ({
+      ...allStated,
+      eatenAt: { ...allStated.eatenAt, label },
+    });
+    const twice = (second: string): OpenThread => ({
+      ...threadWith("Toast", "and jam"),
+      pinnedDay: "2026-12-17",
+      parses: [
+        {
+          id: "parse-1",
+          messageId: "message-0",
+          output: at("Thu · Evening"),
+          isActive: false,
+        },
+        {
+          id: "parse-2",
+          messageId: "message-1",
+          output: at(second),
+          isActive: true,
+        },
+      ],
+    });
+    open = twice("Thu · Evening");
+    const view = await renderFor("/meal-logger");
+    expect(await screen.findAllByText("Thu · Evening")).toHaveLength(1);
+    expect(screen.getAllByText("Here's what I understood:")).toHaveLength(1);
+    await view.unmount();
+
+    open = twice("Thu · 20:00");
+    await renderFor("/meal-logger");
+    expect(await screen.findByText("Thu · 20:00")).toBeOnTheScreen();
+    expect(screen.getByText("Thu · Evening")).toBeOnTheScreen();
+  });
+
   test("Continue keeps the unfinished meal, on its own day", async () => {
     open = threadWith("Soup");
     await renderFor(openedForThursday);
