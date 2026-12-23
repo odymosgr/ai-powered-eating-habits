@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { screen, userEvent } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
 import { Stack } from "expo-router";
 import { renderRouter, testRouter } from "expo-router/testing-library";
 import { Text } from "react-native";
@@ -10,7 +10,9 @@ import { getLoggedMeal, type LoggedMeal } from "@/lib/data/meal-log";
 import {
   type DayMeal,
   getUnfinishedMeal,
+  listCompletedDays,
   listMeals,
+  markDay,
 } from "@/lib/data/meal-room";
 
 import { MealDetailsScreen } from "./meal-details-screen";
@@ -19,6 +21,8 @@ import { MealRoomScreen } from "./meal-room-screen";
 // Factories, so Jest never loads the real modules: they need Supabase's keys.
 jest.mock("@/lib/data/meal-room", () => ({
   listMeals: jest.fn(),
+  listCompletedDays: jest.fn(),
+  markDay: jest.fn(),
   getUnfinishedMeal: jest.fn(),
 }));
 jest.mock("@/lib/data/meal-log", () => ({ getLoggedMeal: jest.fn() }));
@@ -72,6 +76,7 @@ const breakfastCard =
 const dinnerCard = "Evening, Dinner, ≈ 1,000 kcal, Carbonara, P:40 C:100 F:30";
 
 let mealsByDay: Record<string, DayMeal[]>;
+let completedDays: string[];
 
 // Today is Friday 27 November 2026. Signed up on Wednesday 18 November, so the
 // Weight Room's oldest week starts on Monday 9 November.
@@ -85,6 +90,16 @@ beforeEach(() => {
         day >= from && day <= to ? meals : [],
       ),
     );
+  completedDays = [];
+  jest
+    .mocked(listCompletedDays)
+    .mockImplementation(async (from, to) =>
+      completedDays.filter((day) => day >= from && day <= to),
+    );
+  jest.mocked(markDay).mockImplementation(async ({ day, completed }) => {
+    completedDays = completedDays.filter((other) => other !== day);
+    if (completed) completedDays.push(day);
+  });
   jest.mocked(getUnfinishedMeal).mockResolvedValue(null);
   jest.mocked(listBodyweights).mockResolvedValue([]);
   jest.mocked(signUpDay).mockResolvedValue("2026-11-18");
@@ -118,6 +133,10 @@ async function renderMealRoom(initialUrl = "/meal-room") {
 const card = (name: string | RegExp) => screen.findByRole("button", { name });
 const previousDay = () => screen.getByRole("button", { name: "Previous day" });
 const nextDay = () => screen.getByRole("button", { name: "Next day" });
+const markBar = () => card(/^Mark day completed/);
+const completedBar = () => card(/^Day completed/);
+const press = async (name: string) =>
+  userEvent.press(await screen.findByRole("button", { name }));
 const mealCards = () =>
   screen
     .getAllByRole("button", { name: /^\d\d:\d\d|^Evening/ })
@@ -342,4 +361,245 @@ test("the pill shows the day's bodyweight and opens the Weight Room on that day"
 
   expect(await screen.findByText("The Weight Room")).toBeOnTheScreen();
   expect(router.getPathnameWithParams()).toBe("/weight-room?day=2026-11-26");
+});
+
+describe("completed days", () => {
+  const green = { backgroundColor: "#e3f6e9" };
+  const white = { backgroundColor: "#ffffff" };
+
+  test("a tap on the bar marks the day, after a confirmation with its numbers", async () => {
+    mealsByDay = { "2026-11-27": [breakfast, dinner] };
+    await renderMealRoom();
+
+    await userEvent.press(await markBar());
+    expect(screen.getByText("Mark Friday completed?")).toBeOnTheScreen();
+    expect(
+      screen.getByText("November 27\n2 meals · ≈ 1,189 kcal"),
+    ).toBeOnTheScreen();
+    expect(markDay).not.toHaveBeenCalled();
+
+    await press("Mark completed");
+    expect(await screen.findByText("Friday is completed")).toBeOnTheScreen();
+    expect(markDay).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(markDay).mock.calls[0][0]).toMatchObject({
+      day: "2026-11-27",
+      completed: true,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+
+    await press("OK");
+    expect(screen.queryByText("Friday is completed")).toBeNull();
+    expect(await completedBar()).toBeOnTheScreen();
+    expect(screen.getByTestId("day")).toHaveStyle(green);
+  });
+
+  test("one meal is a meal, not meals", async () => {
+    mealsByDay = { "2026-11-27": [breakfast] };
+    await renderMealRoom();
+
+    await userEvent.press(await markBar());
+
+    expect(
+      screen.getByText("November 27\n1 meal · ≈ 189 kcal"),
+    ).toBeOnTheScreen();
+  });
+
+  test("a day with no meals is confirmed as a fasting day", async () => {
+    await renderMealRoom("/meal-room?day=2026-11-26");
+
+    await userEvent.press(await markBar());
+    expect(screen.getByText("Fasting day")).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        "November 26\nNo meals are logged.\nMark it completed anyway?",
+      ),
+    ).toBeOnTheScreen();
+
+    await press("Mark completed");
+    expect(await screen.findByText("Thursday is completed")).toBeOnTheScreen();
+    expect(completedDays).toEqual(["2026-11-26"]);
+    expect(screen.getByTestId("day")).toHaveStyle(green);
+  });
+
+  test("a tap on a completed day's bar unmarks it, after a confirmation", async () => {
+    completedDays = ["2026-11-27"];
+    await renderMealRoom();
+
+    await userEvent.press(await completedBar());
+    expect(screen.getByText("Unmark Friday?")).toBeOnTheScreen();
+    expect(markDay).not.toHaveBeenCalled();
+
+    await press("Unmark");
+    expect(await markBar()).toBeOnTheScreen();
+    expect(jest.mocked(markDay).mock.calls[0][0]).toMatchObject({
+      day: "2026-11-27",
+      completed: false,
+    });
+    expect(screen.getByTestId("day")).toHaveStyle(white);
+  });
+
+  test.each([
+    ["marking", [], markBar],
+    ["unmarking", ["2026-11-27"], completedBar],
+  ])("Cancel leaves the day as it was when %s", async (_, days, bar) => {
+    completedDays = days;
+    await renderMealRoom();
+
+    await userEvent.press(await bar());
+    await press("Cancel");
+
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(await bar()).toBeOnTheScreen();
+    expect(markDay).not.toHaveBeenCalled();
+  });
+
+  test("the 6th day before today can be marked", async () => {
+    await renderMealRoom("/meal-room?day=2026-11-21");
+
+    expect(await markBar()).toBeEnabled();
+  });
+
+  test("older days show their totals and state, read-only", async () => {
+    mealsByDay = { "2026-11-20": [{ ...breakfast, day: "2026-11-20" }] };
+    completedDays = ["2026-11-19"];
+    await renderMealRoom("/meal-room?day=2026-11-20");
+
+    const bar = await card(/^Day not completed/);
+    expect(bar).toHaveTextContent("≈ 189 kcalP:6 C:30 F:5");
+    expect(bar).toBeDisabled();
+
+    await userEvent.press(previousDay());
+    expect(await completedBar()).toBeDisabled();
+    expect(screen.getByTestId("day")).toHaveStyle(green);
+  });
+
+  test("a mark that can't be saved says so, and tries again as the same mark", async () => {
+    jest.mocked(markDay).mockRejectedValueOnce(new Error("No network"));
+    mealsByDay = { "2026-11-27": [breakfast] };
+    await renderMealRoom();
+
+    await userEvent.press(await markBar());
+    await press("Mark completed");
+    expect(
+      await screen.findByText("Couldn't mark Friday completed"),
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId("day")).toHaveStyle(white);
+
+    await press("Try again");
+    expect(await screen.findByText("Friday is completed")).toBeOnTheScreen();
+    const [first, second] = jest.mocked(markDay).mock.calls;
+    expect(second[0]).toEqual(first[0]);
+  });
+
+  test("the bar shows it's busy while a mark is being saved", async () => {
+    let finishSaving = () => {};
+    jest.mocked(markDay).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishSaving = resolve;
+      }),
+    );
+    await renderMealRoom();
+    expect(await markBar()).not.toBeBusy();
+
+    await userEvent.press(await markBar());
+    await press("Mark completed");
+    expect(await markBar()).toBeBusy();
+    expect(screen.getByTestId("busy")).toBeOnTheScreen();
+
+    await act(async () => finishSaving());
+    await screen.findByText("Friday is completed");
+    expect(await markBar()).not.toBeBusy();
+  });
+
+  test("a mark that can't be saved says so at once, without waiting to read the day again", async () => {
+    await renderMealRoom();
+
+    await userEvent.press(await markBar());
+    jest.mocked(markDay).mockRejectedValueOnce(new Error("No network"));
+    // Offline, supabase-js retries a read for seconds before it gives up.
+    jest.mocked(listCompletedDays).mockReturnValue(new Promise(() => {}));
+    await press("Mark completed");
+
+    expect(
+      await screen.findByText("Couldn't mark Friday completed"),
+    ).toBeOnTheScreen();
+  });
+
+  test("a mark that was saved though its reply was lost shows all the same", async () => {
+    jest.mocked(markDay).mockImplementationOnce(async ({ day }) => {
+      completedDays = [day];
+      throw new Error("No network");
+    });
+    await renderMealRoom();
+
+    await userEvent.press(await markBar());
+    await press("Mark completed");
+    await screen.findByText("Couldn't mark Friday completed");
+    await press("Cancel");
+
+    expect(await completedBar()).toBeOnTheScreen();
+  });
+
+  test("says so when the day can't be read again after a mark", async () => {
+    await renderMealRoom();
+
+    await userEvent.press(await markBar());
+    jest.mocked(listCompletedDays).mockRejectedValue(new Error("No network"));
+    await press("Mark completed");
+
+    expect(
+      await screen.findByText("Couldn't load if this day is completed."),
+    ).toBeOnTheScreen();
+  });
+
+  test("back from the Meal Logger, the day can't be marked until its meals are read again", async () => {
+    await renderMealRoom();
+    await markBar();
+    await press("Log a meal");
+    await screen.findByText("The Meal Logger");
+
+    let finishReading: (meals: DayMeal[]) => void = () => {};
+    jest.mocked(listMeals).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishReading = resolve;
+      }),
+    );
+    await testRouter.back();
+    expect(await markBar()).toBeDisabled();
+
+    await act(async () => finishReading([breakfast]));
+    await userEvent.press(await card(/^Mark day completed, ≈ 189 kcal/));
+    expect(
+      screen.getByText("November 27\n1 meal · ≈ 189 kcal"),
+    ).toBeOnTheScreen();
+  });
+
+  test("a meal logged into a completed day shows it unmarked on return", async () => {
+    completedDays = ["2026-11-27"];
+    await renderMealRoom();
+    await completedBar();
+
+    await press("Log a meal");
+    await screen.findByText("The Meal Logger");
+    // As Done does.
+    mealsByDay = { "2026-11-27": [breakfast] };
+    completedDays = [];
+    await testRouter.back();
+
+    expect(await markBar()).toBeOnTheScreen();
+    expect(screen.getByTestId("day")).toHaveStyle(white);
+  });
+
+  test("the day can't be marked while its state isn't known", async () => {
+    jest.mocked(listCompletedDays).mockRejectedValue(new Error("No network"));
+    mealsByDay = { "2026-11-27": [breakfast] };
+    await renderMealRoom();
+
+    expect(
+      await screen.findByText("Couldn't load if this day is completed."),
+    ).toBeOnTheScreen();
+    const bar = screen.getByRole("button", { name: /^≈ 189 kcal/ });
+    expect(bar).toHaveTextContent(/^≈ 189 kcalP:6 C:30 F:5/);
+    expect(bar).toBeDisabled();
+  });
 });

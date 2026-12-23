@@ -42,10 +42,6 @@ function latestBodyweightBefore(
   return null;
 }
 
-export function isEditable(day: string, today: string): boolean {
-  return day <= today && day >= addDays(today, -6);
-}
-
 export function weightWindow(
   weights: number[],
 ): { bottom: number; top: number } | null {

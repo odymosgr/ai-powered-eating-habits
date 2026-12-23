@@ -5,7 +5,19 @@ import type { Nutrition } from "@/shared/meal-nutrition";
 export function dayTitle(day: string, today: string): string {
   if (day === today) return "Today";
   if (day === addDays(today, -1)) return "Yesterday";
+  return weekdayName(day);
+}
+
+export function weekdayName(day: string): string {
   return startOfDay(day).toLocaleDateString("en-US", { weekday: "long" });
+}
+
+// "November 27"
+export function monthDay(day: string): string {
+  return startOfDay(day).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+  });
 }
 
 // "Fri, Nov 27"

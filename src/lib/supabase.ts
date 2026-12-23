@@ -25,6 +25,9 @@ const url =
 
 // The app's only Supabase client (CODING_STANDARDS.md, Folders).
 export const supabase = createClient<Database>(url, publishableKey, {
+  // React Native on Android waits forever for an answer, e.g. when the phone
+  // leaves Wi-Fi mid-request. Past this, a read or write fails and can be retried.
+  db: { timeout: 10_000 },
   auth: {
     storage: localStorage,
     autoRefreshToken: true,

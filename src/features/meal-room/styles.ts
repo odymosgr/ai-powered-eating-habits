@@ -5,6 +5,7 @@ import { colors, fontSizes } from "@/components/ui/theme";
 const AXIS_LEFT = 52;
 const AXIS_WIDTH = 2;
 const DOT = 10;
+const CHECK = 52;
 
 export const styles = StyleSheet.create({
   // Shared
@@ -28,6 +29,7 @@ export const styles = StyleSheet.create({
 
   // Meal Room
   screen: { flex: 1, backgroundColor: colors.background },
+  completedScreen: { backgroundColor: colors.completedDay },
   content: { padding: 16, paddingBottom: 24 },
   nav: {
     flexDirection: "row",
@@ -85,8 +87,7 @@ export const styles = StyleSheet.create({
     textAlign: "center",
   },
   bar: {
-    // Keeps its height while the totals load.
-    minHeight: 72,
+    flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingTop: 14,
@@ -94,6 +95,19 @@ export const styles = StyleSheet.create({
     borderTopColor: colors.border,
     backgroundColor: colors.background,
   },
+  barPressed: { backgroundColor: colors.field },
+  totals: { flex: 1, alignItems: "center" },
+  // As wide as the check, so the totals sit in the middle.
+  barSide: { width: CHECK, height: CHECK },
+  check: {
+    borderWidth: 2,
+    borderRadius: CHECK / 2,
+    borderColor: colors.success,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkFilled: { backgroundColor: colors.success },
+  barError: { fontSize: fontSizes.small, color: colors.error },
   totalKcal: {
     fontSize: fontSizes.title,
     fontWeight: "700",

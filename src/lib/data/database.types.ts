@@ -65,6 +65,34 @@ export type Database = {
         };
         Relationships: [];
       };
+      day_marks: {
+        Row: {
+          cause: string;
+          completed: boolean;
+          day: string;
+          id: string;
+          marked_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cause: string;
+          completed: boolean;
+          day: string;
+          id: string;
+          marked_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          cause?: string;
+          completed?: boolean;
+          day?: string;
+          id?: string;
+          marked_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       log_messages: {
         Row: {
           id: string;
@@ -375,6 +403,14 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      completed_days: {
+        Row: {
+          day: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       visible_meal_events: {
         Row: {
           comment: string;
@@ -434,6 +470,15 @@ export type Database = {
       abandon_log_thread: { Args: { thread_id: string }; Returns: undefined };
       finish_log_thread: {
         Args: { meal_event_id: string; thread_id: string };
+        Returns: undefined;
+      };
+      mark_day: {
+        Args: {
+          completed: boolean;
+          day: string;
+          mark_id: string;
+          timezone: string;
+        };
         Returns: undefined;
       };
       save_thread_parse: {

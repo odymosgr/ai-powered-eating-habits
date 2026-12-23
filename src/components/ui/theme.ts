@@ -20,6 +20,7 @@ export const colors = {
   error: "#c62828",
   success: "#2e9d5b",
   successFill: "#effaf3",
+  completedDay: "#e3f6e9",
 };
 
 // Celebration pieces, e.g. the confetti after a meal is logged.

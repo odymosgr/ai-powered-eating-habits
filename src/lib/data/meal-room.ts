@@ -69,6 +69,42 @@ function minuteOf(time: string): number {
   return hours * 60 + minutes;
 }
 
+// The completed days of a range of days, both ends included.
+export async function listCompletedDays(
+  from: string,
+  to: string,
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("completed_days")
+    .select("day")
+    .gte("day", from)
+    .lte("day", to)
+    .order("day");
+
+  if (error) throw error;
+  return data.map(({ day }) => day);
+}
+
+export type DayMark = {
+  id: string;
+  day: string;
+  // False to unmark the day.
+  completed: boolean;
+  timezone: string;
+};
+
+// A retry with the same ID changes nothing if its first try landed.
+export async function markDay(mark: DayMark): Promise<void> {
+  const { error } = await supabase.rpc("mark_day", {
+    mark_id: mark.id,
+    day: mark.day,
+    completed: mark.completed,
+    timezone: mark.timezone,
+  });
+
+  if (error) throw error;
+}
+
 export type UnfinishedMeal = { startedAt: string; timezone: string };
 
 // The open log thread, if there is one: when it was started, and the timezone
