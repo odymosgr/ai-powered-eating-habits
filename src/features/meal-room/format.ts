@@ -9,7 +9,7 @@ export function dayTitle(day: string, today: string): string {
 }
 
 // "Fri, Nov 27"
-export function shortDate(day: string): string {
+export function dayDate(day: string): string {
   return startOfDay(day).toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",

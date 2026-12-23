@@ -11,7 +11,7 @@ import { clockTime, kcalLabel, macrosLabel } from "../format";
 import { styles } from "../styles";
 
 // A meal's card on the timeline. Opens its Meal details view.
-export function MealEntry({ meal }: { meal: DayMeal }) {
+export function MealEventCard({ meal }: { meal: DayMeal }) {
   const totals = mealTotals(meal.items);
   // An approximate time shows as the part of the day it came from.
   const time = meal.partOfDay
@@ -36,7 +36,7 @@ export function MealEntry({ meal }: { meal: DayMeal }) {
 }
 
 // The open log thread's card. Continues it in the Meal Logger.
-export function UnfinishedEntry({ minute }: { minute: number }) {
+export function UnfinishedCard({ minute }: { minute: number }) {
   const parts = [clockTime(minute), "Unfinished meal"];
   return (
     <Pressable

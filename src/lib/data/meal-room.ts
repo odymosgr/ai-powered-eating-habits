@@ -16,8 +16,7 @@ export type DayMeal = {
   items: ScalableItem[];
 };
 
-// The meals of a range of days, both ends included, in time order. Meals at
-// the same time are in the order they were logged.
+// The meals of a range of days, both ends included, in the order they were logged.
 export async function listMeals(from: string, to: string): Promise<DayMeal[]> {
   const { data, error } = await supabase
     .from("visible_meal_events")
@@ -28,8 +27,6 @@ export async function listMeals(from: string, to: string): Promise<DayMeal[]> {
     .eq("log_threads.thread_parses.is_active", true)
     .gte("day", from)
     .lte("day", to)
-    .order("day")
-    .order("eaten_time")
     .order("logged_at")
     .order("id");
 

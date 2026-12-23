@@ -5,11 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/ui/icon";
 import { colors } from "@/components/ui/theme";
 import type { DayMeal, UnfinishedMeal } from "@/lib/data/meal-room";
-import { clockIn, dayFromParam, oldestDay, useToday } from "@/lib/days";
+import { dayFromParam, oldestDay, useToday } from "@/lib/days";
 import { useSignUpDay } from "@/lib/queries";
 import { mealTotals } from "@/shared/meal-nutrition";
 
 import { useDayMeals, useUnfinishedMeal } from "./api";
+import { clockIn } from "./clock-in";
 import { BodyweightPill } from "./components/bodyweight-pill";
 import { DayNav } from "./components/day-nav";
 import { Timeline, type TimelineEntry } from "./components/timeline";

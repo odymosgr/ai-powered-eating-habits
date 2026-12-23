@@ -6,7 +6,7 @@ import type { DayMeal } from "@/lib/data/meal-room";
 import { clockTime } from "../format";
 import { styles } from "../styles";
 import { groupByMinute, layoutTimeline } from "../timeline-layout";
-import { MealEntry, UnfinishedEntry } from "./timeline-cards";
+import { MealEventCard, UnfinishedCard } from "./timeline-cards";
 
 export type TimelineEntry = { minute: number; meal: DayMeal | "unfinished" };
 
@@ -60,9 +60,9 @@ export function Timeline({ entries }: { entries: TimelineEntry[] }) {
         >
           {group.entries.map(({ minute, meal }) =>
             meal === "unfinished" ? (
-              <UnfinishedEntry key="unfinished" minute={minute} />
+              <UnfinishedCard key="unfinished" minute={minute} />
             ) : (
-              <MealEntry key={meal.id} meal={meal} />
+              <MealEventCard key={meal.id} meal={meal} />
             ),
           )}
         </View>

@@ -226,7 +226,8 @@ describe("the unfinished meal", () => {
   };
 
   test("sits at the time it was started, in no total, and opens the Meal Logger", async () => {
-    mealsByDay = { "2026-11-27": [breakfast, dinner] };
+    // In logging order: dinner was logged first.
+    mealsByDay = { "2026-11-27": [dinner, breakfast] };
     jest.mocked(getUnfinishedMeal).mockResolvedValue(unfinished);
     await renderMealRoom();
 

@@ -1,11 +1,10 @@
 import { router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
-import { Icon } from "@/components/ui/icon";
-import { colors } from "@/components/ui/theme";
+import { ChevronButton } from "@/components/ui/chevron-button";
 import { addDays } from "@/lib/days";
 
-import { dayTitle, shortDate } from "../format";
+import { dayTitle, dayDate } from "../format";
 import { styles } from "../styles";
 
 // The day's name over its date, between the arrows to the days around it.
@@ -20,9 +19,10 @@ export function DayNav({
 }) {
   return (
     <View style={styles.nav}>
-      <Arrow
+      <ChevronButton
+        style={styles.navArrow}
         label="Previous day"
-        icon="chevronLeft"
+        direction="left"
         disabled={day <= oldest}
         onPress={() => router.setParams({ day: addDays(day, -1) })}
       />
@@ -30,43 +30,15 @@ export function DayNav({
         <Text accessibilityRole="header" style={styles.dayTitle}>
           {dayTitle(day, today)}
         </Text>
-        <Text style={styles.small}>{shortDate(day)}</Text>
+        <Text style={styles.small}>{dayDate(day)}</Text>
       </View>
-      <Arrow
+      <ChevronButton
+        style={styles.navArrow}
         label="Next day"
-        icon="chevronRight"
+        direction="right"
         disabled={day >= today}
         onPress={() => router.setParams({ day: addDays(day, 1) })}
       />
     </View>
-  );
-}
-
-function Arrow({
-  label,
-  icon,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  icon: "chevronLeft" | "chevronRight";
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.navArrow, pressed && styles.pressed]}
-    >
-      <Icon
-        name={icon}
-        size={28}
-        color={disabled ? colors.border : colors.text}
-      />
-    </Pressable>
   );
 }
