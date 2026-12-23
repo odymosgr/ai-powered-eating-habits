@@ -6,7 +6,11 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { withSupabase } from "@supabase/server";
 import { generateText, Output } from "ai";
 
-import { parseOutputSchema } from "../../../src/shared/parse-output.ts";
+import { localTime } from "../../../src/shared/local-day.ts";
+import {
+  type ParseOutput,
+  parseOutputSchema,
+} from "../../../src/shared/parse-output.ts";
 import {
   PARSE_MODEL,
   PROMPT_VERSION,
@@ -16,6 +20,11 @@ import {
   parseThread,
   type ThreadChoice,
 } from "../../../src/shared/parse-thread.ts";
+import type { PartOfDay } from "../../../src/shared/part-of-day.ts";
+import {
+  contextLabel,
+  type ReplacedMeal,
+} from "../../../src/shared/replaced-meal.ts";
 import { uuidV7 } from "../../../src/shared/uuid-v7.ts";
 
 // Far more than a log's taps: 6 parses of up to 40 chips and questions each.
@@ -34,6 +43,38 @@ const llm: Llm = async ({ system, prompt }) => {
   });
   return output;
 };
+
+type ChoiceRow = { kind: string; target_key: string; value: string | null };
+
+const toChoice = (row: ChoiceRow): ThreadChoice => ({
+  // The database's check constraint allows only these.
+  kind: row.kind as ThreadChoice["kind"],
+  targetKey: row.target_key,
+  value: row.value,
+});
+
+type ReplacedRow = {
+  eaten_at: string;
+  timezone: string;
+  part_of_day: PartOfDay | null;
+  thread: {
+    // Done writes a meal only from an active parse.
+    thread_parses: { output: ParseOutput }[];
+    thread_choices: ChoiceRow[];
+  };
+};
+
+function replacedMeal(row: ReplacedRow | null): ReplacedMeal | null {
+  if (!row) return null;
+  const [{ output }] = row.thread.thread_parses;
+  const choices = row.thread.thread_choices.map(toChoice);
+  return {
+    time: localTime(row.eaten_at, row.timezone),
+    partOfDay: row.part_of_day,
+    place: contextLabel("place", output, choices),
+    company: contextLabel("company", output, choices),
+  };
+}
 
 export default {
   fetch: withSupabase({ auth: ["user", "secret"] }, async (req, ctx) => {
@@ -86,9 +127,16 @@ export default {
     const [thread, messages, active, choices] = await Promise.all([
       reader
         .from("log_threads")
-        .select("timezone, pinned_day")
+        // The replaced meal's place and company are in its own thread. Read
+        // from meal_events: it may have been removed since.
+        .select(
+          "timezone, pinned_day, replaced:meal_events!log_threads_replaced_meal_event_fkey(eaten_at, timezone, part_of_day, thread:log_threads!meal_events_thread_fkey(thread_parses(output), thread_choices(kind, target_key, value)))",
+        )
         .eq("user_id", userId)
         .eq("id", threadId)
+        .eq("replaced.thread.thread_parses.is_active", true)
+        .order("made_at", { referencedTable: "replaced.thread.thread_choices" })
+        .order("id", { referencedTable: "replaced.thread.thread_choices" })
         .single(),
       reader
         .from("log_messages")
@@ -124,18 +172,14 @@ export default {
       {
         timezone: thread.data.timezone,
         pinnedDay: thread.data.pinned_day,
+        replacedMeal: replacedMeal(thread.data.replaced),
         messages: messages.data.map((m) => ({
           id: m.id,
           text: m.text,
           sentAt: m.sent_at,
         })),
         previousParse: active.data?.output ?? null,
-        choices: choices.data.toReversed().map((choice) => ({
-          // The database's check constraint allows only these.
-          kind: choice.kind as ThreadChoice["kind"],
-          targetKey: choice.target_key,
-          value: choice.value,
-        })),
+        choices: choices.data.toReversed().map(toChoice),
       },
       llm,
     );

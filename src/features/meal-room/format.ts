@@ -32,8 +32,10 @@ export function clockTime(minute: number): string {
   return `${twoDigits(Math.floor(minute / 60) % 24)}:${twoDigits(minute % 60)}`;
 }
 
+export type MealTime = Pick<DayMeal, "partOfDay" | "minute">;
+
 // When a meal was eaten. An approximate time shows as the part of the day it
 // came from.
-export function timeLabel({ partOfDay, minute }: DayMeal): string {
+export function timeLabel({ partOfDay, minute }: MealTime): string {
   return partOfDay ? PART_OF_DAY_LABELS[partOfDay] : clockTime(minute);
 }

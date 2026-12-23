@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, screen, userEvent } from "@testing-library/react-native";
-import { Stack } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { renderRouter, testRouter } from "expo-router/testing-library";
+import { Text } from "react-native";
 
 import { signUpDay } from "@/lib/auth";
 import { listBodyweights } from "@/lib/data/bodyweight";
@@ -42,6 +43,10 @@ beforeEach(() => {
     startDay: "2026-11-26",
     day: "2026-11-26",
     timezone,
+    time: "13:00",
+    partOfDay: null,
+    place: "At work",
+    company: "With colleagues",
     isRemoved: false,
     name: "Lunch",
     items: [
@@ -108,6 +113,11 @@ const confirmRemove = async () => {
   await userEvent.press(buttons[buttons.length - 1]);
 };
 
+function MealLogger() {
+  const { day, replace } = useLocalSearchParams();
+  return <Text>{`Logging for ${day}, replacing ${replace}`}</Text>;
+}
+
 // Opens the lunch from its day in the Meal Room.
 async function openLunch() {
   // With gcTime Infinity, TanStack schedules no cleanup timer to outlive the test.
@@ -123,12 +133,48 @@ async function openLunch() {
       ),
       "meal-room": MealRoomScreen,
       "meal-details": MealDetailsScreen,
+      "meal-logger": MealLogger,
     },
     { initialUrl: `/meal-room?day=${lunch.day}` },
   );
   await press(/^13:00, Lunch/);
   await screen.findByText("A plate of carbonara");
 }
+
+test("Replace explains itself, then logs the meal again", async () => {
+  await openLunch();
+
+  await press("Replace");
+
+  expect(screen.getByText("Replace Lunch?")).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      "You log it again, for the same time and place:\n“Replacing Lunch, eaten Thursday, November 26 · 13:00 · at work · with colleagues”\n\nThe old one goes once the new one is done.",
+    ),
+  ).toBeOnTheScreen();
+
+  await press("Log it again");
+
+  expect(
+    await screen.findByText("Logging for 2026-11-26, replacing lunch"),
+  ).toBeOnTheScreen();
+  expect(removeMeal).not.toHaveBeenCalled();
+  // Back to the day: the meal's details would be a removed meal's once Done.
+  await testRouter.back();
+  expect(
+    await screen.findByRole("button", { name: /^13:00, Lunch/ }),
+  ).toBeOnTheScreen();
+});
+
+test("Cancel replaces nothing", async () => {
+  await openLunch();
+
+  await press("Replace");
+  await press("Cancel");
+
+  expect(screen.queryByText("Replace Lunch?")).toBeNull();
+  expect(screen.getByText("A plate of carbonara")).toBeOnTheScreen();
+});
 
 test("Remove asks first, with the meal's day and date", async () => {
   await openLunch();
@@ -245,6 +291,7 @@ test("an older meal is read-only", async () => {
     screen.getByText("Older than a week, so it can't change."),
   ).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
 });
 
 test("the week is the one in the meal's own timezone", async () => {

@@ -243,6 +243,7 @@ describe("the unfinished meal", () => {
     startedAt: "2026-11-27T14:10:00+00:00",
     timezone: "Europe/Athens",
     pinnedDay: null,
+    replaced: null,
   };
 
   test("sits at the time it was started, in no total, and opens the Meal Logger", async () => {
@@ -269,6 +270,7 @@ describe("the unfinished meal", () => {
       startedAt: "2026-11-26T22:30:00+00:00",
       timezone: "Europe/Athens",
       pinnedDay: null,
+      replaced: null,
     });
     await renderMealRoom();
 
@@ -286,6 +288,7 @@ test("a pinned unfinished meal shows on its pinned day, at the time it was start
     startedAt: "2026-11-27T14:10:00+00:00",
     timezone: "Europe/Athens",
     pinnedDay: "2026-11-26",
+    replaced: null,
   });
   await renderMealRoom();
 
@@ -297,6 +300,24 @@ test("a pinned unfinished meal shows on its pinned day, at the time it was start
   expect(await card("16:10, Unfinished meal")).toBeOnTheScreen();
 });
 
+test.each([
+  [null, "13:05, Unfinished meal"],
+  ["lunchtime" as const, "Lunchtime, Unfinished meal"],
+])(
+  "an unfinished replacement sits at the time of the meal it replaces (%s)",
+  async (partOfDay, name) => {
+    jest.mocked(getUnfinishedMeal).mockResolvedValue({
+      startedAt: "2026-11-27T14:10:00+00:00",
+      timezone: "Europe/Athens",
+      pinnedDay: "2026-11-26",
+      replaced: { eatenAt: "2026-11-26T11:05:00+00:00", partOfDay },
+    });
+    await renderMealRoom("/meal-room?day=2026-11-26");
+
+    expect(await card(name)).toBeOnTheScreen();
+  },
+);
+
 test("tapping a card opens its Meal details view, which goes back to the day", async () => {
   mealsByDay = { "2026-11-26": [{ ...breakfast, day: "2026-11-26" }] };
   const logged: LoggedMeal = {
@@ -304,6 +325,10 @@ test("tapping a card opens its Meal details view, which goes back to the day", a
     startDay: "2026-11-27",
     day: "2026-11-26",
     timezone: "Europe/Athens",
+    time: "08:30",
+    partOfDay: null,
+    place: null,
+    company: null,
     isRemoved: false,
     name: "Breakfast",
     items: [

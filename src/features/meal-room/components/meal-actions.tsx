@@ -1,6 +1,8 @@
+import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 
 import type { DialogContent } from "@/components/ui/dialog";
+import { replacingLine } from "@/components/ui/replacing-line";
 import { saveFailedDialog } from "@/components/ui/save-failed-dialog";
 import type { LoggedMeal } from "@/lib/data/meal-log";
 import { isInWeekToLog, longDate, useToday, weekdayName } from "@/lib/days";
@@ -60,10 +62,41 @@ export function MealActions({
       ],
     });
 
+  // The logger takes this screen's place: once Done, going back to a removed
+  // meal would be a dead end.
+  const logAgain = () =>
+    router.replace({
+      pathname: "/meal-logger",
+      params: { day, replace: id },
+    });
+
+  const askToReplace = () =>
+    showDialog({
+      icon: "mic",
+      title: `Replace ${name}?`,
+      message: `You log it again, for the same time and place:\n“${replacingLine(meal)}”\n\nThe old one goes once the new one is done.`,
+      actions: [
+        { label: "Log it again", kind: "confirm", onPress: logAgain },
+        { label: "Cancel", kind: "cancel" },
+      ],
+    });
+
   // The notice needs to know if the day was completed.
   const isDisabled = removal.isPending || completedDays.isPending;
   return (
     <View style={styles.detailsActions}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Replace"
+        disabled={removal.isPending}
+        onPress={askToReplace}
+        style={({ pressed }) => [
+          styles.detailsButton,
+          (pressed || removal.isPending) && styles.pressed,
+        ]}
+      >
+        <Text style={styles.replaceText}>Replace</Text>
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Remove"

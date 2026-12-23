@@ -88,7 +88,8 @@ export function MealRoomScreen() {
 }
 
 // The day's meals, and the unfinished one on its pinned day, else the day it
-// was started, in time order. Meals at the same minute keep the order they were logged in.
+// was started, in time order. One that replaces a meal sits at that meal's
+// time. Meals at the same minute keep the order they were logged in.
 function entriesOf(
   day: string,
   meals: DayMeal[],
@@ -96,15 +97,18 @@ function entriesOf(
 ): TimelineEntry[] {
   const entries: TimelineEntry[] = meals.map((meal) => ({
     minute: meal.minute,
+    partOfDay: meal.partOfDay,
     meal,
   }));
   if (unfinished) {
-    const started = clockIn(
-      new Date(unfinished.startedAt),
-      unfinished.timezone,
-    );
-    if ((unfinished.pinnedDay ?? started.day) === day) {
-      entries.push({ minute: started.minute, meal: "unfinished" });
+    const { startedAt, timezone, pinnedDay, replaced } = unfinished;
+    const at = clockIn(new Date(replaced?.eatenAt ?? startedAt), timezone);
+    if ((pinnedDay ?? at.day) === day) {
+      entries.push({
+        minute: at.minute,
+        partOfDay: replaced?.partOfDay ?? null,
+        meal: "unfinished",
+      });
     }
   }
   return entries.sort((a, b) => a.minute - b.minute);

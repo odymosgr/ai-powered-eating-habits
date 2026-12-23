@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { ReplacedMeal } from "./replaced-meal.ts";
+
 // The shape the LLM must answer in (spec #10, Parse output shape). Every field
 // is required, some nullable: Anthropic's structured output handles nullable
 // fields, not optional ones. Bounds and references are checked in code, by
@@ -172,13 +174,19 @@ export type CheckedParse =
 
 // Checks what the schema can't (spec #10), then rounds the numbers and cuts the
 // questions still to ask to 5: replied holds the keys of questions answered or
-// skipped on earlier parses. A pinned thread's day is never asked.
+// skipped on earlier parses. A pinned thread's day is never asked, nor what a
+// replacement keeps of the meal it replaces.
 export function checkParseOutput(
   raw: unknown,
   {
     replied = new Set(),
     isPinned = false,
-  }: { replied?: ReadonlySet<string>; isPinned?: boolean } = {},
+    replaced = null,
+  }: {
+    replied?: ReadonlySet<string>;
+    isPinned?: boolean;
+    replaced?: ReplacedMeal | null;
+  } = {},
 ): CheckedParse {
   const parsed = boundedSchema.safeParse(raw);
   if (!parsed.success)
@@ -186,8 +194,9 @@ export function checkParseOutput(
   const error = referenceError(parsed.data);
   if (error) return { ok: false, error };
 
-  const asksDay = !isPinned && parsed.data.eatenAt.daysAgo > MAX_DAYS_AGO;
-  const output = asksDay ? withoutTime(parsed.data) : parsed.data;
+  const read = replaced ? withKept(parsed.data, replaced) : parsed.data;
+  const asksDay = !isPinned && read.eatenAt.daysAgo > MAX_DAYS_AGO;
+  const output = asksDay ? withoutTime(read) : read;
 
   return {
     ok: true,
@@ -232,6 +241,43 @@ function withFixedContextKeys(
     return chip ? [{ ...chip, key: CONTEXT_KEYS[kind].chip }] : [];
   });
   return [...kept, ...context.filter((chip) => chip.kind === "other")];
+}
+
+// What the new words don't state stays as it was on the replaced meal, stated
+// too: the user already said or accepted it. A guess about it gives way.
+function withKept(output: ParseOutput, replaced: ReplacedMeal): ParseOutput {
+  const { eatenAt } = output;
+  const saysTime =
+    eatenAt.status === "stated" &&
+    (eatenAt.time !== null || eatenAt.partOfDay !== null);
+  const kept = CONTEXT_KINDS.flatMap((kind) => {
+    const label = replaced[kind];
+    const isStated = output.context.some(
+      (chip) => chip.kind === kind && chip.status === "stated",
+    );
+    return label === null || isStated
+      ? []
+      : [
+          {
+            key: CONTEXT_KEYS[kind].chip,
+            kind,
+            label,
+            status: "stated" as const,
+          },
+        ];
+  });
+  return {
+    ...output,
+    eatenAt: saysTime
+      ? eatenAt
+      : {
+          ...eatenAt,
+          status: "stated",
+          time: replaced.partOfDay ? null : replaced.time,
+          partOfDay: replaced.partOfDay,
+        },
+    context: [...output.context, ...kept],
+  };
 }
 
 // The day the words give can't take a meal, so their time in it says nothing.

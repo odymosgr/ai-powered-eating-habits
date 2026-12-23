@@ -22,7 +22,7 @@ export async function listMeals(from: string, to: string): Promise<DayMeal[]> {
     .from("visible_meal_events")
     .select(
       // Only the parse knows its items' order.
-      "id, day, eaten_time, part_of_day, name, meal_items(key, parent_key, name, quantity, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(items:output->items))",
+      "id, day, eaten_time, part_of_day, name, meal_items(key, parent_key, name, quantity, portion, kcal, protein_g, carbs_g, fat_g), log_threads!meal_events_thread_fkey(thread_parses(items:output->items))",
     )
     .eq("log_threads.thread_parses.is_active", true)
     .gte("day", from)
@@ -124,6 +124,8 @@ export type UnfinishedMeal = {
   timezone: string;
   // The day it's pinned to, if it is.
   pinnedDay: string | null;
+  // When the meal it replaces was eaten, which it's pinned to too; null if none.
+  replaced: { eatenAt: string; partOfDay: PartOfDay | null } | null;
 };
 
 // The open log thread, if there is one: when it was started, and the timezone
@@ -131,7 +133,9 @@ export type UnfinishedMeal = {
 export async function getUnfinishedMeal(): Promise<UnfinishedMeal | null> {
   const { data, error } = await supabase
     .from("log_threads")
-    .select("started_at, timezone, pinned_day")
+    .select(
+      "started_at, timezone, pinned_day, replaced:meal_events!log_threads_replaced_meal_event_fkey(eaten_at, part_of_day)",
+    )
     .eq("state", "open")
     .maybeSingle();
 
@@ -141,6 +145,11 @@ export async function getUnfinishedMeal(): Promise<UnfinishedMeal | null> {
       startedAt: data.started_at,
       timezone: data.timezone,
       pinnedDay: data.pinned_day,
+      replaced: data.replaced && {
+        eatenAt: data.replaced.eaten_at,
+        // The database's check constraint allows only these.
+        partOfDay: data.replaced.part_of_day as PartOfDay | null,
+      },
     }
   );
 }

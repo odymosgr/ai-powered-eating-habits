@@ -42,6 +42,10 @@ const breakfast: LoggedMeal = {
   startDay: "2026-12-19",
   day: "2026-12-19",
   timezone: "Europe/Athens",
+  time: "08:30",
+  partOfDay: null,
+  place: "At home",
+  company: null,
   isRemoved: false,
   name: "Breakfast",
   items: [
@@ -151,6 +155,7 @@ function threadWith(...texts: string[]): OpenThread {
     id: "thread-1",
     ...startedNow(),
     pinnedDay: null,
+    replacedMealId: null,
     parseStatus: "parsed",
     messages: texts.map((text, i) => ({ id: `message-${i}`, text })),
     // Read, with nothing guessed: the thread is at the confirm step.
@@ -192,6 +197,7 @@ test("reopens the open thread with its words", async () => {
     id: "thread-1",
     ...startedNow(),
     pinnedDay: null,
+    replacedMealId: null,
     parseStatus: "parsed",
     messages: [
       { id: "message-1", text: "Two eggs and toast" },
@@ -228,6 +234,7 @@ test("sending saves the words in a new thread, then shows them as my bubble", as
     text: "Two eggs and toast",
     timezone: expect.any(String),
     pinnedDay: null,
+    replacedMealId: null,
   });
   expect(sent.threadId).not.toBe(sent.messageId);
 });
@@ -1915,6 +1922,7 @@ describe("a log pinned to a day", () => {
         ...threadWith(message.text),
         id: message.threadId,
         pinnedDay: message.pinnedDay,
+        replacedMealId: message.replacedMealId,
       };
     });
     jest.mocked(abandonLogThread).mockImplementation(async () => {
@@ -2068,6 +2076,216 @@ describe("a log pinned to a day", () => {
     await press("Start over");
 
     expect(await screen.findByText("Today · new meal")).toBeOnTheScreen();
+  });
+});
+
+describe("a log that replaces a meal", () => {
+  // Today is Saturday 19 December 2026, in Athens too.
+  const replacingLunch = "/meal-logger?day=2026-12-17&replace=lunch";
+  const openingLine =
+    "Replacing Lunch, eaten Thursday, December 17 · 13:00 · at work · with colleagues";
+  let lunch: LoggedMeal;
+  let open: OpenThread | null;
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date("2026-12-19T12:00Z") });
+    lunch = {
+      ...breakfast,
+      id: "lunch",
+      name: "Lunch",
+      day: "2026-12-17",
+      time: "13:00",
+      place: "At work",
+      company: "With colleagues",
+    };
+    open = null;
+    jest
+      .mocked(getLoggedMeal)
+      .mockImplementation(async (id) => (id === "lunch" ? lunch : breakfast));
+    jest.mocked(getOpenThread).mockImplementation(async () => open);
+    jest.mocked(sendLogMessage).mockImplementation(async (message) => {
+      open ??= {
+        ...threadWith(message.text),
+        id: message.threadId,
+        timezone: message.timezone,
+        pinnedDay: message.pinnedDay,
+        replacedMealId: message.replacedMealId,
+      };
+    });
+    jest.mocked(abandonLogThread).mockImplementation(async () => {
+      open = null;
+    });
+    jest.mocked(finishLogThread).mockImplementation(async () => {
+      open = null;
+    });
+  });
+
+  const renderFor = (initialUrl: string) => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { gcTime: Infinity },
+      },
+    });
+    return renderRouter(
+      {
+        _layout: () => (
+          <QueryClientProvider client={queryClient}>
+            <Stack />
+          </QueryClientProvider>
+        ),
+        "meal-logger": MealLoggerScreen,
+      },
+      { initialUrl },
+    );
+  };
+  const press = async (name: string) =>
+    // The dialog comes after the screen it covers.
+    userEvent.press((await screen.findAllByRole("button", { name })).at(-1)!);
+  const replacement = (): OpenThread => ({
+    ...threadWith("Pasta"),
+    timezone: "Europe/Athens",
+    pinnedDay: "2026-12-17",
+    replacedMealId: "lunch",
+  });
+
+  test("opens saying what it replaces, on that meal's day and clock", async () => {
+    lunch = { ...lunch, timezone: "Asia/Tokyo" };
+    await renderFor(replacingLunch);
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    expect(
+      screen.getByText("Thursday, December 17 · new meal"),
+    ).toBeOnTheScreen();
+
+    await say("Pasta");
+
+    expect(await screen.findByText("Pasta")).toBeOnTheScreen();
+    expect(screen.getByText(openingLine)).toBeOnTheScreen();
+    expect(sentMessages()).toEqual([
+      expect.objectContaining({
+        text: "Pasta",
+        pinnedDay: "2026-12-17",
+        replacedMealId: "lunch",
+        timezone: "Asia/Tokyo",
+      }),
+    ]);
+  });
+
+  test("names only what the old meal had, its time as it was given", async () => {
+    lunch = {
+      ...lunch,
+      partOfDay: "lateNight",
+      time: "23:30",
+      place: "Nikos's place",
+      company: null,
+    };
+    await renderFor(replacingLunch);
+
+    expect(
+      await screen.findByText(
+        "Replacing Lunch, eaten Thursday, December 17 · Late night · Nikos's place",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  test("reopened from anywhere, still says so, even if the old meal was removed", async () => {
+    open = replacement();
+    lunch = { ...lunch, isRemoved: true };
+    await renderFor("/meal-logger");
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    expect(screen.queryByText("You have an unfinished meal")).toBeNull();
+  });
+
+  test("asks about an unfinished meal first, and Start over begins the replacement", async () => {
+    open = threadWith("Soup");
+    await renderFor(replacingLunch);
+
+    expect(
+      await screen.findByText("You have an unfinished meal"),
+    ).toBeOnTheScreen();
+    await press("Start over");
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    await say("Pasta");
+    expect(sentMessages()[0].replacedMealId).toBe("lunch");
+  });
+
+  test("Continue leaves the unfinished meal a log of its own", async () => {
+    open = threadWith("Soup");
+    await renderFor(replacingLunch);
+    await press("Continue");
+
+    expect(screen.getByText("Soup")).toBeOnTheScreen();
+    expect(screen.queryByText(openingLine)).toBeNull();
+    await press("Start over");
+    await screen.findByText("Tap the mic and say it in one sentence");
+    await say("Rice");
+
+    expect(sentMessages()[0]).toMatchObject({
+      pinnedDay: null,
+      replacedMealId: null,
+    });
+  });
+
+  test("started over, it still replaces the meal", async () => {
+    open = replacement();
+    await renderFor("/meal-logger");
+    await screen.findByText("Pasta");
+
+    await press("Start over");
+    await screen.findByText("Tap the mic and say it in one sentence");
+    expect(screen.getByText(openingLine)).toBeOnTheScreen();
+    await say("Rice");
+
+    expect(sentMessages()[0]).toMatchObject({
+      text: "Rice",
+      pinnedDay: "2026-12-17",
+      replacedMealId: "lunch",
+    });
+  });
+
+  test("started over once the old meal is gone, it's a log for the day", async () => {
+    open = replacement();
+    await renderFor("/meal-logger");
+    await screen.findByText("Pasta");
+    lunch = { ...lunch, isRemoved: true };
+
+    await press("Start over");
+
+    expect(
+      await screen.findByText("Logging a meal for Thursday, December 17"),
+    ).toBeOnTheScreen();
+    await say("Rice");
+    expect(sentMessages()[0]).toMatchObject({
+      pinnedDay: "2026-12-17",
+      replacedMealId: null,
+    });
+  });
+
+  test("the next meal after Done replaces nothing", async () => {
+    open = replacement();
+    await renderFor("/meal-logger");
+
+    await press("Done");
+    await press("Log another meal");
+
+    expect(
+      await screen.findByText("Logging a meal for Thursday, December 17"),
+    ).toBeOnTheScreen();
+    await say("Rice");
+    expect(sentMessages()[0].replacedMealId).toBeNull();
+  });
+
+  test("says so when the old meal can't load, instead of logging a second one", async () => {
+    jest.mocked(getLoggedMeal).mockRejectedValue(new Error("offline"));
+    await renderFor(replacingLunch);
+
+    expect(
+      await screen.findByText("Couldn't load your meal log."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText("Two eggs and toast…")).toBeNull();
   });
 });
 

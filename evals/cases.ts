@@ -27,6 +27,7 @@ function athens(
       thread: {
         timezone: "Europe/Athens",
         pinnedDay: null,
+        replacedMeal: null,
         messages: messages.map((m, i) => ({
           id: `message-${i + 1}`,
           text: m.text,

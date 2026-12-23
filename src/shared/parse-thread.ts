@@ -1,6 +1,6 @@
 // Run by the parse Edge Function, and later by the evals, with the LLM passed in.
 // Imports carry their .ts extension, which Deno requires.
-import { localDay } from "./local-day.ts";
+import { localDay, localTime } from "./local-day.ts";
 import {
   checkParseOutput,
   isCodeOwned,
@@ -12,6 +12,7 @@ import {
 } from "./parse-output.ts";
 import { SYSTEM_PROMPT } from "./parse-prompt.ts";
 import { PART_OF_DAY_LABELS } from "./part-of-day.ts";
+import type { ReplacedMeal } from "./replaced-meal.ts";
 
 export type ThreadToParse = {
   // IANA, e.g. Europe/Athens.
@@ -19,6 +20,8 @@ export type ThreadToParse = {
   // The day the user logs the meal for, "YYYY-MM-DD"; it beats the words. Null
   // when the words say the day.
   pinnedDay: string | null;
+  // The meal this one replaces, on the pinned day; null for any other log.
+  replacedMeal: ReplacedMeal | null;
   messages: { id: string; text: string; sentAt: string }[];
   previousParse: ParseOutput | null;
   // The user's choices on earlier parses, oldest first: the latest per key wins.
@@ -57,6 +60,7 @@ export async function parseThread(
   const checked = checkParseOutput(reply, {
     replied: new Set(replies.keys()),
     isPinned: thread.pinnedDay !== null,
+    replaced: thread.replacedMeal,
   });
   if (!checked.ok) return { outcome: "failed", error: checked.error };
   const output = withAnswersKept(
@@ -210,7 +214,18 @@ function promptFor(thread: ThreadToParse): string {
         day: "numeric",
       })}.\n\n`
     : "";
-  return `${pinned}The user's words, oldest first:\n${words}${previous}`;
+  return `${pinned}${replacedFacts(thread.replacedMeal)}The user's words, oldest first:\n${words}${previous}`;
+}
+
+function replacedFacts(replaced: ReplacedMeal | null): string {
+  if (!replaced) return "";
+  const { time, partOfDay, place, company } = replaced;
+  const facts = [
+    `Time: ${partOfDay ? PART_OF_DAY_LABELS[partOfDay] : time}`,
+    ...(place ? [`Place: ${place}`] : []),
+    ...(company ? [`Company: ${company}`] : []),
+  ];
+  return `It replaces a meal they logged before, whose facts are:\n${facts.join("\n")}\n\n`;
 }
 
 const CHOICE_WORDS = {
@@ -278,15 +293,6 @@ function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
       },
     ],
   };
-}
-
-function localTime(instant: string, timezone: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(instant));
 }
 
 // Days as strings parse as midnight UTC, so UTC reads them back unshifted.

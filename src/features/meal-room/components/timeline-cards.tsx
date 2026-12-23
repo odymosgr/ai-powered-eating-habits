@@ -7,7 +7,7 @@ import { colors } from "@/components/ui/theme";
 import type { DayMeal } from "@/lib/data/meal-room";
 import { mealTotals } from "@/shared/meal-nutrition";
 
-import { clockTime, timeLabel } from "../format";
+import { type MealTime, timeLabel } from "../format";
 import { styles } from "../styles";
 
 // A meal's card on the timeline. Opens its Meal details view.
@@ -32,8 +32,8 @@ export function MealEventCard({ meal }: { meal: DayMeal }) {
 }
 
 // The open log thread's card. Continues it in the Meal Logger.
-export function UnfinishedCard({ minute }: { minute: number }) {
-  const parts = [clockTime(minute), "Unfinished meal"];
+export function UnfinishedCard({ time }: { time: MealTime }) {
+  const parts = [timeLabel(time), "Unfinished meal"];
   return (
     <Pressable
       accessibilityRole="button"

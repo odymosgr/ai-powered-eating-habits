@@ -134,6 +134,7 @@ export type Database = {
           parse_requested_at: string;
           parse_status: string;
           pinned_day: string | null;
+          replaced_meal_event_id: string | null;
           started_at: string;
           state: string;
           timezone: string;
@@ -147,6 +148,7 @@ export type Database = {
           parse_requested_at?: string;
           parse_status?: string;
           pinned_day?: string | null;
+          replaced_meal_event_id?: string | null;
           started_at?: string;
           state?: string;
           timezone: string;
@@ -159,12 +161,28 @@ export type Database = {
           parse_requested_at?: string;
           parse_status?: string;
           pinned_day?: string | null;
+          replaced_meal_event_id?: string | null;
           started_at?: string;
           state?: string;
           timezone?: string;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "log_threads_replaced_meal_event_fkey";
+            columns: ["user_id", "replaced_meal_event_id"];
+            isOneToOne: false;
+            referencedRelation: "meal_events";
+            referencedColumns: ["user_id", "id"];
+          },
+          {
+            foreignKeyName: "log_threads_replaced_meal_event_fkey";
+            columns: ["user_id", "replaced_meal_event_id"];
+            isOneToOne: false;
+            referencedRelation: "visible_meal_events";
+            referencedColumns: ["user_id", "id"];
+          },
+        ];
       };
       meal_event_removals: {
         Row: {
@@ -554,6 +572,7 @@ export type Database = {
           message_id: string;
           message_text: string;
           pinned_day?: string;
+          replaced_meal_event_id?: string;
           thread_id: string;
           timezone: string;
         };

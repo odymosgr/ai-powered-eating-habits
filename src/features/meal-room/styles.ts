@@ -178,6 +178,11 @@ export const styles = StyleSheet.create({
     paddingVertical: 13,
   },
   removeButton: { borderColor: colors.errorOutline },
+  replaceText: {
+    fontSize: fontSizes.button,
+    fontWeight: "600",
+    color: colors.text,
+  },
   removeText: {
     fontSize: fontSizes.button,
     fontWeight: "600",

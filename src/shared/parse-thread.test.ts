@@ -1,9 +1,11 @@
 import type { ParseOutput } from "./parse-output";
 import { type Llm, parseThread, type ThreadToParse } from "./parse-thread";
+import type { ReplacedMeal } from "./replaced-meal";
 
 const thread: ThreadToParse = {
   timezone: "Europe/Athens",
   pinnedDay: null,
+  replacedMeal: null,
   messages: [
     {
       id: "message-1",
@@ -844,6 +846,152 @@ describe("a log pinned to a day", () => {
     expect(
       result.outcome === "parsed" && result.output.questions,
     ).toContainEqual(whenQuestion);
+  });
+});
+
+// The words were sent at 08:12 on Monday 7 December.
+describe("a log that replaces a meal", () => {
+  const replacing = (kept: Partial<ReplacedMeal> = {}): ThreadToParse => ({
+    ...thread,
+    pinnedDay: "2026-12-03",
+    replacedMeal: {
+      time: "13:05",
+      partOfDay: null,
+      place: "At work",
+      company: "With colleagues",
+      ...kept,
+    },
+  });
+  const silent = (): ParseOutput => ({
+    ...withEatenAt({ time: null, partOfDay: null, status: "inferred" }),
+    context: [],
+  });
+  const outputOf = async (read: ThreadToParse, output: ParseOutput) => {
+    const result = await parseThread(read, replying(output));
+    if (result.outcome === "failed") throw new Error(result.error);
+    return result.output;
+  };
+  const chips = (output: ParseOutput) =>
+    output.context.map(({ key, label, status }) => [key, label, status]);
+  const keysOf = (output: ParseOutput) => output.questions.map((q) => q.key);
+
+  test("gives the AI the old meal's time, place and company as facts", async () => {
+    const llm = jest.fn(replying(breakfast()));
+    await parseThread(replacing(), llm);
+    await parseThread(replacing({ partOfDay: "evening", place: null }), llm);
+    await parseThread(thread, llm);
+
+    const [[exact], [partial], [other]] = llm.mock.calls;
+    expect(exact.prompt).toContain(
+      "Time: 13:05\nPlace: At work\nCompany: With colleagues",
+    );
+    expect(partial.prompt).toContain("Time: Evening\nCompany:");
+    expect(other.prompt).not.toContain("It replaces a meal");
+  });
+
+  test("keeps the old place and company as stated, and asks neither", async () => {
+    const output = await outputOf(replacing(), silent());
+
+    expect(chips(output)).toEqual([
+      ["place", "At work", "stated"],
+      ["company", "With colleagues", "stated"],
+    ]);
+    expect(keysOf(output)).toEqual(["bread", "egg-count"]);
+  });
+
+  test("the new words' own place wins, a guess about it doesn't", async () => {
+    const at = (status: "stated" | "inferred") => ({
+      ...silent(),
+      context: [
+        { key: "place", kind: "place" as const, label: "At home", status },
+      ],
+    });
+
+    expect(chips(await outputOf(replacing(), at("stated")))).toEqual([
+      ["place", "At home", "stated"],
+      ["company", "With colleagues", "stated"],
+    ]);
+    expect(chips(await outputOf(replacing(), at("inferred")))).toEqual([
+      ["place", "At work", "stated"],
+      ["company", "With colleagues", "stated"],
+    ]);
+  });
+
+  test("asks what the old meal didn't say", async () => {
+    const output = await outputOf(
+      replacing({ place: null, company: null }),
+      silent(),
+    );
+
+    expect(keysOf(output)).toEqual([
+      "bread",
+      "egg-count",
+      "where",
+      "with-whom",
+    ]);
+  });
+
+  test("keeps the old clock time, on its day, when the words give none", async () => {
+    const output = await outputOf(replacing(), silent());
+
+    expect(output.eatenAt).toEqual({
+      label: "Thu · 13:05",
+      status: "stated",
+      daysAgo: 4,
+      time: "13:05",
+      partOfDay: null,
+    });
+    expect(keysOf(output)).not.toContain("eaten-at-when");
+  });
+
+  test("keeps an old part of the day as one", async () => {
+    const output = await outputOf(
+      replacing({ time: "23:30", partOfDay: "lateNight" }),
+      silent(),
+    );
+
+    expect(output.eatenAt).toMatchObject({
+      label: "Thu · Late night",
+      daysAgo: 4,
+      time: null,
+      partOfDay: "lateNight",
+    });
+  });
+
+  test("a time the words give wins, on the old meal's day", async () => {
+    expect(
+      (
+        await outputOf(
+          replacing(),
+          withEatenAt({ daysAgo: 0, time: null, partOfDay: "evening" }),
+        )
+      ).eatenAt,
+    ).toMatchObject({ label: "Thu · Evening", daysAgo: 4, time: null });
+    expect(
+      (
+        await outputOf(
+          replacing({ partOfDay: "evening" }),
+          withEatenAt({ time: "20:15", partOfDay: null }),
+        )
+      ).eatenAt,
+    ).toMatchObject({ label: "Thu · 20:15", time: "20:15", partOfDay: null });
+  });
+
+  test("a question about when keeps the old time for if it's skipped", async () => {
+    const when = {
+      key: "when",
+      text: "When was it, then?",
+      itemKey: null,
+      sets: "partOfDay" as const,
+      answers: ["morning", "evening"],
+    };
+    const output = await outputOf(replacing(), {
+      ...silent(),
+      questions: [when],
+    });
+
+    expect(output.questions).toEqual([when]);
+    expect(output.eatenAt).toMatchObject({ time: "13:05" });
   });
 });
 
