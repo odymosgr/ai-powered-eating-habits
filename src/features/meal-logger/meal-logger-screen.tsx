@@ -21,7 +21,7 @@ import {
   useStartOver,
 } from "./api";
 import { DoneButton } from "./components/done-button";
-import { isLogFull, threadEntries } from "./thread-entries";
+import { eatenDay, isLogFull, threadEntries } from "./thread-entries";
 import { GuessesBubble } from "./components/guesses-bubble";
 import { InputRow } from "./components/input-row";
 import { MealResult } from "./components/meal-result";
@@ -34,6 +34,8 @@ export function MealLoggerScreen() {
   const { day: dayParam } = useLocalSearchParams<{ day?: string }>();
   const today = useToday();
   const { data: thread, isError } = useOpenThread();
+  // What Done holds the open log's week to log against.
+  const threadToday = useToday(thread?.timezone);
   // The day the next new log is pinned to, or null for none: the one the Meal
   // Room opened this for, then the last log's own.
   const [nextDay, setNextDay] = useState(() =>
@@ -183,6 +185,8 @@ export function MealLoggerScreen() {
                 question={entry.question}
                 reply={entry.reply}
                 isLatest={entry.isLatest && !parsing.isParsing}
+                startDay={thread.startDay}
+                today={threadToday}
               />
             ) : (
               <View key={`confirm-${entry.parseId}`} style={styles.aiBubble}>
@@ -207,10 +211,11 @@ export function MealLoggerScreen() {
                     />
                     {finishing.isError ? (
                       <Text style={styles.error}>
-                        {thread.pinnedDay &&
-                        !isInWeekToLog(thread.pinnedDay, today)
-                          ? "This day is more than a week ago, so its meals can't change. Tap Start over."
-                          : "Couldn't finish the log. Tap Done to try again."}
+                        {isInWeekToLog(eatenDay(thread), threadToday)
+                          ? "Couldn't finish the log. Tap Done to try again."
+                          : thread.pinnedDay
+                            ? "This day is more than a week ago, so its meals can't change. Tap Start over."
+                            : "This meal was eaten more than a week ago, so it can't be logged anymore. Tap Start over."}
                       </Text>
                     ) : null}
                   </>

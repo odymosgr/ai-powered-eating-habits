@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
+
+import { localDay } from "@/shared/local-day";
 
 // A day is "YYYY-MM-DD" in the phone's time zone. Strings, unlike Dates,
 // compare equal by value, so the same day never looks like a change.
@@ -66,6 +68,13 @@ export function weekdayName(day: string): string {
   return startOfDay(day).toLocaleDateString("en-US", { weekday: "long" });
 }
 
+// "Today", "Yesterday", or the weekday.
+export function dayTitle(day: string, today: string): string {
+  if (day === today) return "Today";
+  if (day === addDays(today, -1)) return "Yesterday";
+  return weekdayName(day);
+}
+
 // "November 27"
 export function monthDay(day: string): string {
   return startOfDay(day).toLocaleDateString("en-US", {
@@ -82,22 +91,22 @@ export function longDate(day: string): string {
   });
 }
 
-export function useToday(): string {
-  // In state, because the React Compiler caches what a render computes: a
-  // `new Date()` in render would freeze until the app restarts.
-  const [today, setToday] = useState(() => toDay(new Date()));
+function subscribeToClock(update: () => void) {
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state === "active") update();
+  });
+  const timer = setInterval(update, 60_000);
+  return () => {
+    subscription.remove();
+    clearInterval(timer);
+  };
+}
 
-  useEffect(() => {
-    const update = () => setToday(toDay(new Date()));
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") update();
-    });
-    const timer = setInterval(update, 60_000);
-    return () => {
-      subscription.remove();
-      clearInterval(timer);
-    };
-  }, []);
-
-  return today;
+// In the phone's timezone, or in the one given: an open log keeps the timezone
+// it was started in. An outside store, because the React Compiler caches what a
+// render computes: a `new Date()` in render would freeze until the app restarts.
+export function useToday(timezone?: string): string {
+  return useSyncExternalStore(subscribeToClock, () =>
+    timezone ? localDay(new Date().toISOString(), timezone) : toDay(new Date()),
+  );
 }

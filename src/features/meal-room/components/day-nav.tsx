@@ -2,9 +2,9 @@ import { router } from "expo-router";
 import { Text, View } from "react-native";
 
 import { ChevronButton } from "@/components/ui/chevron-button";
-import { addDays } from "@/lib/days";
+import { addDays, dayTitle } from "@/lib/days";
 
-import { dayTitle, dayDate } from "../format";
+import { dayDate } from "../format";
 import { styles } from "../styles";
 
 // The day's name over its date, between the arrows to the days around it.

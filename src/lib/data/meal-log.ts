@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { EATEN_AT_KEY, type ParseOutput } from "@/shared/parse-output";
+import { localDay } from "@/shared/local-day";
 import type { Nutrition, Portion } from "@/shared/meal-nutrition";
 
 export type LogMessage = { id: string; text: string };
@@ -23,6 +24,10 @@ export type ThreadParse = {
 };
 export type OpenThread = {
   id: string;
+  // The timezone it was started in, and the day it was there: Done counts
+  // days-ago back from it.
+  timezone: string;
+  startDay: string;
   // The day its meal lands on, whatever the words say; null leaves it to them.
   pinnedDay: string | null;
   parseStatus: ParseStatus;
@@ -37,7 +42,7 @@ export async function getOpenThread(): Promise<OpenThread | null> {
   const { data, error } = await supabase
     .from("log_threads")
     .select(
-      "id, pinned_day, parse_status, log_messages(id, text), thread_parses(id, message_id, output, is_active), thread_choices(parse_id, kind, target_key, value)",
+      "id, timezone, started_at, pinned_day, parse_status, log_messages(id, text), thread_parses(id, message_id, output, is_active), thread_choices(parse_id, kind, target_key, value)",
     )
     .eq("state", "open")
     .eq("thread_parses.outcome", "parsed")
@@ -52,6 +57,8 @@ export async function getOpenThread(): Promise<OpenThread | null> {
   if (!data) return null;
   return {
     id: data.id,
+    timezone: data.timezone,
+    startDay: localDay(data.started_at, data.timezone),
     pinnedDay: data.pinned_day,
     // The database's check constraints allow only these.
     parseStatus: data.parse_status as ParseStatus,
@@ -171,6 +178,8 @@ export type LoggedMealItem = {
 };
 export type LoggedMeal = {
   id: string;
+  // The day its log was started: an answer about the day counts back from it.
+  startDay: string;
   name: string;
   // In the parse's order.
   items: LoggedMealItem[];
@@ -197,7 +206,7 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   const { data, error } = await supabase
     .from("meal_events")
     .select(
-      "id, name, comment, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(thread_parses(output), thread_choices(kind, target_key, value))",
+      "id, name, comment, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(started_at, timezone, thread_parses(output), thread_choices(kind, target_key, value))",
     )
     .eq("id", id)
     .eq("log_threads.thread_parses.is_active", true)
@@ -209,14 +218,17 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   if (error) throw error;
   // Done writes a meal only from an active parse, which holds a checked parse
   // output, and a done thread's active parse never changes.
-  const output = data.log_threads?.thread_parses[0]?.output;
-  if (!output) throw new Error(`meal event ${id} has no active parse`);
+  const thread = data.log_threads;
+  const output = thread?.thread_parses[0]?.output;
+  if (!thread || !output)
+    throw new Error(`meal event ${id} has no active parse`);
   const parse = output as ParseOutput;
-  const choices = data.log_threads?.thread_choices ?? [];
+  const choices = thread.thread_choices;
   const order = parse.items.map((item) => item.key);
   const labels = new Map(parse.items.map((item) => [item.key, item.label]));
   return {
     id: data.id,
+    startDay: localDay(thread.started_at, thread.timezone),
     name: data.name,
     items: data.meal_items
       .map((item) => ({

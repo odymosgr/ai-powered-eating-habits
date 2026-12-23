@@ -301,6 +301,7 @@ test("tapping a card opens its Meal details view, which goes back to the day", a
   mealsByDay = { "2026-11-26": [{ ...breakfast, day: "2026-11-26" }] };
   const logged: LoggedMeal = {
     id: "breakfast",
+    startDay: "2026-11-27",
     name: "Breakfast",
     items: [
       {

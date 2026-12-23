@@ -1,4 +1,5 @@
 import type { LoggedMeal, LoggedMealItem } from "@/lib/data/meal-log";
+import { addDays, weekdayName } from "@/lib/days";
 import { PART_OF_DAY_LABELS, type PartOfDay } from "@/shared/part-of-day";
 import type {
   COMPANY,
@@ -40,8 +41,21 @@ const WORDS = {
   } satisfies Record<(typeof PORTIONS)[number], string>,
 };
 
-// An answer's button, and my bubble once it's picked.
-export function answerLabel(question: Question, value: string): string {
+// The day an answer to the day question means: a days-ago, counted from the
+// day the log was started.
+export function answeredDay(value: string, startDay: string): string {
+  return addDays(startDay, -Number(value));
+}
+
+// An answer's button, and my bubble once it's picked. nameDay says how to name
+// the day an answer to the day question means.
+export function answerLabel(
+  question: Question,
+  value: string,
+  startDay: string,
+  nameDay: (day: string) => string,
+): string {
+  if (question.sets === "day") return nameDay(answeredDay(value, startDay));
   if (question.sets === null || question.sets === "quantity") return value;
   const words: Record<string, string> = WORDS[question.sets];
   return words[value] ?? value;
@@ -111,7 +125,8 @@ export function mealAnswers(
                 value,
                 meal.items.find((item) => item.key === question.itemKey),
               )
-            : answerLabel(question, value),
+            : // Looked at on any later day, so never "Today".
+              answerLabel(question, value, meal.startDay, weekdayName),
       },
     ];
   });

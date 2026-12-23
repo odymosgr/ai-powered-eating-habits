@@ -183,6 +183,7 @@ test.each([
     "a portion answer that isn't a portion",
     withQuestion(1, { sets: "portion", answers: ["small", "huge"] }),
   ],
+  ["the day question's key", withItem(2, { key: "eaten-at-day" })],
   ["the place question's key", withItem(2, { key: "where" })],
   ["the company question's key", withQuestion(0, { key: "with-whom" })],
   ["the place chip's key", withItem(2, { key: "place" })],
@@ -878,3 +879,153 @@ function withEatenAt(change: Partial<ParseOutput["eatenAt"]>): ParseOutput {
   output.eatenAt = { ...output.eatenAt, ...change };
   return output;
 }
+
+// The words were sent at 08:12 on Monday 7 December.
+describe("words that point more than a week back", () => {
+  const dayQuestion = {
+    key: "eaten-at-day",
+    text: "A meal can't be logged more than a week ago. When did you eat it?",
+    itemKey: null,
+    sets: "day",
+    answers: ["0", "1", "2", "3", "4", "5", "6"],
+  };
+  const outputOf = async (output: ParseOutput, read = thread) => {
+    const result = await parseThread(read, replying(output));
+    if (result.outcome === "failed") throw new Error(result.error);
+    return result.output;
+  };
+  const keysOf = (output: ParseOutput) => output.questions.map((q) => q.key);
+
+  test.each([7, 10, 365])(
+    "%i days ago: drops the time and asks the day first",
+    async (daysAgo) => {
+      const output = await outputOf(
+        withEatenAt({ label: "Long ago, 20:00", daysAgo, time: "20:00" }),
+      );
+
+      expect(output.questions[0]).toEqual(dayQuestion);
+      // The day stays one Done refuses until the question is answered; the
+      // log's clock time is a guess, as for any words without a time.
+      expect(output.eatenAt).toEqual({
+        label: "At 08:12",
+        status: "inferred",
+        daysAgo,
+        time: "08:12",
+        partOfDay: null,
+      });
+      expect(output.questions.at(-1)).toMatchObject({
+        key: "eaten-at-when",
+        answers: ["morning", "lunchtime", "afternoon", "evening", "lateNight"],
+      });
+    },
+  );
+
+  test.each([0, 6])("%i days ago is untouched", async (daysAgo) => {
+    const words = withEatenAt({ daysAgo });
+    const output = await outputOf(words);
+
+    expect(output.eatenAt).toEqual(words.eatenAt);
+    expect(keysOf(output)).not.toContain("eaten-at-day");
+  });
+
+  test("a pinned thread is untouched", async () => {
+    const output = await outputOf(withEatenAt({ daysAgo: 10 }), {
+      ...thread,
+      pinnedDay: "2026-12-03",
+    });
+
+    expect(output.eatenAt).toMatchObject({
+      daysAgo: 4,
+      partOfDay: "morning",
+      label: "Thu · Morning",
+    });
+    expect(keysOf(output)).not.toContain("eaten-at-day");
+  });
+
+  test("the AI's own questions about when give way to code's", async () => {
+    const tooOld = withEatenAt({ daysAgo: 10 });
+    const when = {
+      key: "when",
+      text: "When?",
+      itemKey: null,
+      sets: "partOfDay" as const,
+      answers: ["now", "evening"],
+    };
+    const which = {
+      key: "which-day",
+      text: "Which day?",
+      itemKey: null,
+      sets: "day" as const,
+      answers: ["Monday"],
+    };
+    const output = await outputOf({
+      ...tooOld,
+      questions: [when, which, ...tooOld.questions],
+    });
+
+    expect(keysOf(output)).toEqual([
+      "eaten-at-day",
+      "bread",
+      "egg-count",
+      "with-whom",
+      "eaten-at-when",
+    ]);
+  });
+
+  test("the day question counts toward the 5, and isn't cut", async () => {
+    const output = await outputOf({
+      ...withEatenAt({ daysAgo: 10 }),
+      context: [],
+      questions: Array.from({ length: 5 }, (_, i) => ({
+        key: `question-${i + 1}`,
+        text: "What kind?",
+        itemKey: null,
+        sets: null,
+        answers: ["This", "That"],
+      })),
+    });
+
+    expect(keysOf(output)).toEqual([
+      "eaten-at-day",
+      "question-1",
+      "question-2",
+      "where",
+      "with-whom",
+      "eaten-at-when",
+    ]);
+  });
+
+  describe("on a re-parse, once answered", () => {
+    const answeredThread = async (): Promise<ThreadToParse> => ({
+      ...thread,
+      previousParse: await outputOf(withEatenAt({ daysAgo: 10 })),
+      choices: [{ kind: "answer", targetKey: "eaten-at-day", value: "2" }],
+    });
+
+    test("is still there, so its answer counts, even if the words' day reads differently", async () => {
+      const again = await outputOf(
+        withEatenAt({ daysAgo: 11 }),
+        await answeredThread(),
+      );
+
+      expect(again.questions[0]).toEqual(dayQuestion);
+    });
+
+    test("is gone when the new words give a day in the week", async () => {
+      const again = await outputOf(
+        withEatenAt({ daysAgo: 1 }),
+        await answeredThread(),
+      );
+
+      expect(keysOf(again)).not.toContain("eaten-at-day");
+      expect(again.eatenAt).toMatchObject({ daysAgo: 1, partOfDay: "morning" });
+    });
+
+    test("isn't sent to the AI as a question of its own", async () => {
+      const llm = jest.fn(replying(breakfast()));
+      await parseThread(await answeredThread(), llm);
+
+      expect(llm.mock.calls[0][0].prompt).not.toContain(dayQuestion.text);
+    });
+  });
+});

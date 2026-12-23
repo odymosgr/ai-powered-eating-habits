@@ -43,3 +43,14 @@ test("follows the date past midnight while the app stays open", async () => {
 
   expect(result.current).toBe("2026-11-19");
 });
+
+test("says today in the timezone given", async () => {
+  // Midnight has passed in Athens and Tokyo, not in New York.
+  jest.useFakeTimers({ now: new Date("2026-11-18T22:30:00Z") });
+
+  const inZone = async (timezone: string) =>
+    (await renderHook(() => useToday(timezone))).result.current;
+
+  expect(await inZone("Europe/Athens")).toBe("2026-11-19");
+  expect(await inZone("America/New_York")).toBe("2026-11-18");
+});

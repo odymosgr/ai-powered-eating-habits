@@ -1,13 +1,6 @@
 import { PART_OF_DAY_LABELS } from "@/components/ui/meal-answers";
 import type { DayMeal } from "@/lib/data/meal-room";
-import { addDays, startOfDay, weekdayName } from "@/lib/days";
-
-// "Today", "Yesterday", or the weekday.
-export function dayTitle(day: string, today: string): string {
-  if (day === today) return "Today";
-  if (day === addDays(today, -1)) return "Yesterday";
-  return weekdayName(day);
-}
+import { startOfDay } from "@/lib/days";
 
 // "Nov 27"
 export function shortMonthDay(day: string): string {

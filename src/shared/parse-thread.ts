@@ -1,8 +1,10 @@
 // Run by the parse Edge Function, and later by the evals, with the LLM passed in.
 // Imports carry their .ts extension, which Deno requires.
+import { localDay } from "./local-day.ts";
 import {
   checkParseOutput,
-  isContextQuestion,
+  isCodeOwned,
+  EATEN_AT_DAY_QUESTION_KEY,
   EATEN_AT_KEY,
   EATEN_AT_QUESTION_KEY,
   PARTS_OF_DAY,
@@ -52,7 +54,10 @@ export async function parseThread(
   }
 
   const replies = latestReplies(thread.choices);
-  const checked = checkParseOutput(reply, new Set(replies.keys()));
+  const checked = checkParseOutput(reply, {
+    replied: new Set(replies.keys()),
+    isPinned: thread.pinnedDay !== null,
+  });
   if (!checked.ok) return { outcome: "failed", error: checked.error };
   const output = withAnswersKept(
     withPinnedDay(checked.output, thread),
@@ -77,7 +82,7 @@ function latestReplies(choices: ThreadChoice[]) {
 // active parse's questions, so an answered question stays in it, whether the
 // AI kept it or code brings it back, as long as what its answer sets is
 // unchanged since the previous parse: had the new words changed it, they win.
-// Place and company are code's, asked afresh under fixed keys.
+// Place, company and day are code's, asked afresh under fixed keys.
 function withAnswersKept(
   output: ParseOutput,
   thread: ThreadToParse,
@@ -110,6 +115,7 @@ function withAnswersKept(
       }
       case "place":
       case "company":
+      case "day":
         return true;
       case null:
         return question.itemKey === null || !!item(output, question.itemKey);
@@ -126,7 +132,7 @@ function withAnswersKept(
     (question) =>
       isAnswered(question) &&
       question.key !== EATEN_AT_QUESTION_KEY &&
-      !isContextQuestion(question) &&
+      !isCodeOwned(question) &&
       !taken.has(question.key) &&
       unchanged(question),
   );
@@ -184,12 +190,14 @@ function promptFor(thread: ThreadToParse): string {
   const words = thread.messages
     .map((m) => `[sent ${localTime(m.sentAt, thread.timezone)}] ${m.text}`)
     .join("\n");
-  // Code adds its question about when afresh to every parse.
+  // Code adds its questions about when afresh to every parse.
   const previous = thread.previousParse
     ? `\n\nThe previous parse of this thread:\n${JSON.stringify({
         ...thread.previousParse,
         questions: thread.previousParse.questions.filter(
-          (q) => q.key !== EATEN_AT_QUESTION_KEY,
+          (q) =>
+            q.key !== EATEN_AT_QUESTION_KEY &&
+            q.key !== EATEN_AT_DAY_QUESTION_KEY,
         ),
       })}\n\nThe user's choices on it, the latest per key:\n${JSON.stringify(
         choicesFor(thread.choices, thread.previousParse),
@@ -234,7 +242,8 @@ function choicesFor(choices: ThreadChoice[], previous: ParseOutput) {
 // Only when nothing gives a time does the meal take the log's clock time, as a
 // guess (spec #10, When eaten). A part-of-day question leaves it to the answer.
 // The guess comes with code's own question about when, which the phone asks
-// only if the guess is dropped: skipped, the log time stands.
+// only if the guess is dropped: skipped, the log time stands. While code asks
+// for the day, the guess names only the time.
 function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
   const { eatenAt } = output;
   const asksWhen = output.questions.some((q) => q.sets === "partOfDay");
@@ -243,6 +252,7 @@ function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
   if (!isGuess || eatenAt.partOfDay !== null || asksWhen) return output;
   const time = localTime(thread.messages[0].sentAt, thread.timezone);
   const today = eatenAt.daysAgo === 0;
+  const asksDay = output.questions.some((q) => q.sets === "day");
   return {
     ...output,
     eatenAt: {
@@ -253,7 +263,9 @@ function withLogTime(output: ParseOutput, thread: ThreadToParse): ParseOutput {
         ? "Just now"
         : thread.pinnedDay
           ? pinnedLabel(thread.pinnedDay, time)
-          : `${dayLabel(eatenAt.daysAgo)}, ${time}`,
+          : asksDay
+            ? `At ${time}`
+            : `${dayLabel(eatenAt.daysAgo)}, ${time}`,
     },
     questions: [
       ...output.questions,
@@ -275,18 +287,6 @@ function localTime(instant: string, timezone: string): string {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(new Date(instant));
-}
-
-// "YYYY-MM-DD" on the timezone's calendar.
-function localDay(instant: string, timezone: string): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date(instant));
-  const part = (type: string) => parts.find((p) => p.type === type)?.value;
-  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 // Days as strings parse as midnight UTC, so UTC reads them back unshifted.

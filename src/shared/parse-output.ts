@@ -31,6 +31,12 @@ export const COMPANY = [
 export const EATEN_AT_KEY = "eaten-at";
 // Code's own question about when, asked only if the guessed time is dropped.
 export const EATEN_AT_QUESTION_KEY = "eaten-at-when";
+// Code's question about the day, asked when the words point more than a week
+// back. Its answers are days-ago, counted like eatenAt's from the day the log
+// was started, so an answer means the same day whenever it's picked.
+export const EATEN_AT_DAY_QUESTION_KEY = "eaten-at-day";
+// A meal can be logged for today and this many days before (plan §3.3).
+const MAX_DAYS_AGO = 6;
 // Code owns where and with whom: their chips and questions keep these keys
 // across re-parses, so a choice about one always finds it (#19).
 const CONTEXT_KEYS = {
@@ -40,6 +46,7 @@ const CONTEXT_KEYS = {
 const RESERVED_KEYS: string[] = [
   EATEN_AT_KEY,
   EATEN_AT_QUESTION_KEY,
+  EATEN_AT_DAY_QUESTION_KEY,
   ...Object.values(CONTEXT_KEYS).flatMap(({ chip, question }) => [
     chip,
     question,
@@ -96,7 +103,7 @@ export const parseOutputSchema = z.object({
       text: z.string(),
       itemKey: z.string().nullable(),
       sets: z
-        .enum(["quantity", "portion", "partOfDay", "place", "company"])
+        .enum(["quantity", "portion", "partOfDay", "place", "company", "day"])
         .nullable(),
       answers: z.array(z.string()),
     }),
@@ -117,7 +124,8 @@ const boundedSchema = parseOutputSchema.extend({
   mealName: name,
   eatenAt: parseOutputSchema.shape.eatenAt.extend({
     label: name,
-    daysAgo: z.number().int().min(0).max(30),
+    // Ten years: past a week, code asks for the day instead.
+    daysAgo: z.number().int().min(0).max(3650),
     time: z
       .string()
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -164,18 +172,22 @@ export type CheckedParse =
 
 // Checks what the schema can't (spec #10), then rounds the numbers and cuts the
 // questions still to ask to 5: replied holds the keys of questions answered or
-// skipped on earlier parses.
+// skipped on earlier parses. A pinned thread's day is never asked.
 export function checkParseOutput(
   raw: unknown,
-  replied: ReadonlySet<string> = new Set(),
+  {
+    replied = new Set(),
+    isPinned = false,
+  }: { replied?: ReadonlySet<string>; isPinned?: boolean } = {},
 ): CheckedParse {
   const parsed = boundedSchema.safeParse(raw);
   if (!parsed.success)
     return { ok: false, error: z.prettifyError(parsed.error) };
-  const output = parsed.data;
-
-  const error = referenceError(output);
+  const error = referenceError(parsed.data);
   if (error) return { ok: false, error };
+
+  const asksDay = !isPinned && parsed.data.eatenAt.daysAgo > MAX_DAYS_AGO;
+  const output = asksDay ? withoutTime(parsed.data) : parsed.data;
 
   return {
     ok: true,
@@ -191,15 +203,19 @@ export function checkParseOutput(
           fatG: roundToTenth(item.nutrition.fatG),
         },
       })),
-      questions: withContextQuestions(output, replied),
+      questions: withCodeQuestions(output, replied, asksDay),
     },
   };
 }
 
 const CONTEXT_KINDS = ["place", "company"] as const;
 
-export function isContextQuestion(question: { sets: string | null }): boolean {
-  return (CONTEXT_KINDS as readonly (string | null)[]).includes(question.sets);
+// Questions only code asks, afresh on every parse, under fixed keys.
+export function isCodeOwned(question: { sets: string | null }): boolean {
+  return (
+    question.sets === "day" ||
+    (CONTEXT_KINDS as readonly (string | null)[]).includes(question.sets)
+  );
 }
 const CONTEXT_QUESTIONS = {
   place: { text: "Where did you eat?", answers: [...PLACES] },
@@ -218,13 +234,39 @@ function withFixedContextKeys(
   return [...kept, ...context.filter((chip) => chip.kind === "other")];
 }
 
-// Code asks where and with whom, unless the words state them; the AI's own
-// questions about them give way. They survive the cut to 5: the other
-// questions give way first.
-function withContextQuestions(
+// The day the words give can't take a meal, so their time in it says nothing.
+// daysAgo stays: until the question is answered, Done refuses the meal instead
+// of logging it on a day the user never gave.
+function withoutTime(output: ParseOutput): ParseOutput {
+  return {
+    ...output,
+    eatenAt: {
+      ...output.eatenAt,
+      status: "inferred",
+      time: null,
+      partOfDay: null,
+    },
+    questions: output.questions.filter((q) => q.sets !== "partOfDay"),
+  };
+}
+
+const DAY_QUESTION: ParseOutput["questions"][number] = {
+  key: EATEN_AT_DAY_QUESTION_KEY,
+  text: "A meal can't be logged more than a week ago. When did you eat it?",
+  itemKey: null,
+  sets: "day",
+  answers: Array.from({ length: MAX_DAYS_AGO + 1 }, (_, days) => String(days)),
+};
+
+// Code asks the day when the words' own can't take a meal, and where and with
+// whom unless the words state them; the AI's own questions about them give way.
+// They survive the cut to 5: the other questions give way first.
+function withCodeQuestions(
   output: ParseOutput,
   replied: ReadonlySet<string>,
+  asksDay: boolean,
 ): ParseOutput["questions"] {
+  const day = asksDay ? [DAY_QUESTION] : [];
   const context = CONTEXT_KINDS.flatMap((kind) => {
     const stated = output.context.some(
       (chip) => chip.kind === kind && chip.status === "stated",
@@ -242,23 +284,23 @@ function withContextQuestions(
   });
 
   const toAsk = (q: { key: string }) => !replied.has(q.key);
-  let room = MAX_QUESTIONS - context.filter(toAsk).length;
+  let room = MAX_QUESTIONS - [...day, ...context].filter(toAsk).length;
   const others = output.questions.filter(
-    (q) => !isContextQuestion(q) && (!toAsk(q) || room-- > 0),
+    (q) => !isCodeOwned(q) && (!toAsk(q) || room-- > 0),
   );
-  return [...others, ...context];
+  return [...day, ...others, ...context];
 }
 
 function referenceError(output: ParseOutput): string | null {
-  // Code rekeys the place and company chips, and replaces the place and
-  // company questions.
+  // Code rekeys the place and company chips, and replaces the place, company
+  // and day questions.
   const keys = [
     ...output.items.map((item) => item.key),
     ...output.context
       .filter((chip) => chip.kind === "other")
       .map((chip) => chip.key),
     ...output.questions
-      .filter((q) => !isContextQuestion(q))
+      .filter((q) => !isCodeOwned(q))
       .map((question) => question.key),
   ];
   const reserved = keys.find((k) => RESERVED_KEYS.includes(k));

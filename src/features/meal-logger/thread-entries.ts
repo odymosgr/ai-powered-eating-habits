@@ -1,4 +1,4 @@
-import { latestReply } from "@/components/ui/meal-answers";
+import { answeredDay, latestReply } from "@/components/ui/meal-answers";
 import type { OpenThread, ThreadChoice } from "@/lib/data/meal-log";
 import {
   EATEN_AT_KEY,
@@ -13,6 +13,24 @@ export const MAX_ADD_MORES = 5;
 
 export function isLogFull(thread: OpenThread): boolean {
   return thread.messages.length > MAX_ADD_MORES;
+}
+
+// The day Done puts the meal on, worked out as Done does
+// (private.finish_log_thread): it refuses one outside the week to log.
+export function eatenDay(thread: OpenThread): string {
+  if (thread.pinnedDay) return thread.pinnedDay;
+  const output = thread.parses.find((parse) => parse.isActive)?.output;
+  if (!output) return thread.startDay;
+  const answerAbout = (sets: Question["sets"]) =>
+    output.questions
+      .filter((question) => question.sets === sets)
+      .map((question) => latestReply(thread.choices, question.key)?.value)
+      .find((value) => typeof value === "string");
+  if (answerAbout("partOfDay") === "now") return thread.startDay;
+  return answeredDay(
+    answerAbout("day") ?? String(output.eatenAt.daysAgo),
+    thread.startDay,
+  );
 }
 
 // A chip of the guesses bubble: what the AI understood (spec #10, Guesses).
