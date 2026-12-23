@@ -491,6 +491,20 @@ describe("completed days", () => {
     expect(second[0]).toEqual(first[0]);
   });
 
+  test("a mark that can't be saved says so at once, without waiting to read the day again", async () => {
+    await renderMealRoom();
+
+    await userEvent.press(await markBar());
+    jest.mocked(markDay).mockRejectedValueOnce(new Error("No network"));
+    // Offline, supabase-js retries a read for seconds before it gives up.
+    jest.mocked(listCompletedDays).mockReturnValue(new Promise(() => {}));
+    await press("Mark completed");
+
+    expect(
+      await screen.findByText("Couldn't mark Friday completed"),
+    ).toBeOnTheScreen();
+  });
+
   test("a mark that was saved though its reply was lost shows all the same", async () => {
     jest.mocked(markDay).mockImplementationOnce(async ({ day }) => {
       completedDays = [day];

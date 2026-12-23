@@ -63,12 +63,17 @@ type MarkCallbacks = {
 
 export function useMarkDay() {
   const queryClient = useQueryClient();
+  const refreshCompletedDays = () =>
+    queryClient.invalidateQueries({ queryKey: mealRoomKeys.completedDays });
   const { mutate, isPending } = useMutation({
     mutationFn: markDay,
-    // After a failure too: the mark may have landed, with only its reply lost.
     // Returning the refetch keeps the mark pending until the day shows it.
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: mealRoomKeys.completedDays }),
+    onSuccess: refreshCompletedDays,
+    // The mark may have landed, with only its reply lost. Not returned: offline,
+    // the refetch retries for seconds, and the failure must show at once.
+    onError: () => {
+      void refreshCompletedDays();
+    },
   });
 
   function save(mark: DayMark, { onSuccess, onError }: MarkCallbacks) {
