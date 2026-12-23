@@ -140,6 +140,31 @@ async function renderScreen(
   return queryClient;
 }
 
+// The screen as its route, for tests of its params.
+const renderFor = (initialUrl: string) => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { gcTime: Infinity },
+    },
+  });
+  return renderRouter(
+    {
+      _layout: () => (
+        <QueryClientProvider client={queryClient}>
+          <Stack />
+        </QueryClientProvider>
+      ),
+      "meal-logger": MealLoggerScreen,
+    },
+    { initialUrl },
+  );
+};
+
+const press = async (name: string) =>
+  // The dialog comes after the screen it covers.
+  userEvent.press((await screen.findAllByRole("button", { name })).at(-1)!);
+
 const field = () => screen.getByPlaceholderText("Two eggs and toast…");
 const sendButton = () => screen.getByRole("button", { name: "Send" });
 const sentMessages = () =>
@@ -1933,28 +1958,6 @@ describe("a log pinned to a day", () => {
     });
   });
 
-  const renderFor = (initialUrl: string) => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false, gcTime: Infinity },
-        mutations: { gcTime: Infinity },
-      },
-    });
-    return renderRouter(
-      {
-        _layout: () => (
-          <QueryClientProvider client={queryClient}>
-            <Stack />
-          </QueryClientProvider>
-        ),
-        "meal-logger": MealLoggerScreen,
-      },
-      { initialUrl },
-    );
-  };
-  const press = async (name: string) =>
-    // The dialog comes after the screen it covers.
-    userEvent.press((await screen.findAllByRole("button", { name })).at(-1)!);
   const unfinished = () => screen.queryByText("You have an unfinished meal");
 
   test("opens with its day, and pins the thread to it", async () => {
@@ -2120,28 +2123,6 @@ describe("a log that replaces a meal", () => {
     });
   });
 
-  const renderFor = (initialUrl: string) => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false, gcTime: Infinity },
-        mutations: { gcTime: Infinity },
-      },
-    });
-    return renderRouter(
-      {
-        _layout: () => (
-          <QueryClientProvider client={queryClient}>
-            <Stack />
-          </QueryClientProvider>
-        ),
-        "meal-logger": MealLoggerScreen,
-      },
-      { initialUrl },
-    );
-  };
-  const press = async (name: string) =>
-    // The dialog comes after the screen it covers.
-    userEvent.press((await screen.findAllByRole("button", { name })).at(-1)!);
   const replacement = (): OpenThread => ({
     ...threadWith("Pasta"),
     timezone: "Europe/Athens",
@@ -2317,8 +2298,6 @@ describe("a log whose words point more than a week back", () => {
     await renderScreen();
     await screen.findByText("Start over");
   };
-  const press = async (name: string) =>
-    userEvent.press(await screen.findByRole("button", { name }));
   const days = () =>
     screen
       .getAllByRole("button", { name: /day$/ })
