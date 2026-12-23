@@ -105,6 +105,20 @@ export async function markDay(mark: DayMark): Promise<void> {
   if (error) throw error;
 }
 
+export type MealRemoval = { id: string; mealEventId: string };
+
+// A retry with the same ID changes nothing if its first try landed.
+export async function removeMeal(removal: MealRemoval): Promise<void> {
+  const { error } = await supabase.rpc("remove_meal", {
+    removal_id: removal.id,
+    meal_event_id: removal.mealEventId,
+  });
+
+  // The duplicate key error 23505: the meal was already removed, e.g. on
+  // another phone, so trying again could never help.
+  if (error && error.code !== "23505") throw error;
+}
+
 export type UnfinishedMeal = {
   startedAt: string;
   timezone: string;

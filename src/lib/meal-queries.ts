@@ -19,6 +19,7 @@ import { newId } from "./ids";
 
 // Every key starts with "mealRoom", so a change can refresh them all by that prefix.
 export const mealRoomKeys = {
+  all: ["mealRoom"] as const,
   meals: (from: string, to: string) => ["mealRoom", "meals", from, to] as const,
   completedDays: ["mealRoom", "completedDays"] as const,
   unfinishedMeal: ["mealRoom", "unfinishedMeal"] as const,

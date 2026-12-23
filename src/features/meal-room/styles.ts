@@ -168,6 +168,26 @@ export const styles = StyleSheet.create({
 
   // Meal details view
   details: { padding: 20, gap: 16 },
+  detailsActions: { flexDirection: "row", gap: 12 },
+  detailsButton: {
+    flex: 1,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingVertical: 13,
+  },
+  removeButton: { borderColor: colors.errorOutline },
+  removeText: {
+    fontSize: fontSizes.button,
+    fontWeight: "600",
+    color: colors.error,
+  },
+  readOnly: {
+    fontSize: fontSizes.small,
+    color: colors.muted,
+    textAlign: "center",
+  },
   // Regular and muted: on an old meal the comment is background, not news.
   commentText: {
     fontSize: fontSizes.body,

@@ -302,6 +302,9 @@ test("tapping a card opens its Meal details view, which goes back to the day", a
   const logged: LoggedMeal = {
     id: "breakfast",
     startDay: "2026-11-27",
+    day: "2026-11-26",
+    timezone: "Europe/Athens",
+    isRemoved: false,
     name: "Breakfast",
     items: [
       {

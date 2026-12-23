@@ -40,6 +40,9 @@ jest.mock("./speech", () => ({ listen: jest.fn() }));
 const breakfast: LoggedMeal = {
   id: "meal-1",
   startDay: "2026-12-19",
+  day: "2026-12-19",
+  timezone: "Europe/Athens",
+  isRemoved: false,
   name: "Breakfast",
   items: [
     {

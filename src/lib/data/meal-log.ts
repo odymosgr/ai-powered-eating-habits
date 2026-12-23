@@ -180,6 +180,10 @@ export type LoggedMeal = {
   id: string;
   // The day its log was started: an answer about the day counts back from it.
   startDay: string;
+  // The calendar day it was eaten, on its own timezone's clock.
+  day: string;
+  timezone: string;
+  isRemoved: boolean;
   name: string;
   // In the parse's order.
   items: LoggedMealItem[];
@@ -206,7 +210,7 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   const { data, error } = await supabase
     .from("meal_events")
     .select(
-      "id, name, comment, meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(started_at, timezone, thread_parses(output), thread_choices(kind, target_key, value))",
+      "id, name, comment, eaten_at, timezone, meal_event_removals(id), meal_items(key, parent_key, name, quantity, unit, portion, kcal, protein_g, carbs_g, fat_g), log_threads(started_at, timezone, thread_parses(output), thread_choices(kind, target_key, value))",
     )
     .eq("id", id)
     .eq("log_threads.thread_parses.is_active", true)
@@ -229,6 +233,9 @@ export async function getLoggedMeal(id: string): Promise<LoggedMeal> {
   return {
     id: data.id,
     startDay: localDay(thread.started_at, thread.timezone),
+    day: localDay(data.eaten_at, data.timezone),
+    timezone: data.timezone,
+    isRemoved: data.meal_event_removals !== null,
     name: data.name,
     items: data.meal_items
       .map((item) => ({

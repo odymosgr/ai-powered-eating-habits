@@ -20,6 +20,7 @@ export const colors = {
   // A soft circle on the app blue.
   onPrimaryFill: "rgba(255, 255, 255, 0.18)",
   error: "#c62828",
+  errorOutline: "#f1c4c4",
   success: "#2e9d5b",
   successFill: "#effaf3",
   completedDay: "#e3f6e9",
