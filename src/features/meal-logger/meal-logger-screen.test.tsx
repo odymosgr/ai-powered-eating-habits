@@ -2115,6 +2115,85 @@ describe("a log pinned to a day", () => {
     expect(screen.getByText(openingLine)).toBeOnTheScreen();
   });
 
+  const refusal =
+    "A meal can't be logged for Saturday, December 12: only today and the 6 days before can change.";
+
+  test("a day outside the week to log says so, and starts nothing", async () => {
+    await renderFor("/meal-logger?day=2026-12-12");
+
+    expect(await screen.findByText(refusal)).toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText("Two eggs and toast…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Go back" })).toBeOnTheScreen();
+  });
+
+  test("a day outside the week to log leaves the unfinished meal alone", async () => {
+    open = threadWith("Soup");
+    await renderFor("/meal-logger?day=2026-12-12");
+
+    expect(await screen.findByText(refusal)).toBeOnTheScreen();
+    expect(unfinished()).toBeNull();
+    expect(abandonLogThread).not.toHaveBeenCalled();
+  });
+
+  test("a day that leaves the week while the screen is open can't be logged anymore", async () => {
+    await renderFor("/meal-logger?day=2026-12-13");
+    expect(
+      await screen.findByText("Logging a meal for Sunday, December 13"),
+    ).toBeOnTheScreen();
+
+    jest.setSystemTime(new Date(2026, 11, 20, 0, 1));
+    await act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+
+    expect(
+      screen.getByText(
+        "A meal can't be logged for Sunday, December 13: only today and the 6 days before can change.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText("Two eggs and toast…")).toBeNull();
+  });
+
+  test("Log another meal keeps a past day", async () => {
+    await renderFor(openedForThursday);
+    await say("Pasta");
+    await press("Done");
+    await press("Log another meal");
+
+    expect(await screen.findByText(openingLine)).toBeOnTheScreen();
+    await say("Rice");
+    expect(sentMessages()[1].pinnedDay).toBe("2026-12-17");
+  });
+
+  test("Log another meal after one pinned to today leaves the day to the words", async () => {
+    await renderFor("/meal-logger?day=2026-12-19");
+    await say("Pasta");
+    await press("Done");
+    await press("Log another meal");
+    await screen.findByText("Today · new meal");
+    await say("Last night I had pizza");
+
+    expect(sentMessages()[1].pinnedDay).toBeNull();
+  });
+
+  test("names the day by the log's own timezone, not the phone's", async () => {
+    // Already the 20th on Kiritimati, 14 hours ahead of UTC.
+    jest.setSystemTime(new Date("2026-12-19T12:00Z"));
+    open = {
+      ...threadWith("Pasta"),
+      timezone: "Pacific/Kiritimati",
+      pinnedDay: "2026-12-19",
+    };
+    await renderFor("/meal-logger");
+
+    expect(
+      await screen.findByText("Logging a meal for Saturday, December 19"),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText("Saturday, December 19 · new meal"),
+    ).toBeOnTheScreen();
+  });
+
   test("Done on a day that left the week to log says why, and starts over on today", async () => {
     open = { ...threadWith("Pasta"), pinnedDay: "2026-12-12" };
     jest.mocked(finishLogThread).mockRejectedValue(new Error("refused"));
@@ -2307,6 +2386,89 @@ describe("a log that replaces a meal", () => {
     ).toBeOnTheScreen();
     await say("Rice");
     expect(sentMessages()[0].replacedMealId).toBeNull();
+  });
+
+  const tooLate =
+    "Lunch, eaten Thursday, December 17, can't be changed: only today and the 6 days before can.";
+  // As the database does: a check it makes fails.
+  const refuse = Object.assign(new Error("refused"), { code: "23514" });
+
+  test("a meal whose day left the week, on its own clock, can't be replaced", async () => {
+    // Still the 23rd in Athens, the week's last day; the 24th on Kiritimati.
+    jest.setSystemTime(new Date("2026-12-23T12:00Z"));
+    lunch = { ...lunch, timezone: "Pacific/Kiritimati" };
+    await renderFor(replacingLunch);
+
+    expect(await screen.findByText(tooLate)).toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText("Two eggs and toast…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Go back" })).toBeOnTheScreen();
+  });
+
+  test("a meal removed elsewhere before the first words are sent is logged for its day instead", async () => {
+    await renderFor(replacingLunch);
+    await screen.findByText(openingLine);
+    lunch = { ...lunch, isRemoved: true };
+    jest.mocked(sendLogMessage).mockRejectedValueOnce(refuse);
+
+    await say("Pasta");
+
+    expect(await screen.findByText("Pasta")).toBeOnTheScreen();
+    expect(
+      screen.getByText("Logging a meal for Thursday, December 17"),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(openingLine)).toBeNull();
+    const [refused, resent] = sentMessages();
+    expect(refused.replacedMealId).toBe("lunch");
+    expect(resent).toEqual({ ...refused, replacedMealId: null });
+  });
+
+  test("a refused replacement whose day left the week says why, without a Retry", async () => {
+    await renderFor(replacingLunch);
+    await screen.findByText(openingLine);
+    // The database's clock is ahead of the phone's.
+    jest.mocked(sendLogMessage).mockRejectedValue(refuse);
+
+    await say("Pasta");
+
+    expect(await screen.findByText(tooLate)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Go back" })).toBeOnTheScreen();
+    expect(sendLogMessage).toHaveBeenCalledTimes(1);
+  });
+
+  test("a meal removed elsewhere, its day out of the week too, starts nothing", async () => {
+    await renderFor(replacingLunch);
+    await screen.findByText(openingLine);
+    lunch = { ...lunch, isRemoved: true };
+    jest.mocked(sendLogMessage).mockRejectedValue(refuse);
+    // Midnight passes with the words typed: the 17th is out, in Athens too.
+    await userEvent.type(field(), "Pasta");
+    jest.setSystemTime(new Date("2026-12-24T12:00Z"));
+    await userEvent.press(sendButton());
+
+    expect(
+      await screen.findByText(
+        "A meal can't be logged for Thursday, December 17: only today and the 6 days before can change.",
+      ),
+    ).toBeOnTheScreen();
+    expect(sendLogMessage).toHaveBeenCalledTimes(1);
+  });
+
+  test("a replacement that fails to send for another reason keeps its Retry", async () => {
+    await renderFor(replacingLunch);
+    await screen.findByText(openingLine);
+    jest.mocked(sendLogMessage).mockRejectedValueOnce(new Error("offline"));
+
+    await say("Pasta");
+    expect(
+      await screen.findByText("Couldn't save that. Tap Retry."),
+    ).toBeOnTheScreen();
+    await press("Retry");
+
+    expect(await screen.findByText("Pasta")).toBeOnTheScreen();
+    const [first, retry] = sentMessages();
+    expect(retry).toEqual(first);
+    expect(screen.getByText(openingLine)).toBeOnTheScreen();
   });
 
   test("says so when the old meal can't load, instead of logging a second one", async () => {

@@ -17,12 +17,14 @@ import {
   getLoggedMeal,
   getOpenThread,
   type LoggedMeal,
+  type NewLogMessage,
   type OpenThread,
   parseLogThread,
   saveThreadChoices,
   sendLogMessage,
 } from "@/lib/data/meal-log";
-import { phoneTimezone } from "@/lib/days";
+import { isRefused } from "@/lib/data/refusal";
+import { isInWeekToLog, phoneTimezone, todayNow } from "@/lib/days";
 import { newId } from "@/lib/ids";
 
 // Every key starts with "mealLog", so a save can refresh them all by that prefix.
@@ -45,6 +47,11 @@ const loggedMealQuery = (id: string) => ({
   queryKey: mealLogKeys.loggedMeal(id),
   queryFn: () => getLoggedMeal(id),
   staleTime: Infinity,
+});
+
+const replacedMealQuery = (id: string) => ({
+  queryKey: mealLogKeys.replacedMeal(id),
+  queryFn: () => getLoggedMeal(id),
 });
 
 export function useOpenThread() {
@@ -113,6 +120,23 @@ function hasUnreadWords(thread: OpenThread) {
   );
 }
 
+// The database refuses to start a replacement once the old meal is gone or its
+// day left the week to log, and would refuse every retry. Gone, there's nothing
+// left to replace, so the same words start a log for its day. The meal read
+// again here also updates what the screen says the log is for.
+async function sendWords(queryClient: QueryClient, message: NewLogMessage) {
+  try {
+    await sendLogMessage(message);
+  } catch (error) {
+    if (message.replacedMealId === null || !isRefused(error)) throw error;
+    const { isRemoved, day, timezone } = await queryClient.fetchQuery(
+      replacedMealQuery(message.replacedMealId),
+    );
+    if (!isRemoved || !isInWeekToLog(day, todayNow(timezone))) throw error;
+    await sendLogMessage({ ...message, replacedMealId: null });
+  }
+}
+
 // Saves the words, then has the AI read them: save, then call, then wait
 // (spec #10, Flow). threadId is the open thread's, or undefined to start a new
 // one, pinned to pinnedDay and replacing a meal if they're given.
@@ -124,7 +148,7 @@ export function useSendLogMessage(
 ) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: sendLogMessage,
+    mutationFn: (message: NewLogMessage) => sendWords(queryClient, message),
     // Returning the refetch keeps the send pending until the bubble shows.
     onSuccess: async (_, message) => {
       parse(message.threadId);
@@ -158,6 +182,9 @@ export function useSendLogMessage(
     retry,
     isPending: mutation.isPending,
     isError: mutation.isError,
+    // The old meal is still there, so its day left the week: no retry can work.
+    isReplacementRefused:
+      isRefused(mutation.error) && mutation.variables?.replacedMealId !== null,
   };
 }
 
@@ -240,10 +267,11 @@ export function useAnswerQuestion(threadId: string, parseId: string) {
 // The meal a log replaces, if it does. Unlike useLoggedMeal's, it's read again:
 // it can be removed meanwhile.
 export function useReplacedMeal(id: string | null) {
-  return useQuery({
-    queryKey: mealLogKeys.replacedMeal(id),
-    queryFn: id === null ? skipToken : () => getLoggedMeal(id),
-  });
+  return useQuery(
+    id === null
+      ? { queryKey: mealLogKeys.replacedMeal(id), queryFn: skipToken }
+      : replacedMealQuery(id),
+  );
 }
 
 // Start over: abandons the open thread, then refetches, so the button stays

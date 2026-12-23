@@ -1,18 +1,13 @@
-import { useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Dialog, type DialogContent } from "@/components/ui/dialog";
+import { outsideWeekLine } from "@/components/ui/outside-week";
 import { replacingLine } from "@/components/ui/replacing-line";
 import { saveFailedDialog } from "@/components/ui/save-failed-dialog";
-import {
-  addDays,
-  dayFromParam,
-  isInWeekToLog,
-  longDate,
-  useToday,
-} from "@/lib/days";
+import { isInWeekToLog, longDate, useToday } from "@/lib/days";
 
 import {
   useFinishLogThread,
@@ -30,44 +25,29 @@ import { MealResult } from "./components/meal-result";
 import { QuestionBubble } from "./components/question-bubble";
 import { styles } from "./styles";
 import { useKeyboardOverlap } from "./use-keyboard-overlap";
+import { useNextLog } from "./use-next-log";
 import { WaveDots } from "./components/wave-dots";
 
 export function MealLoggerScreen() {
-  const { day: dayParam, replace: replaceParam } = useLocalSearchParams<{
-    day?: string;
-    replace?: string;
-  }>();
-  const today = useToday();
   const { data: thread, isError } = useOpenThread();
-  // What Done holds the open log's week to log against.
-  const threadToday = useToday(thread?.timezone);
-  // The day the next new log is pinned to, or null for none: the one the Meal
-  // Room opened this for, then the last log's own.
-  const [nextDay, setNextDay] = useState(() =>
-    dayParam === undefined
-      ? null
-      : dayFromParam(dayParam, addDays(today, -6), today),
-  );
+  const next = useNextLog();
   // Opened to start a pinned log: a thread already open must be continued or
   // abandoned first.
-  const [isStartingPinned, setIsStartingPinned] = useState(nextDay !== null);
-  // The meal the next new log replaces, or null: the one opened from its
-  // details, then the last log's own if that one was abandoned.
-  const [nextReplacedId, setNextReplacedId] = useState(replaceParam ?? null);
-  const replacedId = thread ? thread.replacedMealId : nextReplacedId;
-  const { data: replacedMeal, isError: isReplacedError } =
-    useReplacedMeal(replacedId);
-  const replacedToday = useToday(replacedMeal?.timezone);
-  // A new log can't replace a meal removed meanwhile, or one whose day left the
-  // week to log: it's then only for the day. An open one stays a replacement.
-  const replaced =
-    replacedMeal &&
-    (thread ||
-      (!replacedMeal.isRemoved &&
-        isInWeekToLog(replacedMeal.day, replacedToday)))
-      ? replacedMeal
-      : null;
-  const pinnedDay = thread ? thread.pinnedDay : (replaced?.day ?? nextDay);
+  const [isStartingPinned, setIsStartingPinned] = useState(
+    next.pinnedDay !== null,
+  );
+  const openReplaced = useReplacedMeal(thread?.replacedMealId ?? null);
+  const threadToday = useToday(thread?.timezone);
+  // The log on screen: the open one, else the next. Its today is the one Done
+  // holds its week to log against. An open replacement stays one, even once the
+  // old meal is removed.
+  const { pinnedDay, replaced, today } = thread
+    ? {
+        pinnedDay: thread.pinnedDay,
+        replaced: openReplaced.data ?? null,
+        today: threadToday,
+      }
+    : next;
   const parsing = useParseLogThread();
   const sending = useSendLogMessage(
     thread?.id,
@@ -94,17 +74,45 @@ export function MealLoggerScreen() {
     );
   }
 
+  const isStartingNext = !thread || isStartingPinned;
   // Undefined until it loads; null when there's no open thread. Sending
   // before then could start a second thread beside an open one, or one that
   // doesn't replace the meal it should.
-  if (thread === undefined || (replacedId !== null && !replacedMeal)) {
+  if (
+    thread === undefined ||
+    (thread?.replacedMealId && !openReplaced.data) ||
+    (isStartingNext && next.isLoading)
+  ) {
     return (
       <View style={[styles.screen, styles.message]}>
-        {isError || isReplacedError ? (
+        {isError || openReplaced.isError || next.isError ? (
           <Text style={styles.error}>{"Couldn't load your meal log."}</Text>
         ) : (
           <Text style={styles.muted}>Loading…</Text>
         )}
+      </View>
+    );
+  }
+
+  // Before asking about an unfinished meal: there's nothing to abandon it for.
+  if (
+    isStartingNext &&
+    next.pinnedDay !== null &&
+    (!next.canStart || sending.isReplacementRefused)
+  ) {
+    return (
+      <View style={[styles.screen, styles.message]}>
+        <Text style={styles.body}>
+          {outsideWeekLine(next.pinnedDay, next.replaced?.name)}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => router.back()}
+          style={styles.secondaryButton}
+        >
+          <Text style={styles.secondaryButtonText}>Go back</Text>
+        </Pressable>
       </View>
     );
   }
@@ -117,11 +125,7 @@ export function MealLoggerScreen() {
       ? `Logging a meal for ${longDate(pinnedDay)}`
       : null;
 
-  // The next log keeps this one's day, unless that day can't take meals anymore.
-  function keepPinnedDay() {
-    const canLog = pinnedDay !== null && isInWeekToLog(pinnedDay, today);
-    setNextDay(canLog ? pinnedDay : null);
-  }
+  const isPinnedInWeek = pinnedDay !== null && isInWeekToLog(pinnedDay, today);
 
   function startPinnedLog() {
     if (!thread) return;
@@ -157,9 +161,10 @@ export function MealLoggerScreen() {
             accessibilityLabel="Start over"
             disabled={startingOver.isStartingOver || finishing.isFinishing}
             onPress={() => {
-              keepPinnedDay();
-              // Starting over says the same meal again, so it still replaces.
-              setNextReplacedId(thread.replacedMealId);
+              // Starting over says the same meal again, so it's still for the
+              // same day and meal, unless they can't change anymore.
+              if (isPinnedInWeek) next.set(pinnedDay, thread.replacedMealId);
+              else next.set(null, null);
               startingOver.startOver(thread.id);
             }}
           >
@@ -217,7 +222,7 @@ export function MealLoggerScreen() {
                 reply={entry.reply}
                 isLatest={entry.isLatest && !parsing.isParsing}
                 startDay={thread.startDay}
-                today={threadToday}
+                today={today}
               />
             ) : (
               <View key={`confirm-${entry.parseId}`} style={styles.aiBubble}>
@@ -236,14 +241,18 @@ export function MealLoggerScreen() {
                     <DoneButton
                       isFinishing={finishing.isFinishing}
                       onPress={() => {
-                        keepPinnedDay();
-                        setNextReplacedId(null);
+                        // Another meal for a past day, which the opening line
+                        // names. For today nothing would, so the words decide.
+                        next.set(
+                          isPinnedInWeek && isPastDay ? pinnedDay : null,
+                          null,
+                        );
                         finishing.finish();
                       }}
                     />
                     {finishing.isError ? (
                       <Text style={styles.error}>
-                        {isInWeekToLog(eatenDay(thread), threadToday)
+                        {isInWeekToLog(eatenDay(thread), today)
                           ? "Couldn't finish the log. Tap Done to try again."
                           : thread.pinnedDay
                             ? "This day is more than a week ago, so its meals can't change. Tap Start over."

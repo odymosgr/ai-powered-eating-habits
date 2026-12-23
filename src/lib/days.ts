@@ -37,6 +37,15 @@ export function oldestDay(signUpDay: string): string {
   return addDays(weekOf(signUpDay)[0], -7);
 }
 
+// The day in a route's param, or null without one or with one that isn't a day.
+export function parseDay(param: string | string[] | undefined): string | null {
+  if (typeof param !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(param)) {
+    return null;
+  }
+  // Rolls a day that doesn't exist over: February 30 is March 2.
+  return toDay(startOfDay(param));
+}
+
 // The day in a route's param, held between the oldest day and today. Without
 // one, or with one that isn't a day, it's today.
 export function dayFromParam(
@@ -44,12 +53,8 @@ export function dayFromParam(
   oldest: string,
   today: string,
 ): string {
-  if (typeof param !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(param)) {
-    return today;
-  }
-  // Rolls a day that doesn't exist over: February 30 is March 2.
-  const day = toDay(startOfDay(param));
-  if (day > today) return today;
+  const day = parseDay(param);
+  if (day === null || day > today) return today;
   return day < oldest ? oldest : day;
 }
 
@@ -91,6 +96,13 @@ export function longDate(day: string): string {
   });
 }
 
+// In the phone's timezone, or in the one given. For a tap, which checks the day
+// as it is now; a render uses useToday.
+export function todayNow(timezone?: string): string {
+  const now = new Date();
+  return timezone ? localDay(now.toISOString(), timezone) : toDay(now);
+}
+
 function subscribeToClock(update: () => void) {
   const subscription = AppState.addEventListener("change", (state) => {
     if (state === "active") update();
@@ -106,7 +118,5 @@ function subscribeToClock(update: () => void) {
 // it was started in. An outside store, because the React Compiler caches what a
 // render computes: a `new Date()` in render would freeze until the app restarts.
 export function useToday(timezone?: string): string {
-  return useSyncExternalStore(subscribeToClock, () =>
-    timezone ? localDay(new Date().toISOString(), timezone) : toDay(new Date()),
-  );
+  return useSyncExternalStore(subscribeToClock, () => todayNow(timezone));
 }
