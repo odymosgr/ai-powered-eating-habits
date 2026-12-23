@@ -1,6 +1,7 @@
 import { StyleSheet } from "react-native";
 
 import { chipStyles } from "@/components/ui/chip-styles";
+import { commentStyles } from "@/components/ui/comment-styles";
 import { colors, fontSizes } from "@/components/ui/theme";
 
 const ROUND_BUTTON = 44;
@@ -183,15 +184,7 @@ export const styles = StyleSheet.create({
   // Result
   result: { flex: 1, backgroundColor: colors.canvas },
   resultContent: { padding: 16, gap: RESULT_GAP },
-  comment: {
-    // 12 at the sides keeps each bold comment line whole on a 360-wide phone.
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: colors.success,
-    backgroundColor: colors.successFill,
-  },
+  ...commentStyles,
   commentText: {
     fontSize: fontSizes.body,
     fontWeight: "700",

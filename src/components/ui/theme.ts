@@ -4,6 +4,11 @@ export const colors = {
   readOnly: "#9e9e9e",
   placeholder: "#8a8a8a",
   border: "#d4d4d4",
+  // The timeline: its hour lines, its axis, and the cards' outline, a touch
+  // darker so a card reads on any day's colour.
+  gridLine: "#ececec",
+  axis: "#d0d0d0",
+  cardOutline: "#c4c4c4",
   field: "#fafafa",
   background: "#ffffff",
   backdrop: "rgba(0, 0, 0, 0.3)",

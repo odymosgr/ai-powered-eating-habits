@@ -22,6 +22,57 @@ export function addDays(day: string, count: number): string {
   );
 }
 
+// Monday to Sunday.
+export function weekOf(day: string): string[] {
+  // getDay() counts from Sunday = 0.
+  const monday = addDays(day, -((startOfDay(day).getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, count) => addDays(monday, count));
+}
+
+// The first day the app shows: the Monday of the week before the sign-up week,
+// so users can log the days just before they joined (spec #1).
+export function oldestDay(signUpDay: string): string {
+  return addDays(weekOf(signUpDay)[0], -7);
+}
+
+// The day in a route's param, held between the oldest day and today. Without
+// one, or with one that isn't a day, it's today.
+export function dayFromParam(
+  param: string | string[] | undefined,
+  oldest: string,
+  today: string,
+): string {
+  if (typeof param !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(param)) {
+    return today;
+  }
+  // Rolls a day that doesn't exist over: February 30 is March 2.
+  const day = toDay(startOfDay(param));
+  if (day > today) return today;
+  return day < oldest ? oldest : day;
+}
+
+// The calendar day and the minute after midnight on a timezone's clock.
+export function clockIn(
+  date: Date,
+  timezone: string,
+): { day: string; minute: number } {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)!.value;
+  return {
+    day: `${part("year")}-${part("month")}-${part("day")}`,
+    minute: Number(part("hour")) * 60 + Number(part("minute")),
+  };
+}
+
 // The phone's IANA timezone, e.g. Europe/Athens.
 export function phoneTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;

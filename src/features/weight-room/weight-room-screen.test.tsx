@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderRouter } from "expo-router/testing-library";
 import {
-  render,
   screen,
   userEvent,
   waitFor,
@@ -37,7 +37,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-async function renderScreen() {
+async function renderScreen(initialUrl = "/weight-room") {
   // With gcTime Infinity, TanStack schedules no cleanup timer to outlive the test.
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -45,10 +45,15 @@ async function renderScreen() {
       mutations: { gcTime: Infinity },
     },
   });
-  await render(
-    <QueryClientProvider client={queryClient}>
-      <WeightRoomScreen />
-    </QueryClientProvider>,
+  await renderRouter(
+    {
+      "weight-room": () => (
+        <QueryClientProvider client={queryClient}>
+          <WeightRoomScreen />
+        </QueryClientProvider>
+      ),
+    },
+    { initialUrl },
   );
 }
 
@@ -91,6 +96,24 @@ test("shows today's bodyweight", async () => {
   await renderScreen();
 
   expect(await dayButton("Friday, November 27, 80.5 kg")).toBeOnTheScreen();
+});
+
+test.each([
+  ["2026-11-15", "Monday, November 9, 82 kg", "a Sunday, its week's last day"],
+  ["2026-11-09", "Monday, November 9, 82 kg", "a Monday, its week's first day"],
+  ["2027-01-01", "Friday, November 27, 80.5 kg", "a day ahead"],
+  ["nonsense", "Friday, November 27, 80.5 kg", "something that isn't a day"],
+])("opened with the day %s, shows %s (%s)", async (day, shown) => {
+  jest
+    .mocked(listBodyweights)
+    .mockResolvedValue([
+      bodyweight("2026-11-09", 82),
+      bodyweight("2026-11-27", 80.5),
+    ]);
+  await renderScreen(`/weight-room?day=${day}`);
+
+  // By label: a day over a week old isn't a button.
+  expect(await screen.findByLabelText(shown)).toBeOnTheScreen();
 });
 
 test("says so when the bodyweights can't load", async () => {

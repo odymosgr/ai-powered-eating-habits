@@ -1,11 +1,12 @@
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Modal, Text, View } from "react-native";
 
-import { useToday } from "@/lib/days";
+import { dayFromParam, useToday, weekOf } from "@/lib/days";
+import { useBodyweights, useSignUpDay } from "@/lib/queries";
 
-import { useBodyweights, useSignUpDay } from "./api";
 import { BodyweightSheet } from "./components/bodyweight-sheet";
-import { pickerRange, weekOf } from "./bodyweights";
+import { pickerRange } from "./bodyweights";
 import { LogButton } from "./components/log-button";
 import { styles } from "./styles";
 import { TrendHeader } from "./components/trend-header";
@@ -13,12 +14,13 @@ import { WeekChart } from "./components/week-chart";
 import { WeekPicker } from "./components/week-picker";
 
 export function WeightRoomScreen() {
+  // Opened from a day, it starts on that day's week.
+  const { day } = useLocalSearchParams<{ day?: string }>();
   const today = useToday();
   const { data, isError } = useBodyweights();
   const signUp = useSignUpDay();
   const [sheetDay, setSheetDay] = useState<string | null>(null);
   const [pickedMonday, setPickedMonday] = useState<string | null>(null);
-  const week = weekOf(pickedMonday ?? today);
 
   // Bodyweights already on screen stay when a refetch fails, so the error
   // shows only when there is nothing to show instead.
@@ -35,6 +37,7 @@ export function WeightRoomScreen() {
   }
 
   const { first, current } = pickerRange(signUp.data ?? today, today);
+  const week = weekOf(pickedMonday ?? dayFromParam(day, first, today));
 
   return (
     <View style={styles.screen}>

@@ -9,6 +9,14 @@ import type {
 
 type Question = ParseOutput["questions"][number];
 
+export const PART_OF_DAY_LABELS: Record<PartOfDay, string> = {
+  morning: "Morning",
+  lunchtime: "Lunchtime",
+  afternoon: "Afternoon",
+  evening: "Evening",
+  lateNight: "Late night",
+};
+
 // Answers that set a field are its values ("onTheGo"), shown as words. Other
 // answers are the AI's own words, and numbers stay numbers.
 const WORDS = {
@@ -28,11 +36,7 @@ const WORDS = {
   } satisfies Record<(typeof COMPANY)[number], string>,
   partOfDay: {
     now: "Just now",
-    morning: "Morning",
-    lunchtime: "Lunchtime",
-    afternoon: "Afternoon",
-    evening: "Evening",
-    lateNight: "Late night",
+    ...PART_OF_DAY_LABELS,
   } satisfies Record<PartOfDay | "now", string>,
   portion: {
     small: "Small",
