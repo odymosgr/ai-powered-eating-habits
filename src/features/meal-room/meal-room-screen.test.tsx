@@ -480,8 +480,9 @@ describe("completed days", () => {
 
     await userEvent.press(await markBar());
     await press("Mark completed");
+    expect(await screen.findByText("Couldn't save")).toBeOnTheScreen();
     expect(
-      await screen.findByText("Couldn't mark Friday completed"),
+      screen.getByText("Check your internet connection and try again."),
     ).toBeOnTheScreen();
     expect(screen.getByTestId("day")).toHaveStyle(white);
 
@@ -520,9 +521,7 @@ describe("completed days", () => {
     jest.mocked(listCompletedDays).mockReturnValue(new Promise(() => {}));
     await press("Mark completed");
 
-    expect(
-      await screen.findByText("Couldn't mark Friday completed"),
-    ).toBeOnTheScreen();
+    expect(await screen.findByText("Couldn't save")).toBeOnTheScreen();
   });
 
   test("a mark that was saved though its reply was lost shows all the same", async () => {
@@ -534,7 +533,7 @@ describe("completed days", () => {
 
     await userEvent.press(await markBar());
     await press("Mark completed");
-    await screen.findByText("Couldn't mark Friday completed");
+    await screen.findByText("Couldn't save");
     await press("Cancel");
 
     expect(await completedBar()).toBeOnTheScreen();

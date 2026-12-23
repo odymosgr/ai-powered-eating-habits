@@ -62,6 +62,18 @@ export function phoneTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+export function weekdayName(day: string): string {
+  return startOfDay(day).toLocaleDateString("en-US", { weekday: "long" });
+}
+
+// "November 27"
+export function monthDay(day: string): string {
+  return startOfDay(day).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+  });
+}
+
 export function longDate(day: string): string {
   return startOfDay(day).toLocaleDateString("en-US", {
     weekday: "long",

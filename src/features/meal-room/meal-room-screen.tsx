@@ -7,9 +7,10 @@ import { Icon } from "@/components/ui/icon";
 import { colors } from "@/components/ui/theme";
 import type { DayMeal, UnfinishedMeal } from "@/lib/data/meal-room";
 import { dayFromParam, oldestDay, useToday } from "@/lib/days";
+import { useCompletedDays, useDayMeals } from "@/lib/meal-queries";
 import { useSignUpDay } from "@/lib/queries";
 
-import { useCompletedDays, useDayMeals, useUnfinishedMeal } from "./api";
+import { useUnfinishedMeal } from "./api";
 import { clockIn } from "./clock-in";
 import { BodyweightPill } from "./components/bodyweight-pill";
 import { DayBar } from "./components/day-bar";
