@@ -51,6 +51,12 @@ export function dayFromParam(
   return day < oldest ? oldest : day;
 }
 
+// Meals, day marks and bodyweights change only for today and the 6 days before
+// (plan §3.3).
+export function isInWeekToLog(day: string, today: string): boolean {
+  return day <= today && day >= addDays(today, -6);
+}
+
 // The phone's IANA timezone, e.g. Europe/Athens.
 export function phoneTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;

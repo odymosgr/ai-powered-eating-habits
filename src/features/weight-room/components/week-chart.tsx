@@ -7,14 +7,9 @@ import {
 } from "react-native";
 
 import type { Bodyweight } from "@/lib/data/bodyweight";
-import { longDate, startOfDay } from "@/lib/days";
+import { isInWeekToLog, longDate, startOfDay } from "@/lib/days";
 
-import {
-  bodyweightOn,
-  isEditable,
-  weightWindow,
-  weightsOn,
-} from "../bodyweights";
+import { bodyweightOn, weightWindow, weightsOn } from "../bodyweights";
 import { BAR_BASE, DASH_COUNT, styles } from "../styles";
 
 export function WeekChart({
@@ -53,7 +48,7 @@ export function WeekChart({
         ) : null}
         {week.map((day) => {
           const bodyweight = bodyweightOn(bodyweights, day);
-          const editable = isEditable(day, today);
+          const editable = isInWeekToLog(day, today);
           const date = startOfDay(day);
           const letter = date.toLocaleDateString("en-US", {
             weekday: "narrow",

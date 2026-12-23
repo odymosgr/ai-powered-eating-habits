@@ -1,20 +1,20 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Dialog, type DialogContent } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { colors } from "@/components/ui/theme";
 import type { DayMeal, UnfinishedMeal } from "@/lib/data/meal-room";
 import { dayFromParam, oldestDay, useToday } from "@/lib/days";
 import { useSignUpDay } from "@/lib/queries";
-import { mealTotals } from "@/shared/meal-nutrition";
 
-import { useDayMeals, useUnfinishedMeal } from "./api";
+import { useCompletedDays, useDayMeals, useUnfinishedMeal } from "./api";
 import { clockIn } from "./clock-in";
 import { BodyweightPill } from "./components/bodyweight-pill";
+import { DayBar } from "./components/day-bar";
 import { DayNav } from "./components/day-nav";
 import { Timeline, type TimelineEntry } from "./components/timeline";
-import { kcalLabel, macrosLabel } from "./format";
 import { styles } from "./styles";
 
 export function MealRoomScreen() {
@@ -25,7 +25,9 @@ export function MealRoomScreen() {
   const day = dayFromParam(dayParam, oldest, today);
   const meals = useDayMeals(day);
   const unfinished = useUnfinishedMeal();
-  const insets = useSafeAreaInsets();
+  const completedDays = useCompletedDays(day, day);
+  const isCompleted = completedDays.data?.includes(day);
+  const [dialog, setDialog] = useState<DialogContent | null>(null);
 
   // The sign-up day says how far back the days go.
   if (signUp.isPending) {
@@ -37,7 +39,10 @@ export function MealRoomScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <View
+      testID="day"
+      style={[styles.screen, isCompleted && styles.completedScreen]}
+    >
       <ScrollView contentContainerStyle={styles.content}>
         <DayNav day={day} oldest={oldest} today={today} />
         <View style={styles.pills}>
@@ -65,9 +70,15 @@ export function MealRoomScreen() {
           </View>
         </View>
       </ScrollView>
-      <View style={[styles.bar, { paddingBottom: 14 + insets.bottom }]}>
-        {meals.data ? <DayTotals meals={meals.data} /> : null}
-      </View>
+      <DayBar
+        day={day}
+        today={today}
+        meals={meals.data}
+        isCompleted={isCompleted}
+        hasFailed={completedDays.isError}
+        showDialog={setDialog}
+      />
+      <Dialog content={dialog} onClose={() => setDialog(null)} />
     </View>
   );
 }
@@ -113,15 +124,5 @@ function LogButton() {
       <Icon name="mic" color={colors.onPrimary} />
       <Text style={styles.logText}>Log a meal</Text>
     </Pressable>
-  );
-}
-
-function DayTotals({ meals }: { meals: DayMeal[] }) {
-  const totals = mealTotals(meals.flatMap((meal) => meal.items));
-  return (
-    <>
-      <Text style={styles.totalKcal}>{kcalLabel(totals)}</Text>
-      <Text style={styles.small}>{macrosLabel(totals)}</Text>
-    </>
   );
 }
